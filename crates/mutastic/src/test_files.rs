@@ -12,14 +12,8 @@ use ra_ap_syntax::{AstNode, Edition, SourceFile};
 
 use crate::workspace::Project;
 
-/// Where a test is: its file, relative to the workspace, and the line and column (1-based, the
-/// column in characters) of its function's name, when the file declares it there. A test a macro
-/// writes has no declaration to point at: its file is the one its module is in.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
-    pub file: PathBuf,
-    pub at: Option<(usize, usize)>,
-}
+/// Where a test is, as the core's reports take it.
+pub use mutastic_core::report::Place;
 
 /// Where the test a run shows as `display` is, or `None` when no target of the package holds it.
 /// A library's tests are named by their path in it; any other target's by its name, then the path.

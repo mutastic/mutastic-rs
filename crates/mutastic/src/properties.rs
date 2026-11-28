@@ -20,6 +20,8 @@ use serde_json::{json, Value};
 
 use crate::workspace::Project;
 
+pub use mutastic_core::report::said_input as said;
+
 /// A property-testing framework a package's tests can use, in the order they're named.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Framework {
@@ -380,14 +382,6 @@ fn naming(unseeded: &[String]) -> Option<String> {
         "note: property tests in {named} run with their own seeds, which mutastic can't set: a \
          mutant only some of their inputs catch can be caught in one run and missed in the next"
     ))
-}
-
-/// `` with `xs = [0, 0]` ``, as a line says the input after the test that caught a mutant, its
-/// text shown as text; nothing when no input was named.
-pub fn said(input: Option<&str>) -> String {
-    input.map_or_else(String::new, |input| {
-        format!(" with `{}`", crate::untrusted::value(input))
-    })
 }
 
 /// Whether a test's output is a failure of a framework whose shrinking a mutant's run turns off,

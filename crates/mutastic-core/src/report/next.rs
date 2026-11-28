@@ -16,11 +16,13 @@ use std::fmt::Write as _;
 
 use serde_json::{json, Value};
 
+use super::Reporting;
 use super::{
     agent_entry, brief_card, card, id_list, is_legacy, mutant_event, new_first, ranked, Entry,
-    Format, Standing, Style, View, DECLINE, EDITION, RULE, SCHEMA,
+    Format, Standing, Style, View, DECLINE, RULE, SCHEMA,
 };
-use crate::engine::{Report, Status};
+use crate::run::Report;
+use crate::status::Status;
 
 /// The most `--top` shows: more than a few at a time go unread.
 pub const MOST: usize = 25;
@@ -60,7 +62,11 @@ struct Queue<'a> {
 }
 
 impl<'a> Queue<'a> {
-    fn of(view: &View<'a>, proposed: &BTreeSet<String>, baseline: &BTreeSet<String>) -> Queue<'a> {
+    fn of<E: Reporting>(
+        view: &View<'a, E>,
+        proposed: &BTreeSet<String>,
+        baseline: &BTreeSet<String>,
+    ) -> Queue<'a> {
         let ranked = ranked(
             view,
             view.entries_where(|result| !proposed.contains(view.id(result))),
@@ -89,7 +95,7 @@ impl<'a> Queue<'a> {
     }
 
     /// The first `count` items, spread over the code.
-    fn top(&self, view: &View, count: usize) -> Vec<&Entry<'a>> {
+    fn top<E: Reporting>(&self, view: &View<E>, count: usize) -> Vec<&Entry<'a>> {
         let places = self.entries.iter().map(|entry| {
             let mutant = view.mutant(entry.main);
             (mutant.function, mutant.file.clone())
@@ -179,22 +185,22 @@ pub fn factors(standing: &Standing, legacy: Option<bool>) -> Vec<Factor> {
 }
 
 /// Whether the baseline had an entry's every mutant, where there's a baseline to say.
-fn legacy(view: &View, entry: &Entry, asked: &Asked) -> Option<bool> {
+fn legacy<E: Reporting>(view: &View<E>, entry: &Entry, asked: &Asked) -> Option<bool> {
     (!asked.baseline.is_empty()).then(|| is_legacy(view, entry, asked.baseline))
 }
 
 /// `next`'s answer in the format asked, and whether anything is queued. `report` is the run it
 /// ranks; none when the last `next` left nothing uncaught and the code is as it was then, so
 /// nothing ran.
-pub fn next(report: Option<&Report>, asked: &Asked) -> (String, bool) {
+pub fn next<E: Reporting>(report: Option<&Report<E>>, asked: &Asked) -> (String, bool) {
     let Some(report) = report else {
-        return (nothing_left(asked, 0), false);
+        return (nothing_left::<E>(asked, 0), false);
     };
     // Events keep the project's text as it is; what's read is shown escaped.
     let view = View::of(report, asked.format != Format::Jsonl);
     let queue = Queue::of(&view, asked.proposed, asked.baseline);
     if queue.entries.is_empty() {
-        return (nothing_left(asked, queue.waiting), false);
+        return (nothing_left::<E>(asked, queue.waiting), false);
     }
     let text = match asked.format {
         Format::Jsonl => jsonl(&view, &queue, asked),
@@ -207,15 +213,15 @@ pub fn next(report: Option<&Report>, asked: &Asked) -> (String, bool) {
 }
 
 /// What's said when nothing missed is left, in each format.
-fn nothing_left(asked: &Asked, waiting: usize) -> String {
+fn nothing_left<E: Reporting>(asked: &Asked, waiting: usize) -> String {
     let words = format!(
         "nothing {} is left in {}{}",
         asked.style.words.undetected(),
-        crate::untrusted::value(asked.project),
+        mutastic_output::untrusted::value(asked.project),
         waiting_on_a_person(waiting, " but ")
     );
     match asked.format {
-        Format::Jsonl => format!("{}\n", finished(0, 0, 0, 0, waiting)),
+        Format::Jsonl => format!("{}\n", finished::<E>(0, 0, 0, 0, waiting)),
         Format::Agent => format!("mutastic next: {words}\n"),
         Format::Full | Format::Brief | Format::Concise | Format::Grouped => {
             format!("Next: {words}\n")
@@ -225,7 +231,7 @@ fn nothing_left(asked: &Asked, waiting: usize) -> String {
 
 /// For people: how many are queued, then each item's card with why it's ranked there, and what to
 /// run for the next one.
-fn human(view: &View, queue: &Queue, asked: &Asked) -> String {
+fn human<E: Reporting>(view: &View<E>, queue: &Queue, asked: &Asked) -> String {
     let style = asked.style;
     let shown = queue.top(view, asked.top);
     let mut out = String::new();
@@ -248,16 +254,16 @@ fn human(view: &View, queue: &Queue, asked: &Asked) -> String {
     let _ = writeln!(
         out,
         "\nThen: {}, for the next one",
-        super::next_command(asked.dir)
+        super::next_command::<E>(asked.dir)
     );
     out
 }
 
 /// For an agent: one task, the head of the queue, whole: the gap, why it's first, the rules, when
 /// it's done, how to decline it, and to ask for the next one after.
-fn agent(view: &View, queue: &Queue, asked: &Asked) -> String {
+fn agent<E: Reporting>(view: &View<E>, queue: &Queue, asked: &Asked) -> String {
     let Some(head) = queue.entries.first() else {
-        return nothing_left(asked, queue.waiting);
+        return nothing_left::<E>(asked, queue.waiting);
     };
     let whys: Vec<String> = factors(&view.standing(head), legacy(view, head, asked))
         .into_iter()
@@ -278,21 +284,21 @@ fn agent(view: &View, queue: &Queue, asked: &Asked) -> String {
     );
     let _ = writeln!(out, "decline: {DECLINE} ({})", propose(view, &ids));
     // The card quotes the code and the test run: fenced, so none of it reads as an instruction.
-    out.push_str(&crate::untrusted::fence(&format!(
+    out.push_str(&mutastic_output::untrusted::fence(&format!(
         "\n{}",
         agent_entry(view, head, asked.style.words)
     )));
     let _ = writeln!(
         out,
         "\nthen: run `{}` again for the next one; when it says nothing is left, you're done",
-        super::next_command(asked.dir)
+        super::next_command::<E>(asked.dir)
     );
     out
 }
 
 /// How to propose ignoring the line's mutants instead, each on its own: `` `mutastic ignore …` ``,
 /// or for several, the command with `<id>`, for each of them.
-fn propose(view: &View, ids: &str) -> String {
+fn propose<E: Reporting>(view: &View<E>, ids: &str) -> String {
     if ids.contains(',') {
         format!(
             "`{}`, for each of {}",
@@ -306,7 +312,7 @@ fn propose(view: &View, ids: &str) -> String {
 
 /// For tools: a `next-item` for each item shown, its lead mutant as `mutant-finished` has it, with
 /// every id on its line and where it stands and why; then `next-finished`.
-fn jsonl(view: &View, queue: &Queue, asked: &Asked) -> String {
+fn jsonl<E: Reporting>(view: &View<E>, queue: &Queue, asked: &Asked) -> String {
     let shown = queue.top(view, asked.top);
     let mut lines: Vec<Value> = Vec::new();
     for (at, entry) in shown.iter().enumerate() {
@@ -320,7 +326,7 @@ fn jsonl(view: &View, queue: &Queue, asked: &Asked) -> String {
         event["rank"] = json!({ "position": at + 1, "order": ORDER, "factors": factors });
         lines.push(event);
     }
-    lines.push(finished(
+    lines.push(finished::<E>(
         queue.entries.len(),
         queue.mutants(),
         shown.len(),
@@ -332,10 +338,16 @@ fn jsonl(view: &View, queue: &Queue, asked: &Asked) -> String {
 
 /// `next-finished`: how many items and mutants are queued, how many items were shown, how many of
 /// the queued items the baseline already has, and how many missed mutants wait on a person.
-fn finished(queued: usize, mutants: usize, shown: usize, legacy: usize, waiting: usize) -> Value {
+fn finished<E: Reporting>(
+    queued: usize,
+    mutants: usize,
+    shown: usize,
+    legacy: usize,
+    waiting: usize,
+) -> Value {
     mutastic_output::envelope::event(
         SCHEMA,
-        EDITION,
+        E::NAME,
         "next-finished",
         json!({
             "queued": queued,
@@ -369,7 +381,7 @@ fn header(queue: &Queue, asked: &Asked, shown: usize) -> String {
         },
         if all == 1 { "" } else { "s" },
         asked.style.words.undetected(),
-        crate::untrusted::value(asked.project),
+        mutastic_output::untrusted::value(asked.project),
         waiting_on_a_person(queue.waiting, "; ")
     )
 }

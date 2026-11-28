@@ -78,6 +78,7 @@ fn whole_number(value: &str, most: usize) -> Result<usize, String> {
         .ok_or_else(|| format!("--shard: {value} isn't a number from 1 to {most}"))
 }
 
+pub use mutastic_core::report::whole_number as whole;
 pub use mutastic_core::run::Tag;
 
 /// The share `shard` names of a run of `code`, by this mutastic.
@@ -748,18 +749,6 @@ fn numbers(value: &Value) -> Vec<i128> {
                 .collect()
         })
         .unwrap_or_default()
-}
-
-/// A whole number as JSON keeps it: within `i64`, or `u64` above it, as the events write inputs
-/// and a suggestion's numbers. One beyond both, which only an `i128` or `u128` holds, is written
-/// at the nearest end.
-pub fn whole(value: i128) -> Value {
-    match (i64::try_from(value), u64::try_from(value)) {
-        (Ok(small), _) => json!(small),
-        (_, Ok(large)) => json!(large),
-        _ if value < 0 => json!(i64::MIN),
-        _ => json!(u64::MAX),
-    }
 }
 
 #[cfg(test)]

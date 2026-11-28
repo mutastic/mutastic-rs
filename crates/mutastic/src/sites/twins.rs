@@ -15,13 +15,7 @@
 use super::{Mutant, DEFAULTS, STRONGER};
 use std::collections::BTreeMap;
 
-/// How a twin's skip starts: `twin: same as mb2f8ae57`.
-pub const SAME_AS: &str = "twin: same as ";
-
-/// The id of the mutant `mutant` is the same as, which runs for it, when it's a twin.
-pub fn partner_of(mutant: &Mutant) -> Option<&str> {
-    mutant.skipped.as_deref()?.strip_prefix(SAME_AS)
-}
+pub use mutastic_core::sites::{partner_of, SAME_AS};
 
 /// The key two mutants share when they make the same code: the same bytes of the same file
 /// replaced by the same text, in the same form.

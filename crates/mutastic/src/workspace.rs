@@ -17,6 +17,8 @@ use serde_json::Value;
 use crate::failure::{Code, Failure};
 use crate::rust_edition::Rust;
 
+pub use mutastic_core::project::{shown, slashed};
+
 /// The project under test, with the package as Cargo has it ([`crate::rust_model::Package`]).
 pub type Project = mutastic_core::project::Project<Rust>;
 
@@ -503,32 +505,6 @@ fn remove_stale(
         }
     }
     Ok(())
-}
-
-/// A relative path as mutastic shows it and keys it, `src/lib.rs`, with `/` between its parts on
-/// every platform: cards, places and reports read the same on Windows as elsewhere, and Windows
-/// takes `/` in a path as it takes `\\`. Elsewhere `\\` can be part of a name, so it's left as it is.
-pub fn slashed(path: &Path) -> String {
-    let text = path.display().to_string();
-    if cfg!(windows) {
-        text.replace('\\', "/")
-    } else {
-        text
-    }
-}
-
-/// `target/mutastic/mutation.json`, from `given`, or the whole path when it's outside.
-pub fn shown(given: &Path, file: &Path) -> String {
-    // As given first: on Windows a path that isn't there yet can't be made real, and the real
-    // directory it's in is a `\\?\` path it would never match.
-    if let Ok(inside) = file.strip_prefix(given) {
-        return slashed(inside);
-    }
-    let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    match real(file).strip_prefix(real(given)) {
-        Ok(inside) => slashed(inside),
-        Err(_) => file.display().to_string(),
-    }
 }
 
 pub fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
