@@ -447,7 +447,8 @@ impl Inner {
                 profile,
                 properties,
             } => {
-                self.phase_event(state, None);
+                // `run-started` first, then the build's `phase-finished`, as the Java edition
+                // writes them: the run is named before its first phase ends.
                 if let Some(events) = &state.events {
                     let started = report::run_started(
                         &state.package,

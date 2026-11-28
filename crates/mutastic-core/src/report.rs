@@ -787,7 +787,7 @@ fn covered_by(result: &MutantResult) -> String {
     } else {
         format!(
             "covered by {} (all {count} covering tests still pass)",
-            names(&result.covered_by)
+            covering(&result.covered_by)
         )
     };
     match &result.unconfirmed {
@@ -795,6 +795,19 @@ fn covered_by(result: &MutantResult) -> String {
         None => covered,
     }
 }
+
+/// The covering tests a card names: the first [`COVERING_SHOWN`], and how many more there are, as
+/// the Java edition names them.
+fn covering(tests: &[String]) -> String {
+    let shown = names(&tests[..tests.len().min(COVERING_SHOWN)]);
+    match tests.len().checked_sub(COVERING_SHOWN) {
+        Some(more) if more > 0 => format!("{shown} and {more} more"),
+        _ => shown,
+    }
+}
+
+/// How many covering tests a card names before saying how many more there are.
+const COVERING_SHOWN: usize = 3;
 
 /// What a mutant's card says of the test whose catch of it didn't repeat (`--confirm-catches`), as
 /// the Java edition says it.
@@ -1800,7 +1813,6 @@ fn help_and_tests<E: Reporting>(
         style.dim("="),
         style.green(&style.bold("help"))
     );
-    let mut any = false;
     for (result, test) in &each {
         if own {
             let fix = style.code(&view.advice(result).help);
@@ -1811,15 +1823,13 @@ fn help_and_tests<E: Reporting>(
             if !own {
                 let _ = writeln!(out);
             }
-            any = true;
             let _ = writeln!(out, "{g}        // in {}", test.place);
             for line in &test.lines {
                 let _ = writeln!(out, "{g}        {line}");
             }
+            // After each test, as the Java edition says it: each pins what the code does now.
+            let _ = writeln!(out, "{g}        {}", style.dim(CHECK_TODAY));
         }
-    }
-    if any {
-        let _ = writeln!(out, "{g}        {}", style.dim(CHECK_TODAY));
     }
 }
 
@@ -2965,7 +2975,7 @@ fn agent_entry<E: Reporting>(view: &View<E>, entry: &Entry, words: Vocabulary) -
     let _ = writeln!(
         out,
         "   covered by: {}; all still pass with the change{}{}{}",
-        names(&result.covered_by),
+        covering(&result.covered_by),
         result
             .unconfirmed
             .as_deref()
@@ -3000,10 +3010,8 @@ fn agent_entry<E: Reporting>(view: &View<E>, entry: &Entry, words: Vocabulary) -
             for line in &test.lines {
                 let _ = writeln!(out, "     {line}");
             }
+            let _ = writeln!(out, "     // {CHECK_TODAY}");
         }
-    }
-    if each.iter().any(|(_, test)| test.is_some()) {
-        let _ = writeln!(out, "     // {CHECK_TODAY}");
     }
     let _ = writeln!(out, "   done when: {} passes", view.command("verify", &ids));
     let _ = writeln!(out, "   reproduce: {}", view.command("run", &ids));

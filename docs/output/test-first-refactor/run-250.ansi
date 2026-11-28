@@ -15,7 +15,7 @@
               [32m+ [0mif total > 250 {
     [2m=[0m [1;34m[1mnote[0m[0m: every test calls [1mloyalty_credit()[0m away from the boundary
             [2minputs seen: 29, 30, 50, 100, 150, 300 (none is 250)[0m
-            [2mcovered by tests::loyal_customers_get_five_off, tests::loyal_customers_get_ten_off_from_100, tests::loyal_customers_get_twenty_off_from_250, tests::loyalty_credit_at_the_100_edge, tests::loyalty_credit_at_the_total_edge, tests::loyalty_credit_just_below_the_total_edge (all 6 covering tests still pass)[0m
+            [2mcovered by tests::loyal_customers_get_five_off, tests::loyal_customers_get_ten_off_from_100, tests::loyal_customers_get_twenty_off_from_250 and 3 more (all 6 covering tests still pass)[0m
     [2m=[0m [32m[1mhelp[0m[0m: test [1mloyalty_credit()[0m with [1mtotal = 250[0m and assert the result
 
             // in mod tests
@@ -37,8 +37,8 @@
  [2m Worst at[0m  Pricing::loyalty_credit() 1 ✗
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  19[2m (36 without coverage selection)[0m
- [2m Start at[0m  18:54:29
- [2m Duration[0m  390ms [2m(setup 21ms, build 323ms, coverage 6ms, mutants 18ms, checking 4ms, reports 1ms)[0m
- [2m    Tests[0m  9 on rustc 1.99.1 · 4 workers
+ [2m Start at[0m  17:14:47
+ [2m Duration[0m  1.7s [2m(setup 613ms, build 970ms, coverage 21ms, mutants 49ms, checking 12ms, reports 4ms)[0m
+ [2m    Tests[0m  9 on rustc 1.100.0 · 4 workers
  [2m  Reports[0m  fixtures/pricing/target/mutastic/mutation.json[2m · [0mfixtures/pricing/target/mutastic/mutation.html
  [2m    Score[0m  [1;31m[1m75.0%[0m[0m  [41;30;1m FAIL [0m [1;31mBelow the threshold of 80: 1 missed, 0 not covered.[0m
