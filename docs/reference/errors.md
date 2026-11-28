@@ -39,7 +39,7 @@ The directory named isn't there. mutastic says where it looked, offers a package
 name is close, and ends in the command to run instead.
 
 ```sh
-mutastic run fixtures/pricng
+mutastic run fixtures/pricing/nosuch
 ```
 
 <!-- output: errors/no-directory -->
@@ -105,7 +105,7 @@ A command mutastic doesn't have, or `gate` without open, check or close. A close
 never run, in your line with only that word changed; with none close, the command that lists them.
 
 ```sh
-mutastic rnu fixtures/pricing
+mutastic verfiy mb2f8ae57 fixtures/pricing
 ```
 
 <!-- output: errors/unknown-command -->
@@ -137,7 +137,7 @@ goes after an `=` or a space, `--format=agent` or `--format agent`; only `--sinc
 optional, needs the `=`.
 
 ```sh
-mutastic run fixtures/pricing --vocabulary=clasic
+mutastic run fixtures/pricing --format=agnt
 ```
 
 <!-- output: errors/option-value -->

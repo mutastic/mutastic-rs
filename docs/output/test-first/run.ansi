@@ -26,6 +26,7 @@
             fn loyalty_credit_at_the_total_edge() {
                 assert_eq!(Pricing::new().loyalty_credit(30), 5); // today 5 · with m525ce1d2 0
             }
+            [2mcheck today's value is the one you intend: the test pins what the code does now[0m
 
             add a test where [1mtotal >= 30[0m is false, and assert what [1mloyalty_credit()[0m does then[2m · m076d6006[0m
             // in mod tests
@@ -51,8 +52,8 @@
  [2m Worst at[0m  Pricing::loyalty_credit() 2 ✗
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  4[2m (16 without coverage selection)[0m
- [2m Start at[0m  18:54:27
- [2m Duration[0m  448ms [2m(setup 29ms, build 373ms, coverage 3ms, mutants 20ms, checking 2ms, reports 1ms)[0m
- [2m    Tests[0m  4 on rustc 1.99.1 · 4 workers
+ [2m Start at[0m  17:14:38
+ [2m Duration[0m  2.4s [2m(setup 896ms, build 1.4s, coverage 9ms, mutants 39ms, checking 4ms, reports 4ms)[0m
+ [2m    Tests[0m  4 on rustc 1.100.0 · 4 workers
  [2m  Reports[0m  fixtures/pricing/target/mutastic/mutation.json[2m · [0mfixtures/pricing/target/mutastic/mutation.html
  [2m    Score[0m  [1;31m[1m40.0%[0m[0m  [41;30;1m FAIL [0m [1;31mBelow the threshold of 80: 2 missed, 1 not covered.[0m[2m  · 50.0% where tests reach[0m

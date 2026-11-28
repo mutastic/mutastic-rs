@@ -1,2 +1,2 @@
-mutastic: mutastic has no command rnu. There's one called run.
-  mutastic run fixtures/pricing
+mutastic: mutastic has no command verfiy. There's one called verify.
+  mutastic verify mb2f8ae57 fixtures/pricing

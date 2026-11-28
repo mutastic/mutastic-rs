@@ -1725,7 +1725,7 @@ type Error = (
 /// Each error the errors page shows: what triggers it, from `work`; the environment it needs; and
 /// its code, which its `run-failed` event must carry.
 const ERRORS: &[Error] = &[
-    ("no-directory", &["run", "fixtures/pricng"], &[]),
+    ("no-directory", &["run", "fixtures/pricing/nosuch"], &[]),
     ("no-project", &["run", "empty"], &[]),
     ("workspace-root", &["run", "fixtures/workspace"], &[]),
     (
@@ -1733,7 +1733,11 @@ const ERRORS: &[Error] = &[
         &["run", "fixtures/pricing"],
         &[("CARGO", "/nowhere/cargo")],
     ),
-    ("unknown-command", &["rnu", "fixtures/pricing"], &[]),
+    (
+        "unknown-command",
+        &["verfiy", "mb2f8ae57", "fixtures/pricing"],
+        &[],
+    ),
     (
         "unknown-option",
         &["run", "fixtures/pricing", "--formt=agent"],
@@ -1741,7 +1745,7 @@ const ERRORS: &[Error] = &[
     ),
     (
         "option-value",
-        &["run", "fixtures/pricing", "--vocabulary=clasic"],
+        &["run", "fixtures/pricing", "--format=agnt"],
         &[],
     ),
     (
@@ -1815,7 +1819,7 @@ fn errors(work: &Path, shown: &mut BTreeMap<String, String>) {
     common::fresh(&root().join("fixtures/pricing"), &work.join("configured"));
     std::fs::write(
         work.join("configured/mutastic.yaml"),
-        "rulez:\n  - skip: pricing::**\n    reason: generated\n",
+        "operators:\n  - defaults\n  - -strem\n",
     )
     .unwrap();
     std::fs::create_dir_all(work.join("both")).unwrap();

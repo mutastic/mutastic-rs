@@ -1,2 +1,2 @@
-mutastic: --vocabulary has no value clasic. There's one called classic.
-  mutastic run fixtures/pricing --vocabulary=classic
+mutastic: --format has no value agnt. There's one called agent.
+  mutastic run fixtures/pricing --format=agent

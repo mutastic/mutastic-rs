@@ -14,7 +14,7 @@
     [2m=[0m mutant  [1;31m- [0mlet total = quantity * price;
               [32m+ [0mlet total = price;
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: price = 50, 99, 100, 250; quantity = 1
-            [2mcovered by checkout::big_orders_get_a_discount, checkout::orders_just_under_100_pay_full_price, checkout::orders_of_100_get_a_discount, checkout::small_orders_pay_full_price (all 4 covering tests still pass)[0m
+            [2mcovered by checkout::big_orders_get_a_discount, checkout::orders_just_under_100_pay_full_price, checkout::orders_of_100_get_a_discount and 1 more (all 4 covering tests still pass)[0m
     [2m=[0m [32m[1mhelp[0m[0m: use inputs where [1mquantity * price[0m and [1mprice[0m differ, and assert what [1mpay()[0m does
 
     [2mdone when [0m mutastic verify md6d95190 fixtures/checkout [2mpasses[0m
@@ -28,8 +28,8 @@
  [2m Worst at[0m  pay() 1 ✗
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  126[2m (148 without coverage selection)[0m
- [2m Start at[0m  18:54:29
- [2m Duration[0m  420ms [2m(setup 20ms, build 349ms, coverage 2ms, mutants 23ms, checking 6ms, reports 4ms)[0m
- [2m    Tests[0m  4 on rustc 1.99.1 · 4 workers
+ [2m Start at[0m  17:14:46
+ [2m Duration[0m  1.5s [2m(setup 421ms, build 929ms, coverage 12ms, mutants 112ms, checking 16ms, reports 8ms)[0m
+ [2m    Tests[0m  4 on rustc 1.100.0 · 4 workers
  [2m  Reports[0m  fixtures/checkout/target/mutastic/mutation.json[2m · [0mfixtures/checkout/target/mutastic/mutation.html
  [2m    Score[0m  [32m[1m97.3%[0m[0m  [42;30;1m PASS [0m [32m1 missed, above the threshold of 80.[0m[2m  · not compared with the last run, which used other operators (defaults)[0m
