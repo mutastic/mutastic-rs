@@ -131,14 +131,20 @@ changelog-check *args:
 merge N *body:
     sh .githooks/merge-pr "$@"
 
-# The release, in RELEASING.md's order. Agents may run release-prepare, release-check,
-# release-verify and candidate; release is Brian's. [confirm] only asks: `--yes` skips it, so the
-# `release` environment's approval in CI is what stands between a tag and a published release.
+# The release, in RELEASING.md's order. Agents may run release-status, release-prepare,
+# release-check, release-verify and candidate; release is Brian's. [confirm] only asks: `--yes`
+# skips it, so the `release` environment's approval in CI is what stands between a tag and a
+# published release.
 
 # Runs the release candidate, the native mutastic from here over a share of every fixture: just candidate --of=8
 [group('release')]
 candidate *args:
     bash scripts/candidate-run.sh "$@"
+
+# Says, from GitHub, which of the release's gates in both editions are ready: just release-status 1.5.0
+[group('release')]
+release-status VERSION:
+    sh scripts/release-status.sh "$@"
 
 # Makes the release commit on a branch and opens its pull request: just release-prepare 1.4.0
 [group('release')]
