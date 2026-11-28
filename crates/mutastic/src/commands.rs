@@ -4,107 +4,19 @@
 //! (`mutastic.commands/v1`). The docs test fails while the committed copy differs from
 //! [`model`]: `just docs-output` (`MUTASTIC_DOCS_WRITE=1 cargo test --test docs`) writes it again.
 
-use serde_json::{json, Value};
+use mutastic_core::commands::Declaring;
+use serde_json::Value;
 
-use crate::failure::{Code, Failure};
+use crate::failure::Failure;
+use crate::rust_edition::Rust;
 
-/// The version of `commands.json`'s shape, the Java edition's, for the docs site to check.
-pub const SCHEMA: &str = "mutastic.commands/v1";
+pub use mutastic_core::commands::{CliOption, Command, Entry, Kind, SCHEMA};
 
 /// Where the Rust edition's docs are served.
 pub const DOCS: &str = "https://docs.mutastic.io/rust/";
 
 /// A mutant of the pricing fixture, for the examples: its boundary at `total == 100`.
 const ID: &str = "mb2f8ae57";
-
-pub struct Command {
-    /// As it's typed after `mutastic`: `run`, `gate open`.
-    pub name: &'static str,
-    /// Its page in the docs: `run`, `gate-open`.
-    pub page: &'static str,
-    /// The words it takes, as an error about them shows them.
-    pub synopsis: &'static str,
-    pub summary: &'static str,
-    pub detail: &'static str,
-    pub exits: &'static str,
-    pub takes_mutant_id: bool,
-    pub examples: &'static [&'static str],
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Kind {
-    /// `--propose`: nothing after it.
-    Flag,
-    /// `--threshold=70`.
-    Value,
-    /// `--since`, or `--since=main`.
-    OptionalValue,
-    /// `--report=json --report=html`: given again, it adds.
-    Repeated,
-}
-
-impl Kind {
-    fn name(self) -> &'static str {
-        match self {
-            Kind::Flag => "flag",
-            Kind::Value => "value",
-            Kind::OptionalValue => "optional_value",
-            Kind::Repeated => "repeated",
-        }
-    }
-}
-
-pub struct CliOption {
-    /// Without its dashes: `threshold`.
-    pub name: &'static str,
-    /// What its value stands for, `N`; empty for a flag.
-    pub value: &'static str,
-    pub kind: Kind,
-    /// The heading it's listed under, as the Java edition groups its options.
-    pub group: &'static str,
-    /// Every value it takes, when it takes only a few.
-    pub choices: &'static [&'static str],
-    pub help: &'static str,
-    /// The commands that take it.
-    pub commands: &'static [&'static str],
-    /// The environment variables that stand in for it.
-    pub environment: &'static str,
-    /// What an example adds to a command for it, `--threshold=70`; or, starting `mutastic `, the
-    /// whole example, for an option only one command takes.
-    pub example: &'static str,
-}
-
-impl CliOption {
-    /// `--threshold=N`, `--since[=REF]`, `--propose`.
-    pub fn synopsis(&self) -> String {
-        match self.kind {
-            Kind::Flag => format!("--{}", self.name),
-            Kind::OptionalValue => format!("--{}[={}]", self.name, self.value),
-            Kind::Value | Kind::Repeated => format!("--{}={}", self.name, self.value),
-        }
-    }
-
-    /// The option at work on `command`, as the command line writes it.
-    pub fn example_for(&self, command: &Command) -> String {
-        if self.example.starts_with("mutastic ") {
-            return self.example.to_string();
-        }
-        // `ignore --prune` names no mutant: it takes away every ignore that has lapsed.
-        let id = if command.takes_mutant_id && self.name != "prune" {
-            format!(" {ID}")
-        } else {
-            String::new()
-        };
-        format!("mutastic {}{id} {}", command.name, self.example)
-    }
-}
-
-/// A variable of the environment mutastic reads, or a status it exits with.
-pub struct Entry {
-    pub name: &'static str,
-    pub meaning: &'static str,
-    pub detail: &'static str,
-}
 
 const EVERY_COMMAND: &[&str] = &[
     "run",
@@ -920,234 +832,57 @@ pub const EXIT_CODES: &[Entry] = &[
     },
 ];
 
+impl Declaring for Rust {
+    const DOCS: &'static str = DOCS;
+    const EXAMPLE_ID: &'static str = ID;
+    const COMMANDS: &'static [Command] = COMMANDS;
+    const OPTIONS: &'static [CliOption] = OPTIONS;
+    const ENVIRONMENT: &'static [Entry] = ENVIRONMENT;
+    const EXIT_CODES: &'static [Entry] = EXIT_CODES;
+    /// The Java edition's Maven and Gradle runners have no counterpart here.
+    const RUNNERS: &'static [(&'static str, &'static str)] = &[("cargo", "cargo ")];
+    const PAGE_HEAD: &'static str = PAGE_HEAD;
+}
+
+/// What `commands.md` says under its heading.
+const PAGE_HEAD: &str = "<!-- Written from crates/mutastic/src/commands.rs by the docs test, with \
+     just docs-output (MUTASTIC_DOCS_WRITE=1 cargo test --test docs); change the declarations, \
+     not this page. -->\n\n\
+     Every command `mutastic` takes, with its options, the environment it reads and the codes it \
+     exits with. `cargo mutastic` takes the same words.\n\n";
+
 /// The command declared by that name: `run`, `gate open`.
 pub fn command(name: &str) -> Option<&'static Command> {
-    COMMANDS.iter().find(|command| command.name == name)
+    mutastic_core::commands::command::<Rust>(name)
 }
 
 /// The option declared by that name, without its dashes.
 pub fn option(name: &str) -> Option<&'static CliOption> {
-    OPTIONS.iter().find(|option| option.name == name)
+    mutastic_core::commands::option::<Rust>(name)
 }
 
 /// The options `command` takes, in the order they're declared.
 pub fn options_for(command: &str) -> Vec<&'static CliOption> {
-    OPTIONS
-        .iter()
-        .filter(|option| option.commands.contains(&command))
-        .collect()
+    mutastic_core::commands::options_for::<Rust>(command)
 }
 
-/// Whether `command` takes `--name`, given `value` (`None` without an `=`): an option mutastic
-/// doesn't declare, one this command doesn't take, or a flag given a value is an error.
+/// Whether `command` takes `--name`, given `value` (`None` without an `=`).
 pub fn accepts(command: Option<&Command>, name: &str, value: Option<&str>) -> Result<(), Failure> {
-    let Some(option) = option(name) else {
-        return Err(Code::UnknownOption.with(format!("unknown option --{name}")));
-    };
-    if let Some(command) = command {
-        if !option.commands.contains(&command.name) {
-            return Err(Code::OptionNotTaken.with(format!(
-                "{} doesn't take --{name}: {}",
-                command.name, command.synopsis
-            )));
-        }
-    }
-    if option.kind == Kind::Flag && value.is_some() {
-        return Err(Code::OptionValue.with(format!("--{name} takes no value")));
-    }
-    Ok(())
+    mutastic_core::commands::accepts::<Rust>(command, name, value)
 }
 
-/// `commands.json`: the commands and options as the docs site's reference pages read them, in the
-/// Java edition's shape. Each example is written for the two ways to run mutastic, `mutastic` and
-/// `cargo mutastic`; the Java edition's Maven and Gradle runners have no counterpart here.
+/// `commands.json`, the commands and options as the docs site's reference pages read them. Each
+/// example is written for the two ways to run mutastic, `mutastic` and `cargo mutastic`.
 pub fn model() -> Value {
-    json!({
-        "schema": SCHEMA,
-        "docs": DOCS,
-        "commands": COMMANDS.iter().map(command_model).collect::<Vec<_>>(),
-        "options": OPTIONS.iter().map(option_model).collect::<Vec<_>>(),
-        "environment": ENVIRONMENT.iter().map(entry_model).collect::<Vec<_>>(),
-        "exitCodes": EXIT_CODES.iter().map(entry_model).collect::<Vec<_>>(),
-    })
+    mutastic_core::commands::model::<Rust>()
 }
 
-/// A command line, as each runner writes it.
-fn runners(command_line: &str) -> Value {
-    json!({ "commandLine": command_line, "cargo": format!("cargo {command_line}") })
-}
-
-fn command_model(command: &Command) -> Value {
-    let options: Vec<String> = options_for(command.name)
-        .into_iter()
-        .map(|option| format!("--{}", option.name))
-        .collect();
-    json!({
-        "name": command.name,
-        "page": command.page,
-        "synopsis": command.synopsis,
-        "summary": command.summary,
-        "detail": command.detail,
-        "exits": command.exits,
-        "takesMutantId": command.takes_mutant_id,
-        "examples": command.examples.iter().copied().map(runners).collect::<Vec<_>>(),
-        "options": options,
-    })
-}
-
-fn option_model(option: &CliOption) -> Value {
-    let mut commands: Vec<&Command> = option
-        .commands
-        .iter()
-        .filter_map(|name| command(name))
-        .collect();
-    commands.sort_by_key(|command| command.name);
-    let examples: serde_json::Map<String, Value> = commands
-        .iter()
-        .map(|command| {
-            (
-                command.name.to_string(),
-                runners(&option.example_for(command)),
-            )
-        })
-        .collect();
-    json!({
-        "name": format!("--{}", option.name),
-        "synopsis": option.synopsis(),
-        "kind": option.kind.name(),
-        "group": option.group,
-        "value": option.value,
-        "choices": option.choices,
-        "help": option.help,
-        "commands": commands.iter().map(|command| command.name).collect::<Vec<_>>(),
-        "environment": option.environment,
-        "examples": examples,
-    })
-}
-
-fn entry_model(entry: &Entry) -> Value {
-    json!({ "name": entry.name, "meaning": entry.meaning, "detail": entry.detail })
-}
-
-/// `commands.json` as it's kept in `docs/`: two-space indents and a final newline.
+/// `commands.json` as it's kept in `docs/`.
 pub fn json() -> String {
-    let mut text = serde_json::to_string_pretty(&model()).unwrap_or_default();
-    text.push('\n');
-    text
+    mutastic_core::commands::json::<Rust>()
 }
 
-/// `docs/reference/commands.md`: the same declarations as `commands.json`, as a page GitHub shows,
-/// so the repository's own docs can link to a command (`commands.md#run`), an option
-/// (`commands.md#--threshold`), the environment and the exit codes. The docs site renders
-/// `commands.json` instead, and maps those links to its own pages.
+/// `docs/reference/commands.md`, the same declarations as a page GitHub shows.
 pub fn markdown() -> String {
-    let mut page = String::from(
-        "# Commands\n\n\
-         <!-- Written from crates/mutastic/src/commands.rs by the docs test, with \
-         just docs-output (MUTASTIC_DOCS_WRITE=1 cargo test --test docs); change the declarations, \
-         not this page. -->\n\n\
-         Every command `mutastic` takes, with its options, the environment it reads and the codes it \
-         exits with. `cargo mutastic` takes the same words.\n\n",
-    );
-    for command in COMMANDS {
-        page.push_str(&format!(
-            "- [`mutastic {}`](#{}): {}\n",
-            command.name, command.page, command.summary
-        ));
-    }
-    page.push_str("- [Environment](#environment) and [exit codes](#exit-codes)\n");
-    for command in COMMANDS {
-        page.push_str(&command_markdown(command));
-    }
-    page.push_str("\n## Options\n");
-    for option in OPTIONS {
-        page.push_str(&option_markdown(option));
-    }
-    page.push_str("\n## Environment\n\n");
-    page.push_str(&entries_markdown(ENVIRONMENT, true));
-    page.push_str("\n## Exit codes\n\n");
-    page.push_str(&entries_markdown(EXIT_CODES, false));
-    page
-}
-
-/// A command's section, headed by its name so its anchor is its page on the docs site: `gate-open`.
-fn command_markdown(command: &Command) -> String {
-    let options: Vec<String> = options_for(command.name)
-        .into_iter()
-        .map(|option| format!("[`{}`](#--{})", option.synopsis(), option.name))
-        .collect();
-    let listed = if options.is_empty() {
-        String::new()
-    } else {
-        format!("**Options:** {}.\n\n", options.join(", "))
-    };
-    format!(
-        "\n## {}\n\n`{}`\n\n{}. {}\n\n```sh\n{}\n```\n\n{listed}**Exit status:** {}\n",
-        command.name,
-        command.synopsis,
-        command.summary,
-        command.detail,
-        command.examples.join("\n"),
-        command.exits
-    )
-}
-
-fn option_markdown(option: &CliOption) -> String {
-    let mut commands: Vec<&Command> = option
-        .commands
-        .iter()
-        .filter_map(|name| command(name))
-        .collect();
-    commands.sort_by_key(|command| command.name);
-    let taken: Vec<String> = commands
-        .iter()
-        .map(|command| format!("[`{}`](#{})", command.name, command.page))
-        .collect();
-    let choices = if option.choices.is_empty() {
-        String::new()
-    } else {
-        let each: Vec<String> = option.choices.iter().map(|c| format!("`{c}`")).collect();
-        format!(" One of {}.", each.join(", "))
-    };
-    let environment = if option.environment.is_empty() {
-        String::new()
-    } else {
-        let each: Vec<String> = option
-            .environment
-            .split(", ")
-            .map(|name| format!("`{name}`"))
-            .collect();
-        format!(" Also set by {}.", each.join(" or "))
-    };
-    let examples: Vec<String> = commands
-        .iter()
-        .map(|command| option.example_for(command))
-        .collect();
-    format!(
-        "\n### `--{}`\n\n`{}`, for {}. {}.{choices}{environment}\n\n```sh\n{}\n```\n",
-        option.name,
-        option.synopsis(),
-        taken.join(", "),
-        option.help,
-        examples.join("\n")
-    )
-}
-
-fn entries_markdown(entries: &[Entry], code: bool) -> String {
-    entries
-        .iter()
-        .map(|entry| {
-            let name = if code {
-                format!("`{}`", entry.name)
-            } else {
-                format!("**{}**", entry.name)
-            };
-            let detail = if entry.detail.is_empty() {
-                String::new()
-            } else {
-                format!(" {}", entry.detail)
-            };
-            format!("- {name}: {}.{detail}\n", entry.meaning)
-        })
-        .collect()
+    mutastic_core::commands::markdown::<Rust>()
 }

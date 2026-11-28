@@ -846,7 +846,7 @@ fn configure(command: &str, parsed: &mut Parsed) -> Result<(), Failure> {
     let at = dir_slot(command, parsed).unwrap_or(1);
     let given = parsed.positional.get(at).map_or(".", String::as_str);
     let config = match configured_dir(given) {
-        Some(dir) => crate::config::Configuration::read(&dir)?,
+        Some(dir) => crate::config::read(&dir)?,
         None => crate::config::Configuration::default(),
     };
     let mut rules = Vec::new();
@@ -3146,7 +3146,7 @@ mod tests {
                 assert_eq!(check(&words(example)), Ok(()), "{example}");
             }
             for option in commands::options_for(command.name) {
-                let example = option.example_for(command);
+                let example = option.example_for::<crate::rust_edition::Rust>(command);
                 assert!(example.starts_with(&format!("mutastic {}", command.name)));
                 assert!(example.contains(&format!("--{}", option.name)), "{example}");
                 assert_eq!(check(&words(&example)), Ok(()), "{example}");
@@ -3266,7 +3266,7 @@ mod tests {
         for option in commands::OPTIONS.iter().filter(|o| !o.choices.is_empty()) {
             let command = commands::command(option.commands[0]).unwrap();
             let line = |value: &str| {
-                let mut line = option.example_for(command);
+                let mut line = option.example_for::<crate::rust_edition::Rust>(command);
                 let given = line
                     .split(' ')
                     .find(|word| word.starts_with(&format!("--{}=", option.name)))

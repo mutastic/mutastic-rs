@@ -102,21 +102,7 @@ fn group(own: impl IntoIterator<Item = Duration>, side_by_side: u32) -> Duration
     (rest / side_by_side.max(1) + longest).max(FLOOR)
 }
 
-/// `timeout-ceiling:`'s value, a whole number with its unit: `90s`, `10m` or `2h`.
-pub fn parse_ceiling(text: &str) -> Result<Duration, String> {
-    let unit = |suffix: char, seconds: u64| {
-        text.strip_suffix(suffix)
-            .filter(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
-            .and_then(|number| number.parse::<u64>().ok())
-            .and_then(|number| number.checked_mul(seconds))
-    };
-    match unit('s', 1).or_else(|| unit('m', 60)).or_else(|| unit('h', 3600)) {
-        Some(seconds) if seconds > 0 => Ok(Duration::from_secs(seconds)),
-        _ => Err(format!(
-            "`timeout-ceiling:` takes a time above 0 with its unit, such as 10m, 90s or 2h, not {text}"
-        )),
-    }
-}
+pub use mutastic_core::config::parse_ceiling;
 
 /// What a mutant stopped at the ceiling has for its reason, kind first.
 pub fn ceiling_note(ceiling: Duration) -> String {
