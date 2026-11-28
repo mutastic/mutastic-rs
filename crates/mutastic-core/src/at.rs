@@ -63,3 +63,12 @@ impl Lines {
         format!("{lines} of {}", self.name())
     }
 }
+
+/// `a`, `a and b`, `a, b and c`: as the Java edition lists things.
+pub fn listed(items: &[String], word: &str) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} {word} {last}", rest.join(", ")),
+    }
+}

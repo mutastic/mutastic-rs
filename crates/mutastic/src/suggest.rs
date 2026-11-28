@@ -18,6 +18,8 @@ const CANDIDATES: usize = 400;
 /// How long one probe's run may take: its calls together, as it is or with the mutant.
 const PROBE_TIME: Duration = Duration::from_secs(3);
 
+/// A suggested test, and the value its call is at, as the core's reports take them.
+pub use mutastic_core::report::{Named, SuggestedTest};
 pub use mutastic_core::run::Suggestion;
 
 /// How a covering test makes the receiver a call needs, read from its source: `Delivery::new(50)`
@@ -142,21 +144,6 @@ pub fn candidates_made(
         .into_iter()
         .map(|values| [made, values.as_slice()].concat())
         .collect()
-}
-
-/// A suggested test as code to paste: where it goes, its name and lines, and what it calls.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SuggestedTest {
-    /// `mod rates::tests`, or where a new test module goes when there's none.
-    pub place: String,
-    /// The module's path, `rates::tests`.
-    pub module: String,
-    pub name: String,
-    /// The test, one line each, unindented.
-    pub lines: Vec<String>,
-    pub call: String,
-    pub today: String,
-    pub mutated: String,
 }
 
 /// The inputs to try, each a value for every one of `types`: the constants near the change and
@@ -586,25 +573,6 @@ fn name(callable: &Callable, values: &[i128]) -> String {
         name.push_str(&format!("_for_{}", arguments.join("_and_")));
     }
     name
-}
-
-/// The value a suggested call is at the edge of, when the source names it, which the test uses
-/// and is named after, as the Java edition names it: a `const` the comparison reads, passed its
-/// value; or a field the receiver is made with, passed the value the function's argument is.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Named {
-    /// `FREE_FROM`, or `free_from`.
-    pub name: String,
-    /// What the test's comment says of it, `FREE_FROM = 100`; empty when nothing.
-    pub note: String,
-    /// The line the test declares the value in, when it passes it twice: `let free_from = 20;`.
-    pub local: Option<String>,
-    /// The call's values written otherwise, by index (the receiver's first), `{prefix}` where a
-    /// path from the test module goes.
-    pub arguments: BTreeMap<usize, String>,
-    /// What the name is, and its value where it's known, for a card's evidence: `FREE_FROM
-    /// (FREE_FROM = 100)`, `free_from = 50 (Delivery's field, from Delivery::new(50))`.
-    pub meaning: String,
 }
 
 /// How a call says the value the comparison `operands` is at, if the source names it: a `const`

@@ -8,9 +8,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
+use super::AridRule as _;
+use super::Reporting;
 use super::{Status, View};
-use crate::commands::DOCS;
-use crate::engine::{MutantResult, Report};
+use crate::run::{MutantResult, Report};
 
 /// The HTML report's page as mutastic's `report-ui/` builds it, one file that needs no network,
 /// vendored at the mutastic commit `page/report-page.json` pins: the Java edition embeds the same page.
@@ -52,8 +53,8 @@ pub const DEFAULT: &[(Kind, Option<&str>)] = &[(Kind::Json, None), (Kind::Html, 
 
 /// Writes each report, to its path (against the directory mutastic was pointed at) or to `folder`,
 /// `target/mutastic` or a share's own, and gives the files written, each whole.
-pub fn write(
-    report: &Report,
+pub fn write<E: Reporting>(
+    report: &Report<E>,
     reports: &[(Kind, Option<String>)],
     folder: &Path,
 ) -> Result<Vec<PathBuf>, String> {
@@ -94,7 +95,7 @@ pub fn pages_folder(html: &Path) -> PathBuf {
 /// to the browser on macOS (and on Linux and Windows by reports), as the system's opener takes a
 /// `file:` URL for a file and drops the rest. A page's own address has nothing to lose, and the
 /// browser keeps the `#…` it then goes to. Pages a run before left are taken away first.
-pub fn write_pages(report: &Report, html: &Path) -> Result<PathBuf, String> {
+pub fn write_pages<E: Reporting>(report: &Report<E>, html: &Path) -> Result<PathBuf, String> {
     let folder = pages_folder(html);
     let failed = |error: std::io::Error| format!("couldn't write {}: {error}", folder.display());
     std::fs::create_dir_all(&folder).map_err(failed)?;
@@ -118,11 +119,11 @@ pub fn write_pages(report: &Report, html: &Path) -> Result<PathBuf, String> {
 }
 
 /// The ids of the mutants the run didn't catch, each of which gets a page.
-pub fn paged(report: &Report) -> BTreeSet<&str> {
+pub fn paged<E: Reporting>(report: &Report<E>) -> BTreeSet<&str> {
     report
         .results
         .iter()
-        .filter(|result| result.status != crate::engine::Status::Killed)
+        .filter(|result| result.status != crate::status::Status::Killed)
         .map(|result| report.found.mutants[result.mutant].id.as_str())
         .collect()
 }
@@ -161,7 +162,7 @@ pub fn from_here(file: &Path) -> String {
     let file = whole(file);
     match std::env::current_dir() {
         Ok(here) if real(&file) != real(&here) => {
-            let shown = crate::workspace::shown(&here, &file);
+            let shown = crate::project::shown(&here, &file);
             if Path::new(&shown).is_absolute() {
                 file.display().to_string()
             } else {
@@ -216,7 +217,7 @@ fn real(path: &Path) -> PathBuf {
 
 /// The report-schema document. Statuses are the schema's (`Killed`, `Survived`, …); locations are
 /// 1-based, with an exclusive end.
-pub fn json(report: &Report) -> Value {
+pub fn json<E: Reporting>(report: &Report<E>) -> Value {
     let view = View::of(report, false);
     let threshold = report.threshold;
     json!({
@@ -227,7 +228,7 @@ pub fn json(report: &Report) -> Value {
         "projectRoot": report.project.workspace.display().to_string(),
         "files": files(&view),
         "testFiles": test_files(report),
-        "framework": { "name": "mutastic", "version": env!("CARGO_PKG_VERSION") },
+        "framework": { "name": "mutastic", "version": E::VERSION },
         "performance": {
             "setup": 0,
             "initialRun": report.coverage.as_millis() as u64,
@@ -240,32 +241,32 @@ pub fn json(report: &Report) -> Value {
 /// What mutastic knows of the run beyond the report schema (`report/v1`, under `mutastic`): the
 /// commands its output gives for a mutant, with `<id>` for the mutant's id, where its docs are,
 /// and how the run ended, as `run-finished` says it.
-fn run(view: &View, report: &Report) -> Value {
-    let command = |verb: &str| super::mutant_command(verb, "<id>", &report.project.given);
+fn run<E: Reporting>(view: &View<E>, report: &Report<E>) -> Value {
+    let command = |verb: &str| super::mutant_command::<E>(verb, "<id>", &report.project.given);
     let mut operators = serde_json::Map::new();
     for result in &report.results {
         let mutant = view.mutant(result);
-        let page = crate::operator_docs::url(mutant.operator)
-            .and_then(|url| url.strip_prefix(DOCS).map(str::to_string));
+        let page = E::operator_url(mutant.operator)
+            .and_then(|url| url.strip_prefix(E::DOCS).map(str::to_string));
         if let Some(page) = page {
             operators.insert(mutator_name(mutant.operator).to_string(), json!(page));
         }
     }
     operators.sort_keys();
     json!({
-        "edition": super::EDITION,
+        "edition": E::NAME,
         "commands": {
             "verify": command("verify"),
             "run": command("run"),
             "ignore": command("ignore"),
             "propose": command("propose"),
         },
-        "docsBase": DOCS,
+        "docsBase": E::DOCS,
         "operatorDocs": operators,
         "score": report.score().map_or(Value::Null, |s| json!(super::round1(s))),
         "threshold": number(report.threshold),
         "passed": report.passed(),
-        "toolchain": { "name": "rustc", "version": report.ext.rustc },
+        "toolchain": { "name": E::toolchain(&report.ext).0, "version": E::toolchain(&report.ext).1 },
         "startedAt": utc(report.started),
     })
 }
@@ -276,7 +277,7 @@ fn mutator_name(operator: &str) -> &str {
 }
 
 /// `2026-11-13T20:34:31Z`: a time in UTC, to the second.
-pub(crate) fn utc(time: std::time::SystemTime) -> String {
+pub fn utc(time: std::time::SystemTime) -> String {
     let seconds = time
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
@@ -315,7 +316,7 @@ fn number(value: f64) -> Value {
 }
 
 /// Each source file's entry, by its path: its text and its mutants.
-fn files(view: &View) -> Value {
+fn files<E: Reporting>(view: &View<E>) -> Value {
     let mut files: BTreeMap<String, (String, Vec<Value>)> = BTreeMap::new();
     for result in view.results {
         let mutant = view.mutant(result);
@@ -330,14 +331,14 @@ fn files(view: &View) -> Value {
         .map(|(path, (source, mutants))| {
             (
                 path,
-                json!({ "language": "rust", "source": source, "mutants": mutants }),
+                json!({ "language": E::NAME, "source": source, "mutants": mutants }),
             )
         })
         .collect::<serde_json::Map<_, _>>()
         .into()
 }
 
-fn mutant_entry(view: &View, result: &MutantResult) -> Value {
+fn mutant_entry<E: Reporting>(view: &View<E>, result: &MutantResult) -> Value {
     let mutant = view.mutant(result);
     let advice = view.advice(result);
     let text = view.text(mutant);
@@ -353,7 +354,7 @@ fn mutant_entry(view: &View, result: &MutantResult) -> Value {
         },
         "status": result.status.schema_name(),
     });
-    let reason = status_reason(result, &advice.headline);
+    let reason = status_reason::<E>(result, &advice.headline);
     if !reason.is_empty() {
         entry["statusReason"] = json!(reason);
     }
@@ -379,8 +380,8 @@ fn mutant_entry(view: &View, result: &MutantResult) -> Value {
 /// What mutastic knows of a mutant beyond the report schema, as its card and its event say it:
 /// where it is, and for a miss, the card's evidence and fix and the test to add. Only what there
 /// is.
-fn mutant_more(
-    view: &View,
+fn mutant_more<E: Reporting>(
+    view: &View<E>,
     result: &MutantResult,
     advice: &crate::words::Advice,
 ) -> serde_json::Map<String, Value> {
@@ -430,10 +431,10 @@ fn mutant_more(
         .reason
         .as_deref()
         .filter(|_| result.status == Status::Ignored)
-        .and_then(crate::arid::rule)
+        .and_then(E::arid_rule)
     {
         let function = &view.found.functions[mutant.function].path;
-        more.insert("skipRule".into(), json!(rule.id));
+        more.insert("skipRule".into(), json!(rule.id()));
         more.insert("skipDocs".into(), json!(rule.url()));
         more.insert("bringBack".into(), json!(rule.bring_back(function)));
     }
@@ -450,12 +451,12 @@ pub(super) fn position(text: &str, offset: usize) -> Value {
 }
 
 /// Why the mutant has its status, or nothing.
-fn status_reason(result: &MutantResult, headline: &str) -> String {
+fn status_reason<E: Reporting>(result: &MutantResult, headline: &str) -> String {
     match result.status {
         Status::Ignored | Status::RuntimeError => result.reason.clone().unwrap_or_default(),
         Status::Killed => result.killed_with.clone().unwrap_or_default(),
         Status::Survived => headline.to_string(),
-        Status::Timeout => match crate::limits::at_ceiling(result.reason.as_deref()) {
+        Status::Timeout => match E::at_ceiling(result.reason.as_deref()) {
             Some(note) => format!("the tests {note}"),
             None => "the tests didn't finish in time".into(),
         },
@@ -466,22 +467,22 @@ fn status_reason(result: &MutantResult, headline: &str) -> String {
 /// The tests, by the file that holds them, relative to `projectRoot`, as the Java edition keys
 /// them: each file's text, and its tests, with where each is declared when that's known. A test no
 /// target of the package holds is under its module's name, `tests`, with no text.
-fn test_files(report: &Report) -> Value {
+fn test_files<E: Reporting>(report: &Report<E>) -> Value {
     let tests: std::collections::BTreeSet<&String> = report
         .results
         .iter()
         .flat_map(|result| &result.covered_by)
         .collect();
     let mut by_file: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-    let places = crate::test_files::Places::new(&report.project);
+    let place = E::test_places(&report.project);
     for id in tests {
         let mut test = json!({ "id": id, "name": id.rsplit("::").next().unwrap_or(id) });
-        let file = match places.place(id) {
+        let file = match place(id) {
             Some(place) => {
                 if let Some((line, column)) = place.at {
                     test["location"] = json!({ "start": { "line": line, "column": column } });
                 }
-                crate::workspace::slashed(&place.file)
+                crate::project::slashed(&place.file)
             }
             None => id
                 .rsplit_once("::")
@@ -495,7 +496,10 @@ fn test_files(report: &Report) -> Value {
         .map(|(file, tests)| {
             let mut entry = json!({ "tests": tests });
             let path = Path::new(&file);
-            if path.extension().is_some_and(|extension| extension == "rs") {
+            if path
+                .extension()
+                .is_some_and(|extension| extension == E::SOURCE_EXTENSION)
+            {
                 if let Ok(source) = std::fs::read_to_string(report.project.workspace.join(path)) {
                     entry["source"] = json!(source);
                 }
@@ -509,7 +513,7 @@ fn test_files(report: &Report) -> Value {
 /// The JSON in mutastic's report page. Every `<` in it is written as JSON's escape for it, which
 /// reads back the same, so nothing in the data (a `</script>` or a `<!--` in a source file) can end
 /// the page's script element or change how the page reads it.
-pub fn html(report: &Report) -> String {
+pub fn html<E: Reporting>(report: &Report<E>) -> String {
     let data = json(report).to_string().replace('<', "\\u003c");
     PAGE.replacen(
         SLOT,

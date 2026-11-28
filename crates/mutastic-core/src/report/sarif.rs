@@ -15,15 +15,16 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
+use super::Reporting;
 use super::{Status, View};
-use crate::engine::{MutantResult, Report};
+use crate::run::{MutantResult, Report};
 
 pub const SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";
 
 /// The key the mutant's id goes under in `partialFingerprints`.
 pub const FINGERPRINT: &str = "mutasticId/v1";
 
-pub fn document(report: &Report) -> Value {
+pub fn document<E: Reporting>(report: &Report<E>) -> Value {
     let view = View::of(report, false);
     let flagged: Vec<&MutantResult> = report
         .results
@@ -34,7 +35,7 @@ pub fn document(report: &Report) -> Value {
         .iter()
         .map(|result| {
             let operator = view.mutant(result).operator;
-            (operator, rule(operator))
+            (operator, rule::<E>(operator))
         })
         .collect();
     let rule_ids: Vec<&str> = rules.keys().copied().collect();
@@ -57,7 +58,7 @@ pub fn document(report: &Report) -> Value {
         "runs": [{
             "tool": { "driver": {
                 "name": "mutastic",
-                "version": env!("CARGO_PKG_VERSION"),
+                "version": E::VERSION,
                 "informationUri": "https://docs.mutastic.io",
                 "rules": rules.into_values().collect::<Vec<_>>(),
             }},
@@ -71,20 +72,18 @@ pub fn document(report: &Report) -> Value {
 /// explanation or, for mutastic's own, its section in the docs, whose first sentence is the short
 /// description; and for mutastic's own that section,
 /// `https://docs.mutastic.io/rust/operators/conditions/#boundary`, as its `helpUri`.
-fn rule(operator: &str) -> Value {
-    let explained = crate::callrules::find(operator)
-        .map(|rule| rule.explanation.clone())
-        .or_else(|| crate::operator_docs::explanation(operator))
+fn rule<E: Reporting>(operator: &str) -> Value {
+    let explained = E::explanation(operator)
         .unwrap_or_else(|| format!("A mutant of {operator} that no test catches."));
     let mut rule = serde_json::Map::new();
     rule.insert("id".into(), json!(operator));
     rule.insert(
         "shortDescription".into(),
-        json!({ "text": crate::operator_docs::first_sentence(&explained) }),
+        json!({ "text": super::first_sentence(&explained) }),
     );
     rule.insert("fullDescription".into(), json!({ "text": explained }));
     rule.insert("help".into(), json!({ "text": explained }));
-    if let Some(url) = crate::operator_docs::url(operator) {
+    if let Some(url) = E::operator_url(operator) {
         rule.insert("helpUri".into(), json!(url));
     }
     rule.insert("defaultConfiguration".into(), json!({ "level": "warning" }));
@@ -93,8 +92,8 @@ fn rule(operator: &str) -> Value {
     Value::Object(rule)
 }
 
-fn result_entry(
-    view: &View,
+fn result_entry<E: Reporting>(
+    view: &View<E>,
     result: &MutantResult,
     rule_index: usize,
     base: Option<&Path>,
@@ -140,7 +139,7 @@ pub(super) fn from_base(workspace: &Path, file: &Path, base: Option<&Path>) -> S
     let relative = base
         .and_then(|base| whole.strip_prefix(base).ok())
         .unwrap_or(file);
-    crate::workspace::slashed(relative).replace('\\', "/")
+    crate::project::slashed(relative).replace('\\', "/")
 }
 
 /// The git repository the workspace is in: the nearest directory, from the workspace up, with a
@@ -154,7 +153,7 @@ pub(super) fn repository(workspace: &Path) -> Option<PathBuf> {
 
 /// `file:///code/shop/`: a directory as a URI, ending in `/`, as a base must.
 fn directory_uri(dir: &Path) -> String {
-    let path = crate::workspace::slashed(dir).replace('\\', "/");
+    let path = crate::project::slashed(dir).replace('\\', "/");
     let path = if path.starts_with('/') {
         path
     } else {

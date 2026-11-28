@@ -40,8 +40,9 @@ mod threads;
 pub mod twins;
 mod unsigned;
 
-/// The operators, by the ids the Java edition uses.
-pub const BOUNDARY: &str = "mutastic/boundary";
+/// The operators, by the ids the Java edition uses; the boundary's is the core's, as a card leads
+/// with one.
+pub use mutastic_core::sites::BOUNDARY;
 pub const REMOVE_CONDITIONAL: &str = "mutastic/remove-conditional";
 pub const LOGICAL_CONNECTOR: &str = "mutastic/logical-connector";
 pub const MATH: &str = "mutastic/math";
@@ -211,6 +212,7 @@ pub const EXTENDED: &[&str] = &[
 /// Every operator mutastic has, for listing every mutant (the stable-ids test).
 pub const ALL: &[&str] = EXTENDED;
 
+pub use mutastic_core::sites::{line_of, line_starts};
 /// The core's model of what a run finds, as every edition has it.
 pub use mutastic_core::sites::{Change, File, Form, Mutant};
 
@@ -887,17 +889,6 @@ fn top_level_split(text: &str) -> Vec<&str> {
     }
     parts.push(&text[start..]);
     parts
-}
-
-pub fn line_starts(text: &str) -> Vec<usize> {
-    std::iter::once(0)
-        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
-        .collect()
-}
-
-/// The 1-based line holding `offset`.
-pub fn line_of(starts: &[usize], offset: usize) -> usize {
-    starts.partition_point(|&start| start <= offset)
 }
 
 /// A node's text with whitespace and comments collapsed to single spaces, so a copy of it never

@@ -5,7 +5,10 @@
 
 use serde_json::{json, Value};
 
-use crate::engine::{MutantResult, Report, Status};
+use super::AridRule as _;
+use super::Reporting;
+use crate::run::{MutantResult, Report};
+use crate::status::Status;
 
 /// How many functions the summary names, and gives a rule for.
 const SHOWN: usize = 3;
@@ -25,7 +28,7 @@ pub struct AridAudit {
 
 impl AridAudit {
     /// The audit of a run that was one; `None` for any other.
-    pub fn of(report: &Report) -> Option<AridAudit> {
+    pub fn of<E: Reporting>(report: &Report<E>) -> Option<AridAudit> {
         if report.audited.is_empty() {
             return None;
         }
@@ -45,7 +48,7 @@ impl AridAudit {
                 caught_in.push(name);
             }
             // The run's own result for it has its reason: the audited one ran without.
-            let rule = mutant.skipped.as_deref().and_then(crate::arid::rule);
+            let rule = mutant.skipped.as_deref().and_then(E::arid_rule);
             if let Some(rule) = rule {
                 let text = rule.bring_back(function);
                 let rule = text

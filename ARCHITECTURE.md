@@ -92,7 +92,7 @@ All the code is in `crates/mutastic/src`:
 | `engine` | A run: finds, builds, records coverage, runs each mutant, and decides its status |
 | `words` | What a card says: the gap, the change, the inputs seen and the help |
 | `suggest` | Suggested tests: candidate inputs, running the probes, and the test written out |
-| `report` | The formats: `full`, `concise`, `agent` and `jsonl`; `report/next.rs`, `mutastic next`'s queue, its order and `--top`, in each format; `report/github.rs`, the annotations and job summary a run on GitHub Actions adds |
+| `report` | The formats and report files, the core's (`report`), with the Rust edition's words for them: its operators' docs and arid rules, Cargo's arguments, rstest's cases, where a test is written, the statement a change is in, the suggested tests, and rustc |
 | `nextrun` | What the last `mutastic next` left uncaught, and the hash of the code under test, its test code taken out, that says whether only those run again |
 | `shares` | A run split across machines: which share a mutant is in (`--shard`), a share's events, and the whole run put back together from them (`--from-shards`) |
 
@@ -158,7 +158,20 @@ mutants, `Build` builds them all at once behind their switches, withdrawing the 
 `TestRunner` lists the tests a build made and runs them with a mutant live, none, or the switches
 recording what each test reaches (`Switches`). The Swift edition implements them first, for SwiftPM
 and Xcode; the Rust edition's `workspace`, `sites`, `compile` and `testrun` are those parts, not yet
-written as them. The core depends on the output kit alone of the
+written as them.
+
+The reports are the core's too (`report`): the formats, `full`, `concise`, `agent` and `jsonl`;
+`report/next.rs`, `mutastic next`'s queue, its order and `--top`, in each format; `report/files.rs`,
+`mutation.json` and its page, vendored in `report/page/`; `report/sarif.rs`; and
+`report/github.rs`, the annotations and job summary a run on GitHub Actions adds. Each is generic
+over the edition's `report::Reporting`, which gives what only it knows: its version and docs, its
+operators' docs and explanations and its arid rules, what a timeout at the ceiling says, the
+arguments given to its build tool, a table's case and the property tests' frameworks, where a test
+is written, the statement a change is in, how its operators rank, a program's `main`, the compiler
+and the build's settings, and the suggested tests. The Rust edition's is `report`'s `impl
+Reporting for Rust`.
+
+The core depends on the output kit alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's
 edition knows. It's `publish = false`.
 

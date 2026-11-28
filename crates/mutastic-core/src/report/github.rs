@@ -10,9 +10,10 @@
 use std::path::{Path, PathBuf};
 
 use super::sarif::{from_base, repository};
+use super::Reporting;
 use super::{ranked, Entry, Status, View};
-use crate::engine::{MutantResult, Report};
-use crate::untrusted;
+use crate::run::{MutantResult, Report};
+use mutastic_output::untrusted;
 
 /// How many misses get an annotation: as many as the agent format shows.
 pub const LIMIT: usize = 10;
@@ -33,7 +34,7 @@ pub fn summary_file(variable: impl Fn(&str) -> Option<String>) -> Option<PathBuf
 
 /// `::warning file=…,line=…,title=…::…` for each of the first misses: a workflow command the
 /// runner turns into an annotation.
-pub fn annotations(report: &Report) -> Vec<String> {
+pub fn annotations<E: Reporting>(report: &Report<E>) -> Vec<String> {
     let view = View::of(report, true);
     let base = repository(&report.project.workspace);
     first_misses(&view)
@@ -53,7 +54,7 @@ pub fn annotations(report: &Report) -> Vec<String> {
 
 /// The job summary: the verdict and score, the counts, and the first misses with where they are.
 /// With `--fail-on-new`, the verdict is on the new misses, not the score.
-pub fn summary(report: &Report) -> String {
+pub fn summary<E: Reporting>(report: &Report<E>) -> String {
     let mut lines = vec![
         format!(
             "### mutastic: {} · score {} ({})",
@@ -84,7 +85,7 @@ pub fn summary(report: &Report) -> String {
 
 /// `PASS` or `FAIL`; with `--fail-on-new`, the new misses that decided it, or the test that fails
 /// on its own.
-fn verdict(report: &Report) -> String {
+fn verdict<E: Reporting>(report: &Report<E>) -> String {
     match &report.fail_on_new {
         Some(_) if !report.failing_alone().is_empty() => {
             "FAIL (a test that caught mutants fails on its own, with no mutant in)".to_string()
@@ -96,7 +97,7 @@ fn verdict(report: &Report) -> String {
 }
 
 /// The first misses as a table, and how many more there are; nothing when none was missed.
-fn misses_table(report: &Report) -> Vec<String> {
+fn misses_table<E: Reporting>(report: &Report<E>) -> Vec<String> {
     let view = View::of(report, true);
     let first = first_misses(&view);
     if first.is_empty() {
@@ -126,7 +127,12 @@ fn misses_table(report: &Report) -> Vec<String> {
 }
 
 /// A miss's row: its id, where it is, and what no test checks.
-fn row(report: &Report, view: &View, result: &MutantResult, base: Option<&Path>) -> String {
+fn row<E: Reporting>(
+    report: &Report<E>,
+    view: &View<E>,
+    result: &MutantResult,
+    base: Option<&Path>,
+) -> String {
     let mutant = view.mutant(result);
     format!(
         "| `{}` | `{}:{}` | {} |",
@@ -138,14 +144,14 @@ fn row(report: &Report, view: &View, result: &MutantResult, base: Option<&Path>)
 }
 
 /// The first [`LIMIT`] lines' misses, most worth a test first, each written about its lead.
-fn first_misses<'a>(view: &View<'a>) -> Vec<Entry<'a>> {
+fn first_misses<'a, E: Reporting>(view: &View<'a, E>) -> Vec<Entry<'a>> {
     let mut first = ranked(view, view.entries());
     first.truncate(LIMIT);
     first
 }
 
 /// `src/lib.rs`, relative to the workspace, as it's relative to the repository's root.
-fn from_root(report: &Report, file: &Path, base: Option<&Path>) -> String {
+fn from_root<E: Reporting>(report: &Report<E>, file: &Path, base: Option<&Path>) -> String {
     from_base(&report.project.workspace, file, base)
 }
 

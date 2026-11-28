@@ -36,7 +36,7 @@ inside the project the report names, each test links to your editor. Drop anothe
 on the page to read it instead.
 
 The page is built in mutastic's `report-ui/` and vendored here at a pinned commit
-(`crates/mutastic/src/report/page/`), so both editions write the same one.
+(`crates/mutastic-core/src/report/page/`), so both editions write the same one.
 
 `language` is `rust` in each file's entry, and `testFiles` keys the tests by the file each is
 written in (`src/lib.rs` for a `mod tests`, `tests/pricing.rs`), as the Java edition does, with

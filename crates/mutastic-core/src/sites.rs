@@ -9,6 +9,10 @@ use std::path::PathBuf;
 
 use crate::edition::Extension;
 
+/// The boundary operator, by the id every edition gives it: a card for a line leads with its
+/// mutant, whose edge is the most exact thing to test.
+pub const BOUNDARY: &str = "mutastic/boundary";
+
 /// What a mutant changes, with what the card needs to say about it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -171,4 +175,23 @@ pub struct Crate<X: Extension = ()> {
     /// Mutants not made because this build doesn't have their code, by the `cfg` that's off
     /// (`cfg(windows)`).
     pub not_built: BTreeMap<String, usize>,
+}
+
+pub fn line_starts(text: &str) -> Vec<usize> {
+    std::iter::once(0)
+        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
+        .collect()
+}
+
+/// The 1-based line holding `offset`.
+pub fn line_of(starts: &[usize], offset: usize) -> usize {
+    starts.partition_point(|&start| start <= offset)
+}
+
+/// How a twin's skip starts: `twin: same as mb2f8ae57`.
+pub const SAME_AS: &str = "twin: same as ";
+
+/// The id of the mutant `mutant` is the same as, which runs for it, when it's a twin.
+pub fn partner_of(mutant: &Mutant) -> Option<&str> {
+    mutant.skipped.as_deref()?.strip_prefix(SAME_AS)
 }

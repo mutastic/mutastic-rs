@@ -25,6 +25,7 @@ const MOST: usize = 10_000_000;
 /// The most lines a refusal names.
 const NEAREST: usize = 5;
 
+pub use mutastic_core::at::listed;
 pub use mutastic_core::at::{At, Lines};
 
 /// Each of `--at=PATH:LINE[-LINE][,…]`'s files and lines. The lines are read from the right, so a
@@ -97,15 +98,6 @@ fn line(typed: &str, number: &str) -> Result<usize, String> {
         Err(format!(
             "--at={typed}: a file's lines are numbered from 1, as an editor shows them"
         ))
-    }
-}
-
-/// `a`, `a and b`, `a, b and c`: as the Java edition lists things.
-pub fn listed(items: &[String], word: &str) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} {word} {last}", rest.join(", ")),
     }
 }
 

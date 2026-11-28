@@ -10,24 +10,8 @@ use ra_ap_syntax::{AstNode, Edition, SourceFile};
 
 use crate::workspace::Project;
 
-/// One case of a table, as the events' `caughtCase` gives it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Case {
-    /// The `fn` the case is a row of, `rstest_tests::subtracts`: the test's name without its last
-    /// segment.
-    pub test: String,
-    /// Its place among the `fn`'s rows, from 1: the number in its name.
-    pub index: usize,
-    /// The row as written, on one line: `#[case::at_the_edge(100, 10)]`.
-    pub name: String,
-}
-
-impl Case {
-    /// ` (case #[case(30, 0, 30)])`, as a line says it after the test, its text shown as text.
-    pub fn said(&self) -> String {
-        format!(" (case {})", crate::untrusted::value(&self.name))
-    }
-}
+/// One case of a table, as the core's reports take it.
+pub use mutastic_core::report::Case;
 
 /// The most of a row its name keeps: a row can hold a long expression.
 const NAME: usize = 200;

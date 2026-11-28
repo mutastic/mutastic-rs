@@ -20,6 +20,8 @@ use crate::sites::{
     UNCHECKED_ARITHMETIC, UNWRAP_TRY,
 };
 
+pub use mutastic_core::report::first_sentence;
+
 /// The page under `operators/` that has `operator`'s section, for each of mutastic's own.
 fn family(operator: &str) -> Option<&'static str> {
     Some(match operator {
@@ -96,12 +98,6 @@ pub fn explanation(operator: &str) -> Option<String> {
         Some(before) => format!("{before}."),
         None => rest.to_string(),
     })
-}
-
-/// The first sentence of an explanation, for SARIF's `shortDescription`, as the Java edition cuts
-/// it.
-pub fn first_sentence(text: &str) -> &str {
-    text.find(". ").map_or(text, |end| &text[..=end])
 }
 
 #[cfg(test)]
