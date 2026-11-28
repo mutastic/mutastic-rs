@@ -146,7 +146,11 @@ a test calls a function with whole numbers alone (`Function`), the package as Ca
 (`Package`), and the run's rustc, profile and `UnsafeMode` (`Run`). `sites::Function`,
 `sites::Crate`, `workspace::Project` and `engine::Report` name the core's types with `Rust`'s, and
 what only Cargo's project does (its `cfg` record, `-p`'s spec and the `cargo` command to run) is
-`workspace::CargoProject`'s. The core depends on the output kit alone of the
+`workspace::CargoProject`'s. What a card says of a mutant is the core's too (`words`): the change, the
+gap, the inputs seen and the help, in every edition's words, with an edition's own for the shapes
+only its language has (`words::Idioms`). The Rust edition's, in `words`, are for `?`, a thread
+nothing waits for, `drop`, a file removed, a rules file's operator, and the note on code near
+unsafe code; and the suffixes Rust's whole numbers take. The core depends on the output kit alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's
 edition knows. It's `publish = false`.
 
