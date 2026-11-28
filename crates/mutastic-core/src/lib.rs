@@ -33,5 +33,6 @@ pub mod sites;
 pub mod slept;
 pub mod status;
 pub mod watch;
+pub mod words;
 
 use mutastic_output::similar;
