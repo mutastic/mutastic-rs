@@ -6,7 +6,8 @@
 //! ([`watch`]), what the last `next` left uncaught ([`nextrun`]), the misses a project has taken as its baseline ([`baseline`]), and amounts and
 //! times as mutastic writes them ([`amounts`], [`slept`]). And the run's model, which every reader
 //! of a run takes: what a run finds ([`sites`]), the project ([`project`]), the lines `--at` asks
-//! for ([`at`]) and the run's result ([`run`]).
+//! for ([`at`]) and the run's result ([`run`]); what a card says of a mutant ([`words`]); and the
+//! parts an edition plugs into a run, as traits ([`parts`]).
 //!
 //! It knows no build tool, compiler or parser: where an edition's own words go in, such as the
 //! source files' pathspecs for `--since` or the edition's name in an id, the edition gives them,
@@ -24,6 +25,7 @@ pub mod failure;
 pub mod id;
 pub mod ignores;
 pub mod nextrun;
+pub mod parts;
 pub mod project;
 pub mod record;
 pub mod records;

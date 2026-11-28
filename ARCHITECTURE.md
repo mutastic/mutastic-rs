@@ -150,7 +150,15 @@ what only Cargo's project does (its `cfg` record, `-p`'s spec and the `cargo` co
 gap, the inputs seen and the help, in every edition's words, with an edition's own for the shapes
 only its language has (`words::Idioms`). The Rust edition's, in `words`, are for `?`, a thread
 nothing waits for, `drop`, a file removed, a rules file's operator, and the note on code near
-unsafe code; and the suffixes Rust's whole numbers take. The core depends on the output kit alone of the
+unsafe code; and the suffixes Rust's whole numbers take.
+
+The parts an edition plugs into a run are the core's traits (`parts`), each generic over the
+edition's `Extension`: `ProjectReader` reads the project a command names, `SiteFinder` finds its
+mutants, `Build` builds them all at once behind their switches, withdrawing the unviable, and
+`TestRunner` lists the tests a build made and runs them with a mutant live, none, or the switches
+recording what each test reaches (`Switches`). The Swift edition implements them first, for SwiftPM
+and Xcode; the Rust edition's `workspace`, `sites`, `compile` and `testrun` are those parts, not yet
+written as them. The core depends on the output kit alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's
 edition knows. It's `publish = false`.
 
