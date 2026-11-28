@@ -46,8 +46,17 @@ train waits for the next one.
 Each step is a recipe in `just --list`'s `release` group. **Brian's** publishes, so only Brian runs
 it; an agent may run the rest. The sections below say what each does.
 
+`just release-status X.Y.Z`, at any step, says which gates are ready in both editions, as GitHub
+has them: the Java edition's Nightly, both corpora and the Java one's on the candidate, both
+candidates, each release pull request's checks, the environments and tag rulesets, Central's month
+and the contract's pending entries. One line a gate, ready, waiting or failing, with its run or
+link; it exits non-zero while one isn't ready. It only reads, through `gh`, and the Java
+repository keeps the same script.
+
 1. `just release-prepare X.Y.Z`, from `main`: the release commit on `release-X.Y.Z` and its pull
-   request, `chore(release): version X.Y.Z`. Read the section and the diff.
+   request, `chore(release): version X.Y.Z`. It first refuses on what would stop the release at
+   its end, after the builds (`scripts/release-preflight.sh`, [Each release](#each-release), step
+   6). Read the section and the diff.
 2. `just release-check X.Y.Z` on that branch: ready, or a list of what isn't.
 3. `just candidate`: the native `mutastic` from the release commit over every fixture, then the
    corpus (`gh workflow run corpus.yml --ref release-X.Y.Z`). Then merge the pull request
@@ -154,6 +163,15 @@ The release commit's pull request, then the tag, then the summary to read, one a
    *Environments*), and re-run the job. Rejected or refused, the release stays a draft, which
    nobody installs: re-run the job once it can pass, or delete the draft and release the next
    patch. Never tag the same version again.
+
+   A `v*` tag starts the release, so only Brian should be able to push one: a tag ruleset named
+   `release tags` on `v*`, restricting creating, updating and deleting them, with Brian able to
+   bypass it, and its enforcement *Active* (*Settings*, *Rules*, *Rulesets*). Before anything
+   builds, `release-prepare` runs `scripts/release-preflight.sh X.Y.Z`, which refuses while
+   `release` has no required reviewer or deploys from anything but `v*` tags, while there's no
+   such ruleset, or while a secret the release workflow reads is missing, by name (it reads none
+   now); while the ruleset isn't enforced it says so, and goes on. `scripts/test-release-prepare.sh`
+   tests it against a stand-in for `gh`.
 7. **Check `release-verify.yml`** ([After a release](#after-a-release)).
 
 ## Before tagging

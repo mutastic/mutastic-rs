@@ -98,6 +98,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
           TITLE: ${{ github.event.pull_request.title }}
       - run: sh scripts/test-changelog.sh
+      # release-status and release-prepare's preflight, against a stand-in for gh.
+      - run: sh scripts/test-release-status.sh
+      - run: sh scripts/test-release-prepare.sh
       - name: A release is ready to tag
         if: github.event_name != 'push'
         run: sh scripts/release-check.sh --no-build --subject "${TITLE:-$(git log -1 --format=%s "$HEAD_SHA")}"

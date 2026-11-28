@@ -4,12 +4,14 @@
 #
 #   scripts/release-prepare.sh [--dry-run] X.Y.Z
 #
-# On a branch release-X.Y.Z from main as GitHub has it, it sets the version in Cargo.toml and
-# Cargo.lock, gathers changes/ into CHANGELOG.md's section for X.Y.Z (changelog.sh release),
-# writes again the docs' kept outputs, which print the version (MUTASTIC_DOCS_WRITE=1 cargo test
-# --test docs), and the pages' copies of the lines that do, keeps what a 1.0+ release takes for
-# the next to be held to (MUTASTIC_RELEASED_WRITE=1 cargo test --test compat) and deletes all but
-# the newest contract pin (pin-contract.sh prune).
+# First it runs release-preflight.sh, which refuses on what would stop the release at its end:
+# the release environment, the tag ruleset or a secret. Then, on a branch release-X.Y.Z from main
+# as GitHub has it, it sets the version in Cargo.toml and Cargo.lock, gathers changes/ into
+# CHANGELOG.md's section for X.Y.Z (changelog.sh release), writes again the docs' kept outputs,
+# which print the version (MUTASTIC_DOCS_WRITE=1 cargo test --test docs), and the pages' copies of
+# the lines that do, keeps what a 1.0+ release takes for the next to be held to
+# (MUTASTIC_RELEASED_WRITE=1 cargo test --test compat) and deletes all but the newest contract
+# pin (pin-contract.sh prune).
 # It commits that as "chore(release): version X.Y.Z", checks the commit with
 # `release-check.sh --no-build`, then pushes the branch and opens the pull request.
 #
@@ -54,6 +56,11 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
     exit 1
   fi
   echo "release-prepare: not on origin/main, which a dry run allows"
+fi
+# What would refuse the release at its end, found before anything is built.
+if ! sh scripts/release-preflight.sh "$version"; then
+  echo "release-prepare: nothing is prepared until those are put right" >&2
+  exit 1
 fi
 was=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 

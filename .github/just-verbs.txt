@@ -22,6 +22,7 @@ pin-report-page
 release
 release-check
 release-prepare
+release-status
 release-verify
 run
 sanitize
