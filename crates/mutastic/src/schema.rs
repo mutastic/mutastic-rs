@@ -81,7 +81,7 @@ pub fn emit(
         if let (true, true, Some(callable)) = (
             function.file == file,
             probes.contains(&index),
-            &function.callable,
+            &function.ext.callable,
         ) {
             inserts.push(Insert {
                 offset: callable.after,

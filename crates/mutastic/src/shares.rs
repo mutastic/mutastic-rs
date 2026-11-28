@@ -78,33 +78,15 @@ fn whole_number(value: &str, most: usize) -> Result<usize, String> {
         .ok_or_else(|| format!("--shard: {value} isn't a number from 1 to {most}"))
 }
 
-/// Which share of a split run this is, and what it ran on, as `run-started` says it: the shares of
-/// one run are of the same count, mutastic and code.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tag {
-    pub number: usize,
-    pub of: usize,
-    pub version: String,
-    pub code: String,
-}
+pub use mutastic_core::run::Tag;
 
-impl Tag {
-    pub fn new(shard: Shard, code: String) -> Tag {
-        Tag {
-            number: shard.number,
-            of: shard.of,
-            version: env!("CARGO_PKG_VERSION").to_string(),
-            code,
-        }
-    }
-
-    pub fn json(&self) -> Value {
-        json!({
-            "number": self.number,
-            "of": self.of,
-            "version": self.version,
-            "code": self.code,
-        })
+/// The share `shard` names of a run of `code`, by this mutastic.
+pub fn tag(shard: Shard, code: String) -> Tag {
+    Tag {
+        number: shard.number,
+        of: shard.of,
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        code,
     }
 }
 
@@ -497,7 +479,6 @@ impl Shares {
             tests: most("/tests") as usize,
             rounds: most("/build/rounds") as usize,
             workers: (most("/workers") as usize).max(1),
-            rustc,
             threshold: options.threshold,
             setup,
             build: std::time::Duration::ZERO,
@@ -509,12 +490,6 @@ impl Shares {
             took,
             // The shares' sleep is theirs: put together, the run only reads them.
             slept: Duration::ZERO,
-            unsafe_mode: options.unsafe_mode,
-            profile: json!({
-                "opt_level": profile["optLevel"],
-                "overflow_checks": profile["overflowChecks"],
-                "debug_assertions": profile["debugAssertions"],
-            }),
             started_at: engine::clock(),
             started: std::time::SystemTime::now(),
             reports: Vec::new(),
@@ -539,6 +514,15 @@ impl Shares {
             left_out: options.exclude_tests.clone(),
             // The shares measured their own sites: put together, no coverage pass ran here.
             measured: BTreeMap::new(),
+            ext: crate::rust_model::Run {
+                rustc,
+                unsafe_mode: options.unsafe_mode,
+                profile: json!({
+                    "opt_level": profile["optLevel"],
+                    "overflow_checks": profile["overflowChecks"],
+                    "debug_assertions": profile["debugAssertions"],
+                }),
+            },
         }
     }
 

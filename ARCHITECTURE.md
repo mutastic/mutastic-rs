@@ -79,6 +79,7 @@ All the code is in `crates/mutastic/src`:
 | `locate` | Checks the directory a command names before anything runs there, finds the package that holds it, and says what's wrong with the command to run instead |
 | `similar` | The one name close to a mistyped one, offered and never acted on: the output kit's |
 | `cfg` | Which `cfg` predicates hold in mutastic's build: built, not built, or not known |
+| `rust_model` | The Rust edition's part of the core's run model: a function's call, the package as Cargo has it, and a run's rustc, profile and unsafe mode |
 | `sites` | Finds mutants with rust-analyzer's parser; the operators, their sets, and unsafe fencing; `sites/callable.rs`, whether a test can call a function, and how |
 | `id` | Mutant ids and fingerprints |
 | `schema` | Writes every mutant into the copy behind a switch, and the switch's runtime |
@@ -133,7 +134,19 @@ the Rust edition gives as `rust_edition::Rust`.
 (where to report a bug, and that Cargo is a tool a command it offers runs), `id` (`rust`), `since`
 (`*.rs`) and `mistyped` (`command_line`'s line and shell); and `record`, `baseline` and `watch`
 with what they make of a Rust run's `engine::Report`, which the core doesn't know yet. `engine`
-re-exports `Status`. The core depends on the output kit alone of the
+re-exports `Status`.
+
+The core holds the run's model too, which every reader of a run takes: what a run finds
+(`sites`: each `Mutant`, its `Change` and `Form`, the `Function`s and `File`s, the `Crate`), the
+project (`project::Project`), the lines `--at` asks for (`at`), and the run's result (`run`: each
+`MutantResult`, the `Report`, and the tests it left out, the flaky and the likely flaky).
+What only an edition knows of these is its own, through `edition::Extension`: a type for each of a
+function, the project and a run, kept in their `ext`. The Rust edition's are in `rust_model`: how
+a test calls a function with whole numbers alone (`Function`), the package as Cargo has it
+(`Package`), and the run's rustc, profile and `UnsafeMode` (`Run`). `sites::Function`,
+`sites::Crate`, `workspace::Project` and `engine::Report` name the core's types with `Rust`'s, and
+what only Cargo's project does (its `cfg` record, `-p`'s spec and the `cargo` command to run) is
+`workspace::CargoProject`'s. The core depends on the output kit alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's
 edition knows. It's `publish = false`.
 
@@ -173,7 +186,7 @@ that has everything it uses.
 | output | `report`, `progress`, `nextrun`, `help`, `operator_docs` | What a run prints and writes: the formats, the progress line, `next`'s queue, help and the operators' docs |
 | run | `engine`, `guard`, `likely`, `watch`, `suggest`, `baseline`, `cases`, `flaky`, `record`, `shares` | A run: coverage, the mutants side by side, the false-catch guard and the likely-flaky tests it leaves out, suggested tests, and what a run keeps and compares |
 | build and tests | `compile`, `testrun`, `schema`, `wrapper`, `test_times`, `test_files`, `words`, `origin`, `at` | The one build, the test binaries and their times, and what a card says of a mutant |
-| project | `workspace`, `sites`, `arid`, `callrules`, `cfg`, `config`, `edition`, `locate`, `properties`, `java`, `swift`, `build_args` | The package, its mutants, its settings and the frameworks it uses |
+| project | `workspace`, `sites`, `arid`, `callrules`, `cfg`, `config`, `edition`, `locate`, `properties`, `java`, `swift`, `build_args`, `rust_model` | The package, its mutants, its settings and the frameworks it uses |
 | base | `failure`, `commands`, `mistyped`, `id`, `limits`, `since`, `rust_edition` | Errors, the commands' declarations, and text, ids and times as mutastic writes them, with the Rust edition's words for the core's |
 | core | `amounts`, `ignores`, `records`, `slept` | The editions' core's modules, from `crates/mutastic-core`, which `lib.rs` re-exports |
 | kit | `similar`, `untrusted` | The output kit's modules, from `crates/mutastic-output`, which `lib.rs` re-exports |

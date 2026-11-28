@@ -543,6 +543,7 @@ name = "mutastic-core"
 version = "1.4.0"
 dependencies = [
  "mutastic-output",
+ "serde_json",
  "sha2",
 ]
 

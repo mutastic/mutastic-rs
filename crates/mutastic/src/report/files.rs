@@ -265,7 +265,7 @@ fn run(view: &View, report: &Report) -> Value {
         "score": report.score().map_or(Value::Null, |s| json!(super::round1(s))),
         "threshold": number(report.threshold),
         "passed": report.passed(),
-        "toolchain": { "name": "rustc", "version": report.rustc },
+        "toolchain": { "name": "rustc", "version": report.ext.rustc },
         "startedAt": utc(report.started),
     })
 }

@@ -201,11 +201,11 @@ pub fn seeds_proptest(project: &Project) -> bool {
 /// The frameworks the package's tests use: those its manifest names, and proptastic wherever the
 /// package's resolved dependencies hold it, depended on directly or through a crate that wraps it.
 fn in_use(project: &Project, lock: &str) -> BTreeSet<Framework> {
-    let mut frameworks = project.properties.clone();
+    let mut frameworks = project.ext.properties.clone();
     if links(
         lock,
         &project.package,
-        &project.version,
+        &project.ext.version,
         Framework::Proptastic.name(),
     ) {
         frameworks.insert(Framework::Proptastic);

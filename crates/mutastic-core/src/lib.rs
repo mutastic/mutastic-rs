@@ -4,15 +4,19 @@
 //! ([`since`]), a mutant's fate ([`status`]), what a run found kept for the next to compare with
 //! ([`record`], [`records`]), the tests watched since a run named them likely flaky
 //! ([`watch`]), what the last `next` left uncaught ([`nextrun`]), the misses a project has taken as its baseline ([`baseline`]), and amounts and
-//! times as mutastic writes them ([`amounts`], [`slept`]).
+//! times as mutastic writes them ([`amounts`], [`slept`]). And the run's model, which every reader
+//! of a run takes: what a run finds ([`sites`]), the project ([`project`]), the lines `--at` asks
+//! for ([`at`]) and the run's result ([`run`]).
 //!
 //! It knows no build tool, compiler or parser: where an edition's own words go in, such as the
 //! source files' pathspecs for `--since` or the edition's name in an id, the edition gives them,
-//! as an [`edition::Edition`] names them.
+//! as an [`edition::Edition`] names them; and what an edition knows of a function, its project
+//! or a run besides the model is its own, as an [`edition::Extension`] has it.
 //! The Rust edition, `mutastic`, re-exports these modules, or wraps them with its own words; another
 //! edition depends on this crate at a `vX.Y.Z` tag of mutastic-rs (ARCHITECTURE.md says how).
 
 pub mod amounts;
+pub mod at;
 pub mod baseline;
 pub mod command_line;
 pub mod edition;
@@ -20,9 +24,12 @@ pub mod failure;
 pub mod id;
 pub mod ignores;
 pub mod nextrun;
+pub mod project;
 pub mod record;
 pub mod records;
+pub mod run;
 pub mod since;
+pub mod sites;
 pub mod slept;
 pub mod status;
 pub mod watch;

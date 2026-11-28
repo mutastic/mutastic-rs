@@ -3,6 +3,7 @@
 use mutastic_core::edition::Edition;
 
 /// The Rust edition.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rust;
 
 impl Edition for Rust {

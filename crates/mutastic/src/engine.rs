@@ -15,236 +15,16 @@ use crate::failure::{Code, Failure};
 use crate::limits::Limits;
 use crate::sites::{self, Crate, UnsafeMode};
 use crate::testrun::{self, Outcome, Test};
-use crate::workspace::Project;
+use crate::workspace::{CargoProject as _, Project};
 
 /// A mutant's fate, as every edition names it: `mutastic-core`'s.
 pub use mutastic_core::status::Status;
 
-#[derive(Clone, Debug)]
-pub struct MutantResult {
-    /// Index into `Crate::mutants`.
-    pub mutant: usize,
-    pub status: Status,
-    /// Why it was skipped, `unviable: …`.
-    pub reason: Option<String>,
-    pub covered_by: Vec<String>,
-    pub killed_by: Option<String>,
-    pub killed_with: Option<String>,
-    /// The input the property test that caught it says it failed on, `xs = [0, 0]`, when one
-    /// did and its framework prints it ([`crate::properties::failing_input`]).
-    pub killed_input: Option<String>,
-    /// With `--kill-matrix`, every covering test that catches it, `killed_by` first, then the
-    /// rest in the order they're listed; empty otherwise, and when no test did.
-    pub killed_by_all: Vec<String>,
-    /// With `--confirm-catches`, a test that failed against the mutant, then passed against it
-    /// when run again on its own: its catch didn't count, and the other covering tests decided.
-    pub unconfirmed: Option<String>,
-    /// Where the catching test's failure came from: `assertion`, `test`, `code` or `unknown`
-    /// ([`crate::origin`]).
-    pub failure_origin: Option<String>,
-    /// A test that failed against the mutant, then failed on its own with no mutant in too: its
-    /// catch didn't count, and the mutant ran again without it.
-    pub false_catch_by: Option<String>,
-    /// A test the run named likely flaky that had caught the mutant, so its catch didn't count:
-    /// the mutant ran again without it, and this result is what the other covering tests made of it
-    /// (decision 27). `false_catch_by` instead when the test failed on its own.
-    pub flaky_catch_by: Option<String>,
-    pub tests_run: usize,
-    pub took: Duration,
-    /// The whole numbers its function was called with, by parameter.
-    pub inputs: BTreeMap<String, Vec<i128>>,
-    /// A test that would catch it, found by running its function with and without it.
-    pub suggestion: Option<crate::suggest::Suggestion>,
-    /// Whether the test that caught it failed on an assertion of its own (`assert!`,
-    /// `assert_eq!`), not on a panic in the code it ran: what an audit of the arid rules counts.
-    pub by_assertion: bool,
-}
+/// A run's result, as every edition reports it: the core's.
+pub use mutastic_core::run::{LeftOut, MutantResult, Scope};
 
-#[derive(Debug)]
-pub struct Report {
-    pub project: Project,
-    pub found: Crate,
-    pub results: Vec<MutantResult>,
-    pub tests: usize,
-    pub test_runs: usize,
-    /// How many times the crate was compiled with mutants in.
-    pub rounds: usize,
-    pub workers: usize,
-    pub rustc: String,
-    pub threshold: f64,
-    /// Reading, building and listing the tests, the build included.
-    pub setup: Duration,
-    /// The build alone, of `setup`; zero when it wasn't timed here.
-    pub build: Duration,
-    pub coverage: Duration,
-    pub mutants: Duration,
-    /// Checking each catch on the code as it is, after the mutants, when there was a miss.
-    pub checking: Option<Duration>,
-    /// Writing the report files, after the run, when there were any to write: `took` counts it.
-    pub reporting: Option<Duration>,
-    /// Whether `run-started` and each `mutant-finished` went out live, with the run's progress,
-    /// rather than with the rest.
-    pub streamed: bool,
-    pub took: Duration,
-    /// How long the machine slept during the run, which `took` leaves out, when it's worth saying
-    /// (see [`crate::slept`]); else zero.
-    pub slept: Duration,
-    pub unsafe_mode: UnsafeMode,
-    /// The settings the user's crate was built with, from Cargo: `opt_level`, `debug_assertions`,
-    /// `overflow_checks`.
-    pub profile: serde_json::Value,
-    /// When the run started, `15:04:05` on the local clock, when the clock could be read.
-    pub started_at: Option<String>,
-    /// When the run started, for `mutation.json`.
-    pub started: std::time::SystemTime,
-    /// The report files written, as `run-finished` lists them: `target/mutastic/mutation.json`,
-    /// from the directory mutastic was pointed at.
-    pub reports: Vec<String>,
-    /// The same files, each whole: the summary shows them from where mutastic runs, and links
-    /// them.
-    pub written: Vec<std::path::PathBuf>,
-    /// Beside the HTML report this run wrote, the folder of a page for each mutant it didn't catch,
-    /// which opens the report on that mutant: what the human output's ids link to.
-    pub pages: Option<std::path::PathBuf>,
-    /// The ignores whose line has changed since: they no longer hold, and their mutants ran.
-    pub stale_ignores: Vec<String>,
-    /// The change the run was scoped to, with `--since`.
-    pub scope: Option<Scope>,
-    /// The tests that failed in the coverage pass and passed when run again, then those that
-    /// caught a mutant and failed on their own with no mutant in: left out of the run.
-    pub flaky: Vec<crate::flaky::Flaky>,
-    /// Each mutant that ran again without a test that fails on its own, by its index in
-    /// `found.mutants`: its first result, which its `mutant-finished` gives, before the
-    /// `mutant-revised` with the result in `results`.
-    pub revised: BTreeMap<usize, MutantResult>,
-    /// The tests the run named likely flaky: none of their catches count, as each mutant one
-    /// reached ran again without it (decision 27).
-    pub likely_flaky: Vec<crate::likely::LikelyFlaky>,
-    /// The tests an earlier run named, whose catches this run confirmed
-    /// [`crate::watch::CONFIRMATIONS`] more times each.
-    pub watched: Vec<crate::watch::Watched>,
-    /// Which share of a split run this is (`--shard`), and what it ran on.
-    pub share: Option<crate::shares::Tag>,
-    /// The operators the run used, by id: a score is a share of what they make.
-    pub operators: Vec<&'static str>,
-    /// This run against the last full run under the same operators, when there was one.
-    pub comparison: Option<crate::record::Comparison>,
-    /// With `--fail-on-new`, the baseline the run is judged by: it passes on the misses the
-    /// baseline doesn't hold, not on its score.
-    pub fail_on_new: Option<crate::baseline::FailOnNew>,
-    /// Whether the build and the coverage pass ran: not when no mutant was there to run, unless
-    /// `--force-coverage` asked for them anyway.
-    pub built: bool,
-    /// Whether the run was of some mutants, asked for by id (`--only`) or by their lines (`--at`):
-    /// each one's fate is the verdict, not a score, as the Java edition judges it.
-    pub only: bool,
-    /// With `--at`, the lines asked for: the count line names them, and `run-started` and
-    /// `run-finished` carry them.
-    pub at: Vec<crate::at::Lines>,
-    /// In an audit of the arid rules (`MUTASTIC_ARID=audit`), each arid mutant's result when run
-    /// anyway, in the order found; none otherwise. Never in `results`, the counts or the score.
-    pub audited: Vec<MutantResult>,
-    /// The tests the run was told to leave out, mutastic.yaml's `exclude-tests:` then
-    /// `--exclude-tests`, as given: the summary names them, each with its reason.
-    pub left_out: Vec<LeftOut>,
-    /// Each site the coverage pass measured, with the time of the tests that reach it, flaky tests
-    /// left out: what `test-times.tsv` keeps. Empty when nothing was built.
-    pub measured: BTreeMap<String, Duration>,
-}
-
-/// A test a run leaves out, by its name as given, and why: the reason under mutastic.yaml's
-/// `exclude-tests:`, or none for one `--exclude-tests` adds for one run.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LeftOut {
-    pub test: String,
-    pub reason: Option<String>,
-    /// Whether it names one of the run's tests, run or ignored: false for one that left nothing
-    /// out, which the run says (decision 28). True until the tests are listed.
-    pub matched: bool,
-    /// For one that matched no test, the test it's close to by the close-name rule: offered,
-    /// never acted on.
-    pub maybe: Option<String>,
-}
-
-impl LeftOut {
-    /// mutastic.yaml's tests, then each of the command line's not among them.
-    pub fn listed(configured: &[crate::config::ExcludedTest], given: &[String]) -> Vec<LeftOut> {
-        let mut all: Vec<LeftOut> = configured
-            .iter()
-            .map(|test| LeftOut {
-                test: test.test.clone(),
-                reason: Some(test.reason.clone()),
-                matched: true,
-                maybe: None,
-            })
-            .collect();
-        for test in given {
-            if !all.iter().any(|kept| &kept.test == test) {
-                all.push(LeftOut {
-                    test: test.clone(),
-                    reason: None,
-                    matched: true,
-                    maybe: None,
-                });
-            }
-        }
-        all
-    }
-
-    /// Each test's name, in order.
-    pub fn names(left_out: &[LeftOut]) -> Vec<String> {
-        left_out.iter().map(|test| test.test.clone()).collect()
-    }
-}
-
-impl Report {
-    pub fn count(&self, status: Status) -> usize {
-        self.results.iter().filter(|r| r.status == status).count()
-    }
-
-    /// Mutants out of the score: skipped, or crashed where a crash proves nothing.
-    pub fn unscored(&self) -> usize {
-        self.count(Status::Ignored) + self.count(Status::RuntimeError)
-    }
-
-    /// (caught + timed out) / (all − unscored), or `None` with nothing to score.
-    pub fn score(&self) -> Option<f64> {
-        let scored = self.results.len() - self.unscored();
-        let detected = self.count(Status::Killed) + self.count(Status::Timeout);
-        (scored > 0).then(|| 100.0 * detected as f64 / scored as f64)
-    }
-
-    /// The score of the code the tests reach.
-    pub fn covered_score(&self) -> Option<f64> {
-        let scored = self.results.len() - self.unscored() - self.count(Status::NoCoverage);
-        let detected = self.count(Status::Killed) + self.count(Status::Timeout);
-        (scored > 0).then(|| 100.0 * detected as f64 / scored as f64)
-    }
-
-    /// The tests that caught mutants and fail on their own with no mutant in.
-    pub fn failing_alone(&self) -> Vec<&crate::flaky::Flaky> {
-        self.flaky
-            .iter()
-            .filter(|flaky| flaky.fails_alone)
-            .collect()
-    }
-
-    /// Whether the run passes: never with a test that caught mutants and fails on its own, as its
-    /// catches can't be trusted; with `--fail-on-new`, when no mutant no test catches is new;
-    /// otherwise when the score reaches the threshold.
-    pub fn passed(&self) -> bool {
-        if !self.failing_alone().is_empty() {
-            return false;
-        }
-        if self.only {
-            return self.results.iter().all(|result| result.status.settled());
-        }
-        match &self.fail_on_new {
-            Some(judged) => judged.passes(self),
-            None => self.score().is_none_or(|score| score >= self.threshold),
-        }
-    }
-}
+/// A run's result, with what the Rust edition knows of it ([`crate::rust_model::Run`]).
+pub type Report = mutastic_core::run::Report<crate::rust_edition::Rust>;
 
 impl Options {
     /// Whether the run is of some mutants: asked for by id, or by their lines.
@@ -347,14 +127,6 @@ fn named(tests: &BTreeSet<String>) -> BTreeSet<String> {
     forms
 }
 
-/// The change a run was scoped to: what it's since, and the crate's lines and files it touched.
-#[derive(Clone, Debug)]
-pub struct Scope {
-    pub since: String,
-    pub lines: usize,
-    pub files: usize,
-}
-
 /// What the coverage pass found for one test.
 #[derive(Clone, Debug, Default)]
 struct Reach {
@@ -384,11 +156,11 @@ pub fn find(project: &Project, operators: &[&str]) -> Crate {
 pub fn find_with(project: &Project, operators: &[&str], mode: UnsafeMode) -> Crate {
     sites::find_with(
         &project.workspace,
-        &project.crate_name,
+        &project.ext.crate_name,
         &project.roots,
         operators,
         mode,
-        &crate::cfg::Cfg::of(&project.cfg_record(), project.features.clone()),
+        &crate::cfg::Cfg::of(&project.cfg_record(), project.ext.features.clone()),
     )
 }
 
@@ -828,7 +600,6 @@ fn run_from(
         test_runs,
         rounds: built.rounds.len(),
         workers,
-        rustc,
         threshold: options.threshold,
         setup,
         build: build_took,
@@ -839,8 +610,6 @@ fn run_from(
         streamed: false,
         took,
         slept: crate::slept::since(started_wall, took),
-        unsafe_mode: options.unsafe_mode,
-        profile: built.profile,
         started_at,
         started: started_wall,
         reports: Vec::new(),
@@ -862,6 +631,11 @@ fn run_from(
         audited,
         left_out,
         measured: sites_measured,
+        ext: crate::rust_model::Run {
+            rustc,
+            unsafe_mode: options.unsafe_mode,
+            profile: built.profile,
+        },
     })
 }
 
@@ -1046,7 +820,6 @@ fn nothing_to_run(
         test_runs: 0,
         rounds: 0,
         workers: options.workers,
-        rustc: rustc_version(),
         threshold: options.threshold,
         setup,
         build: Duration::ZERO,
@@ -1057,9 +830,6 @@ fn nothing_to_run(
         streamed: false,
         took: setup,
         slept: crate::slept::since(unbuilt.started_wall, setup),
-        unsafe_mode: options.unsafe_mode,
-        // Nothing was built, so Cargo reported nothing: only what mutastic's own profile forces.
-        profile: serde_json::json!({ "overflow_checks": true, "debug_assertions": true }),
         started_at: unbuilt.started_at,
         started: unbuilt.started_wall,
         reports: Vec::new(),
@@ -1081,6 +851,12 @@ fn nothing_to_run(
         audited: Vec::new(),
         left_out: options.exclude_tests.clone(),
         measured: BTreeMap::new(),
+        ext: crate::rust_model::Run {
+            rustc: rustc_version(),
+            // Nothing was built, so Cargo reported nothing: only what mutastic's own profile forces.
+            profile: serde_json::json!({ "overflow_checks": true, "debug_assertions": true }),
+            unsafe_mode: options.unsafe_mode,
+        },
     }
 }
 
@@ -1161,7 +937,7 @@ pub fn find_for_run(project: &Project, options: &Options) -> Result<(Crate, Vec<
         find_all(project)
     };
     let stale_ignores = apply_ignores(project, &mut found)?;
-    apply_rules(&options.rules, &project.crate_name, &mut found);
+    apply_rules(&options.rules, &project.ext.crate_name, &mut found);
     Ok((found, stale_ignores))
 }
 
@@ -2212,7 +1988,7 @@ impl<'a> Suggester<'a> {
         if result.status == Status::NoCoverage && !function.public {
             return None;
         }
-        let callable = function.callable.as_ref()?;
+        let callable = function.ext.callable.as_ref()?;
         let name = callable.probe_name(function.ordinal);
         let &binary = self.probes.get(&name)?;
         let line = source_line(found, result.mutant);

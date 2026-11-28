@@ -158,13 +158,7 @@ pub struct Configuration {
     pub build_args: Option<Vec<(String, String)>>,
 }
 
-/// A test `exclude-tests:` leaves out: a test that fails here on its own, until it's fixed, by
-/// its name as `--exclude-tests` takes it, and why.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ExcludedTest {
-    pub test: String,
-    pub reason: String,
-}
+pub use mutastic_core::run::ExcludedTest;
 
 /// Two entries for one test are one: the first file to name it gives the reason.
 fn joined_tests(first: Vec<ExcludedTest>, then: Vec<ExcludedTest>) -> Vec<ExcludedTest> {

@@ -74,6 +74,7 @@ pub mod properties;
 pub mod record;
 pub mod report;
 pub mod rust_edition;
+pub mod rust_model;
 pub mod schema;
 pub mod shares;
 pub mod since;
