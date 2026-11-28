@@ -1164,7 +1164,7 @@ fn run(parsed: &Parsed) -> Result<ExitCode, Failure> {
     let share = match (parsed.shard, &folder) {
         (Some(shard), Some(folder)) => {
             crate::shares::forget(&folder.join(EVENTS))?;
-            Some(crate::shares::Tag::new(
+            Some(crate::shares::tag(
                 shard,
                 crate::shares::share_code(&project)?,
             ))

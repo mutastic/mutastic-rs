@@ -21,6 +21,8 @@ publish = false
 mutastic-output = { path = "../mutastic-output" }
 # Mutant ids, a SHA-256 over what the mutant is, and the hashes the run records keep.
 sha2 = "0.10"
+# The share of a split run, as `run-started` gives it.
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints]
 workspace = true

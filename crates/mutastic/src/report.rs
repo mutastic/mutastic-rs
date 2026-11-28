@@ -431,7 +431,10 @@ impl<'a> View<'a> {
     fn named(&self, result: &MutantResult) -> Option<suggest::Named> {
         let suggestion = result.suggestion.as_ref()?;
         let mutant = self.mutant(result);
-        let callable = self.found.functions[mutant.function].callable.as_ref()?;
+        let callable = self.found.functions[mutant.function]
+            .ext
+            .callable
+            .as_ref()?;
         suggest::named(
             callable,
             &mutant.operands,
@@ -497,7 +500,7 @@ impl<'a> View<'a> {
     fn starting_point(&self, result: &MutantResult) -> Option<String> {
         let suggestion = result.suggestion.as_ref()?;
         let function = &self.found.functions[self.mutant(result).function];
-        let callable = function.callable.as_ref()?;
+        let callable = function.ext.callable.as_ref()?;
         (result.status == Status::NoCoverage && function.public)
             .then(|| self.value(&suggest::starting_point(callable, suggestion)))
     }
@@ -524,7 +527,10 @@ impl<'a> View<'a> {
         }
         let suggestion = result.suggestion.as_ref()?;
         let mutant = self.mutant(result);
-        let callable = self.found.functions[mutant.function].callable.as_ref()?;
+        let callable = self.found.functions[mutant.function]
+            .ext
+            .callable
+            .as_ref()?;
         let at = self.named(result);
         let edge = suggest::edge(mutant.operator, &mutant.operands);
         let test = suggest::test(
@@ -2286,7 +2292,7 @@ fn rows(report: &Report, style: Style) -> Vec<(&'static str, String)> {
             format!(
                 "{} on rustc {} · {} worker{}",
                 report.tests,
-                report.rustc,
+                report.ext.rustc,
                 report.workers,
                 if report.workers == 1 { "" } else { "s" }
             )
@@ -2473,7 +2479,7 @@ fn worst_at(report: &Report) -> Option<String> {
     }
     // Stable: functions with as many misses stay in the order found.
     by_function.sort_by_key(|&(_, count)| std::cmp::Reverse(count));
-    let crate_prefix = format!("{}::", report.project.crate_name);
+    let crate_prefix = format!("{}::", report.project.ext.crate_name);
     let worst: Vec<String> = by_function
         .iter()
         .take(3)
@@ -3142,8 +3148,8 @@ fn jsonl(report: &Report) -> String {
     if !report.streamed {
         lines.push(run_started(
             &report.project.package,
-            &report.profile,
-            report.unsafe_mode,
+            &report.ext.profile,
+            report.ext.unsafe_mode,
             report.share.as_ref().map(crate::shares::Tag::json),
             &at_typed(report),
             crate::properties::started(&report.project),
@@ -3168,7 +3174,7 @@ fn jsonl(report: &Report) -> String {
         EDITION,
         "run-finished",
         json!({
-            "toolchain": { "name": "rustc", "version": report.rustc },
+            "toolchain": { "name": "rustc", "version": report.ext.rustc },
             "mutants": report.results.len(),
         }),
     );
@@ -3419,7 +3425,7 @@ fn mutant_event(view: &View, result: &MutantResult) -> Value {
                 "column": at["column"],
                 // The schema's names: the item that holds the function (`pricing::Pricing`), and
                 // the function.
-                "class": function.path.rsplit_once("::").map_or(view.project.crate_name.as_str(), |(holder, _)| holder),
+                "class": function.path.rsplit_once("::").map_or(view.project.ext.crate_name.as_str(), |(holder, _)| holder),
                 "method": function.name,
             },
             "mutation": mutation,
@@ -3499,7 +3505,7 @@ fn mutant_event(view: &View, result: &MutantResult) -> Value {
     }
     // A mutant no test reaches has no test to add, only the call its starting point was found
     // by, as the Java edition writes it: what a share's events need to say `try:` again.
-    let callable = view.found.functions[mutant.function].callable.as_ref();
+    let callable = view.found.functions[mutant.function].ext.callable.as_ref();
     if let (Some(_), Some(found), Some(callable)) =
         (view.starting_point(result), &result.suggestion, callable)
     {
@@ -3570,7 +3576,7 @@ fn suggestion(
     call: &str,
 ) -> Value {
     let mutant = view.mutant(result);
-    let callable = view.found.functions[mutant.function].callable.as_ref();
+    let callable = view.found.functions[mutant.function].ext.callable.as_ref();
     let receiver = callable.and_then(|callable| callable.receiver.as_ref());
     let taken = receiver.map_or(0, |receiver| receiver.parameters.len());
     let (made, own) = found.values.split_at(taken.min(found.values.len()));

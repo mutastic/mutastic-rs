@@ -1,0 +1,58 @@
+//! The Rust edition's part of the core's model of a run ([`mutastic_core::edition::Extension`]):
+//! how a test calls a function with whole numbers alone, the package as Cargo has it, and the
+//! compiler, profile and unsafe code a run had. The core's `Function`, `Project` and `Report` keep
+//! these in their `ext`.
+
+use std::path::PathBuf;
+
+use mutastic_core::edition::Extension;
+
+use crate::rust_edition::Rust;
+use crate::sites::callable::Callable;
+use crate::sites::UnsafeMode;
+
+impl Extension for Rust {
+    type Function = Function;
+    type Project = Package;
+    type Run = Run;
+}
+
+/// What the Rust edition knows of a function with mutants in it.
+#[derive(Clone, Debug, Default)]
+pub struct Function {
+    /// How a test calls it with whole numbers alone, when one can: what a suggested test writes.
+    pub callable: Option<Callable>,
+}
+
+/// The package under test, as Cargo has it.
+#[derive(Clone, Debug)]
+pub struct Package {
+    /// The package's version, `1.0.19`: with its directory, what names it to Cargo past doubt.
+    pub version: String,
+    /// Every target of the package, whose tests a run may list: its name, whether it's the
+    /// library, and its crate root, relative to the workspace (`pricing`, false,
+    /// `tests/pricing.rs`).
+    pub targets: Vec<crate::workspace::Target>,
+    /// The package's library's crate name (`semver`), or its first binary's.
+    pub crate_name: String,
+    /// The package's Rust edition, `2021`.
+    pub edition: String,
+    /// The features the build turns on: the default ones and what they enable, or as the arguments
+    /// given to Cargo choose ([`crate::build_args::features`]).
+    pub features: std::collections::BTreeSet<String>,
+    /// The directories of the workspace's packages, relative to the workspace.
+    pub members: std::collections::BTreeSet<PathBuf>,
+    /// The property-testing frameworks the package depends on.
+    pub properties: std::collections::BTreeSet<crate::properties::Framework>,
+}
+
+/// What the Rust edition knows of a run.
+#[derive(Clone, Debug)]
+pub struct Run {
+    /// The compiler's version, as `rustc --version` says it.
+    pub rustc: String,
+    /// The settings the user's crate was built with, from Cargo: `opt_level`, `debug_assertions`,
+    /// `overflow_checks`.
+    pub profile: serde_json::Value,
+    pub unsafe_mode: UnsafeMode,
+}

@@ -381,7 +381,7 @@ fn features_of(words: &[String], table: &Value, package: &str) -> BTreeSet<Strin
 /// built with others: the code's hash is of the sources, which are the same whatever is on. Empty
 /// when the arguments choose none.
 pub fn share_features(project: &crate::workspace::Project) -> String {
-    features_chosen(words(), &project.features)
+    features_chosen(words(), &project.ext.features)
 }
 
 fn features_chosen(words: &[String], on: &BTreeSet<String>) -> String {

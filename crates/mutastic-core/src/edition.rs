@@ -13,3 +13,24 @@ pub trait Edition {
     /// Its source files, as git's pathspecs: what `--since` reads the changed lines of.
     const SOURCES: &'static [&'static str];
 }
+
+/// What an edition knows besides the core's model of a run, as types of its own: of a function
+/// with mutants in it, of the project and of a run. The core's
+/// [`Function`](crate::sites::Function), [`Project`](crate::project::Project) and
+/// [`Report`](crate::run::Report) keep the edition's in their `ext`. An edition with nothing to
+/// add gives `()`, as the core's own tests do.
+pub trait Extension {
+    /// Of a function: the Rust edition's, how a test calls it with whole numbers alone.
+    type Function: Clone + std::fmt::Debug;
+    /// Of the project: the Rust edition's, the package as Cargo has it.
+    type Project: Clone + std::fmt::Debug;
+    /// Of a run: the Rust edition's, the compiler's version, the build's profile and how much
+    /// unsafe code it mutated.
+    type Run: Clone + std::fmt::Debug;
+}
+
+impl Extension for () {
+    type Function = ();
+    type Project = ();
+    type Run = ();
+}

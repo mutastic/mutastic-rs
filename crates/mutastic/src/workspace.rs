@@ -15,53 +15,26 @@ use std::process::Command;
 use serde_json::Value;
 
 use crate::failure::{Code, Failure};
+use crate::rust_edition::Rust;
 
-#[derive(Clone, Debug)]
-pub struct Project {
-    /// The directory mutastic was pointed at, as given, for the commands it prints.
-    pub given: String,
-    pub workspace: PathBuf,
-    pub target: PathBuf,
-    pub package: String,
-    /// The package's version, `1.0.19`: with its directory, what names it to Cargo past doubt.
-    pub version: String,
-    /// The package's directory, relative to the workspace.
-    pub package_dir: PathBuf,
-    /// Crate roots of the package's library and binaries, relative to the workspace.
-    pub roots: Vec<PathBuf>,
-    /// Every target of the package, whose tests a run may list: its name, whether it's the
-    /// library, and its crate root, relative to the workspace (`pricing`, false,
-    /// `tests/pricing.rs`).
-    pub targets: Vec<Target>,
-    /// The package's library's crate name (`semver`), or its first binary's.
-    pub crate_name: String,
-    /// The package's Rust edition, `2021`.
-    pub edition: String,
-    /// The features the build turns on: the default ones and what they enable, or as the arguments
-    /// given to Cargo choose ([`crate::build_args::features`]).
-    pub features: std::collections::BTreeSet<String>,
-    /// The directories of the workspace's packages, relative to the workspace.
-    pub members: std::collections::BTreeSet<PathBuf>,
-    /// The property-testing frameworks the package depends on.
-    pub properties: std::collections::BTreeSet<crate::properties::Framework>,
-}
+/// The project under test, with the package as Cargo has it ([`crate::rust_model::Package`]).
+pub type Project = mutastic_core::project::Project<Rust>;
 
-impl Project {
-    pub fn mutastic_dir(&self) -> PathBuf {
-        self.target.join("mutastic")
-    }
-
-    pub fn copy_dir(&self) -> PathBuf {
-        self.mutastic_dir().join("copy")
-    }
-
-    pub fn build_dir(&self) -> PathBuf {
-        self.mutastic_dir().join("target")
-    }
-
+/// What only Cargo's project has: the `cfg`s its last build had, and the package as Cargo names it.
+pub trait CargoProject {
     /// Where the wrapper keeps the `cfg`s the package's last build in the copy had: in the build's
     /// directory, so it goes when the build does.
-    pub fn cfg_record(&self) -> PathBuf {
+    fn cfg_record(&self) -> PathBuf;
+    /// The package as `-p` names it to Cargo in the workspace at `workspace`.
+    fn spec_at(&self, workspace: &Path) -> String;
+    /// `cargo <words> -p <package> <after>`, as the person runs it from where they ran mutastic.
+    fn cargo_command(&self, words: &str, after: &str) -> String;
+}
+
+impl CargoProject for Project {
+    /// Where the wrapper keeps the `cfg`s the package's last build in the copy had: in the build's
+    /// directory, so it goes when the build does.
+    fn cfg_record(&self) -> PathBuf {
         self.build_dir()
             .join("mutastic-cfg")
             .join(format!("{}.txt", self.package))
@@ -75,28 +48,25 @@ impl Project {
     /// The directory is taken as Cargo will see it, the workspace as mutastic runs Cargo there,
     /// not resolved again: on Windows a temporary directory is `C:\Users\RUNNER~1\…`, and Cargo's URL
     /// keeps the short name its working directory has.
-    pub fn spec_at(&self, workspace: &Path) -> String {
+    fn spec_at(&self, workspace: &Path) -> String {
         // `join("")` would end the path with a separator, which Cargo's URL hasn't.
         let dir = if self.package_dir.as_os_str().is_empty() {
             workspace.to_path_buf()
         } else {
             workspace.join(&self.package_dir)
         };
-        format!("path+{}#{}@{}", file_url(&dir), self.package, self.version)
-    }
-
-    /// Whether the person's `Cargo.lock` has another package of this one's name, so a command
-    /// they're shown names it by [`Project::spec_at`] rather than by its name alone.
-    fn name_is_ambiguous(&self) -> bool {
-        let line = format!("name = \"{}\"", self.package);
-        std::fs::read_to_string(self.workspace.join("Cargo.lock"))
-            .is_ok_and(|lock| lock.lines().filter(|l| l.trim() == line).count() > 1)
+        format!(
+            "path+{}#{}@{}",
+            file_url(&dir),
+            self.package,
+            self.ext.version
+        )
     }
 
     /// `cargo <words> -p <package> <after>`, as the person runs it from where they ran mutastic:
     /// with the package's manifest when they named its directory, so it runs from there too. The
     /// package is named by its spec when its name alone is ambiguous.
-    pub fn cargo_command(&self, words: &str, after: &str) -> String {
+    fn cargo_command(&self, words: &str, after: &str) -> String {
         let manifest = if self.given == "." {
             String::new()
         } else {
@@ -113,7 +83,7 @@ impl Project {
         } else {
             format!(" {after}")
         };
-        let package = if self.name_is_ambiguous() {
+        let package = if name_is_ambiguous(self) {
             let spec = self.spec_at(&self.workspace);
             if spec.contains([' ', '\'', '"']) {
                 format!("\"{spec}\"")
@@ -128,6 +98,14 @@ impl Project {
             crate::build_args::cargo_ending()
         )
     }
+}
+
+/// Whether the person's `Cargo.lock` has another package of this one's name, so a command
+/// they're shown names it by [`CargoProject::spec_at`] rather than by its name alone.
+fn name_is_ambiguous(project: &Project) -> bool {
+    let line = format!("name = \"{}\"", project.package);
+    std::fs::read_to_string(project.workspace.join("Cargo.lock"))
+        .is_ok_and(|lock| lock.lines().filter(|l| l.trim() == line).count() > 1)
 }
 
 /// `file:///home/me/itoa`, or `file:///C:/Users/me/itoa`: a directory as a URL, percent-encoding
@@ -331,17 +309,19 @@ pub fn read(dir: &str) -> Result<Project, Failure> {
         workspace: workspace_real,
         target,
         package: package["name"].as_str().unwrap_or_default().to_string(),
-        version: package["version"].as_str().unwrap_or_default().to_string(),
         roots,
-        targets,
-        crate_name,
-        edition: package["edition"].as_str().unwrap_or("2021").to_string(),
-        features: crate::build_args::features(
-            &package["features"],
-            package["name"].as_str().unwrap_or_default(),
-        ),
-        members,
-        properties: crate::properties::used(&package["dependencies"]),
+        ext: crate::rust_model::Package {
+            version: package["version"].as_str().unwrap_or_default().to_string(),
+            targets,
+            crate_name,
+            edition: package["edition"].as_str().unwrap_or("2021").to_string(),
+            features: crate::build_args::features(
+                &package["features"],
+                package["name"].as_str().unwrap_or_default(),
+            ),
+            members,
+            properties: crate::properties::used(&package["dependencies"]),
+        },
     })
 }
 
@@ -458,7 +438,7 @@ fn stand_alone(
             .ancestors()
             .skip(1)
             .any(|above| workspaces.contains(above));
-        let excluded = !project.members.contains(dir) && !nested;
+        let excluded = !project.ext.members.contains(dir) && !nested;
         if excluded && has(text, "[package]") && !has(text, "[workspace]") {
             let file = copy.join(dir).join("Cargo.toml");
             write_if_changed(&file, &format!("{text}\n[workspace]\n"))?;

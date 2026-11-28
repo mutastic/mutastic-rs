@@ -24,7 +24,7 @@ use serde_json::Value;
 use crate::failure::{Code, Failure};
 use crate::schema::{self, Emitted};
 use crate::sites::Crate;
-use crate::workspace::{self, Overrides, Project};
+use crate::workspace::{self, CargoProject as _, Overrides, Project};
 
 /// The rounds a build may take before giving up. Generous: a round is a warm rebuild, and
 /// stopping early loses the whole run.
@@ -86,7 +86,7 @@ pub fn build(
     let mut probes: BTreeSet<usize> = recorders
         .iter()
         .copied()
-        .filter(|&function| found.functions[function].callable.is_some())
+        .filter(|&function| found.functions[function].ext.callable.is_some())
         .collect();
     let mut rounds = Vec::new();
     let mut unviable = BTreeMap::new();
@@ -154,7 +154,7 @@ pub fn rewrite(
         let mut out = schema::emit(found, &file.path, &file.text, live, recorders, probes);
         if project.roots.contains(&file.path) {
             out.text
-                .push_str(&schema::runtime(found.mutants.len(), &project.edition));
+                .push_str(&schema::runtime(found.mutants.len(), &project.ext.edition));
         }
         if out.text != file.text {
             overrides.insert(file.path.clone(), out.text.clone());

@@ -18,17 +18,7 @@ const CANDIDATES: usize = 400;
 /// How long one probe's run may take: its calls together, as it is or with the mutant.
 const PROBE_TIME: Duration = Duration::from_secs(3);
 
-/// What the probe found: the numbers (the receiver's first), what the call gives today, as a
-/// literal, and what it gives with the mutant in: a literal, `panics` or `doesn't return`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Suggestion {
-    pub values: Vec<i128>,
-    pub today: String,
-    pub mutated: String,
-    /// The covering test the receiver is made as, `tests::small_orders`, when the call makes it
-    /// the same way: its reader knows that one, and a field it keeps has the tests' value.
-    pub built_by: Option<String>,
-}
+pub use mutastic_core::run::Suggestion;
 
 /// How a covering test makes the receiver a call needs, read from its source: `Delivery::new(50)`
 /// or `Pair(1, 2)`, with whole numbers written out.

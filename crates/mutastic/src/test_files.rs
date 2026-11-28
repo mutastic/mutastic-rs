@@ -63,12 +63,14 @@ impl<'a> Places<'a> {
     pub fn place(&self, display: &str) -> Option<Place> {
         let library = self
             .project
+            .ext
             .targets
             .iter()
             .filter(|target| target.lib)
             .map(|target| (target.root.as_path(), display));
         let others = self
             .project
+            .ext
             .targets
             .iter()
             .filter(|target| !target.lib)
@@ -231,18 +233,20 @@ mod tests {
             workspace,
             target: PathBuf::new(),
             package: "shop".into(),
-            version: "0.1.0".into(),
             package_dir: PathBuf::new(),
             roots: vec!["src/lib.rs".into()],
-            targets: vec![
-                target("shop", true, "src/lib.rs"),
-                target("orders", false, "tests/orders.rs"),
-            ],
-            crate_name: "shop".into(),
-            edition: "2021".into(),
-            features: Default::default(),
-            members: Default::default(),
-            properties: Default::default(),
+            ext: crate::rust_model::Package {
+                version: "0.1.0".into(),
+                targets: vec![
+                    target("shop", true, "src/lib.rs"),
+                    target("orders", false, "tests/orders.rs"),
+                ],
+                crate_name: "shop".into(),
+                edition: "2021".into(),
+                features: Default::default(),
+                members: Default::default(),
+                properties: Default::default(),
+            },
         }
     }
 

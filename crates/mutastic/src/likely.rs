@@ -16,59 +16,7 @@ use crate::engine::MutantResult;
 use crate::guard::{Guarded, Runs};
 use crate::watch::History;
 
-/// What named a test, in the order the events list them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Reason {
-    /// With the code unchanged, a mutant it caught changed result since the last run.
-    Changed,
-    /// A catch of it didn't repeat when confirmed.
-    NotRepeated,
-    /// Run again after the mutants on its own with no mutant in, it failed.
-    FailsAlone,
-}
-
-impl Reason {
-    /// As the events say it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Reason::Changed => "changed-since-last-run",
-            Reason::NotRepeated => "catch-not-repeated",
-            Reason::FailsAlone => "fails-alone",
-        }
-    }
-
-    /// The reason the events name `name`.
-    pub fn named(name: &str) -> Option<Reason> {
-        [Reason::Changed, Reason::NotRepeated, Reason::FailsAlone]
-            .into_iter()
-            .find(|reason| reason.name() == name)
-    }
-}
-
-/// A test the run named likely flaky, and what came of it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LikelyFlaky {
-    pub test: String,
-    /// What named it, each with the ids of the mutants whose results it changed that way.
-    pub by_reason: BTreeMap<Reason, BTreeSet<String>>,
-    /// The ids of the mutants it reached that ran again without it.
-    pub rerun: BTreeSet<String>,
-}
-
-impl LikelyFlaky {
-    /// Every mutant whose result it changed, whatever the reason.
-    pub fn mutants(&self) -> BTreeSet<String> {
-        self.by_reason.values().flatten().cloned().collect()
-    }
-
-    /// The mutants it changed for `reason`: none when that didn't name it.
-    pub fn mutants_for(&self, reason: Reason) -> Vec<String> {
-        self.by_reason
-            .get(&reason)
-            .map(|ids| ids.iter().cloned().collect())
-            .unwrap_or_default()
-    }
-}
+pub use mutastic_core::run::{LikelyFlaky, Reason};
 
 /// Names the tests the run can't trust and runs again, in place in `results`, what each reached;
 /// each mutant's first result is kept in `guarded.first`. `id` gives a mutant's id by its index in
