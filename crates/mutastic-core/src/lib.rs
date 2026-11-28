@@ -7,8 +7,10 @@
 //! times as mutastic writes them ([`amounts`], [`slept`]). And the run's model, which every reader
 //! of a run takes: what a run finds ([`sites`]), the project ([`project`]), the lines `--at` asks
 //! for ([`at`]) and the run's result ([`run`]); what a card says of a mutant ([`words`]); the
-//! formats and report files ([`report`]); and the parts an edition plugs into a run, as traits
-//! ([`parts`]).
+//! formats and report files ([`report`]); the run's progress ([`progress`]), a split run's
+//! shares ([`shares`]), the gate that holds an agent's task ([`gate`], [`gate_budget`],
+//! [`gate_count`]) and what `verify` says ([`verify`]); and the parts an edition plugs into a run,
+//! as traits ([`parts`]).
 //!
 //! It knows no build tool, compiler or parser: where an edition's own words go in, such as the
 //! source files' pathspecs for `--since` or the edition's name in an id, the edition gives them,
@@ -23,19 +25,25 @@ pub mod baseline;
 pub mod command_line;
 pub mod edition;
 pub mod failure;
+pub mod gate;
+pub mod gate_budget;
+pub mod gate_count;
 pub mod id;
 pub mod ignores;
 pub mod nextrun;
 pub mod parts;
+pub mod progress;
 pub mod project;
 pub mod record;
 pub mod records;
 pub mod report;
 pub mod run;
+pub mod shares;
 pub mod since;
 pub mod sites;
 pub mod slept;
 pub mod status;
+pub mod verify;
 pub mod watch;
 pub mod words;
 

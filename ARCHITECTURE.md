@@ -94,7 +94,7 @@ All the code is in `crates/mutastic/src`:
 | `suggest` | Suggested tests: candidate inputs, running the probes, and the test written out |
 | `report` | The formats and report files, the core's (`report`), with the Rust edition's words for them: its operators' docs and arid rules, Cargo's arguments, rstest's cases, where a test is written, the statement a change is in, the suggested tests, and rustc |
 | `nextrun` | What the last `mutastic next` left uncaught, and the hash of the code under test, its test code taken out, that says whether only those run again |
-| `shares` | A run split across machines: which share a mutant is in (`--shard`), a share's events, and the whole run put back together from them (`--from-shards`) |
+| `shares` | A run split across machines, the core's (`shares`), with the Rust edition's: its code is its Rust files and Cargo manifests, a share's includes the features its build's arguments turned on, and the whole run's mutants are found as a Rust run finds them |
 
 `crates/mutastic-terminal` is mutastic's one crate with unsafe code, which `mutastic` reads as
 `mutastic::terminal`: the terminal's width, its input read a key at a time for `t`, and the signals
@@ -170,6 +170,19 @@ arguments given to its build tool, a table's case and the property tests' framew
 is written, the statement a change is in, how its operators rank, a program's `main`, the compiler
 and the build's settings, and the suggested tests. The Rust edition's is `report`'s `impl
 Reporting for Rust`.
+
+The run's progress, a split run's shares, the gate and what `verify` says are the core's too.
+`progress` draws the live block, the heartbeat lines and the live events from each
+`progress::Step` a run tells it, generic over the edition's `progress::Progressing`: its build
+tool's words (`progress::Builder`), its compiler's name, what `run-started` says of its build, and
+the terminal (`progress::Terminal`), which the Rust edition reads with `mutastic::terminal`.
+`shares` deals the mutants to `--shard`s and puts a split run back together, with the edition
+saying which of its files are the code a run tests and what its run's `ext` holds. `gate`,
+`gate_budget` and `gate_count` hold an agent's task: what the gate reads of an edition's test code
+is `gate::TestCode`, and what the count of the tests in the background needs, to read the project
+and list the tests its build makes, `gate_count::Counting`. `verify` says each mutant's fate. The
+Rust edition's `progress`, `shares`, `gate`, `gate_count` and `gate_budget` name the core's with
+`Rust`'s words, and find the whole run's mutants and list its tests from Cargo's build.
 
 The core depends on the output kit alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's

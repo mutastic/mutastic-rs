@@ -63,7 +63,7 @@ pub fn run_started(
 
 /// `run-started`'s `profile` and `unsafe`. A run with nothing to build has no opt-level from Cargo:
 /// what isn't known is left out.
-fn started(profile: &Value, unsafe_mode: UnsafeMode) -> Map<String, Value> {
+pub fn started(profile: &Value, unsafe_mode: UnsafeMode) -> Map<String, Value> {
     let mut own = Map::new();
     let mut settings = json!({ "name": "mutastic" });
     for (key, setting) in [

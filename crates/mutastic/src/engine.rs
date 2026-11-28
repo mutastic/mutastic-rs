@@ -18,6 +18,7 @@ use crate::testrun::{self, Outcome, Test};
 use crate::workspace::{CargoProject as _, Project};
 
 /// A mutant's fate, as every edition names it: `mutastic-core`'s.
+pub use mutastic_core::progress::stopped_from_outside;
 pub use mutastic_core::status::Status;
 
 /// A run's result, as every edition reports it: the core's.
@@ -181,83 +182,8 @@ fn compiling<'a>(
     move |compiling| progress(Progress::Compiling(compiling))
 }
 
-/// What a run tells the person watching, as it goes.
-pub enum Progress<'a> {
-    /// The one build of every mutant is starting.
-    Building { mutants: usize },
-    /// Cargo is at work on the build.
-    Compiling(compile::Compiling<'a>),
-    /// The build is done: each round's step, the mutants withdrawn as they didn't compile, and
-    /// the profile Cargo built with.
-    Built {
-        mutants: usize,
-        took: Duration,
-        rounds: &'a [&'a str],
-        withdrawn: usize,
-        profile: &'a serde_json::Value,
-        /// `run-started`'s `propertyTests`, read once the build has resolved the frameworks'
-        /// versions.
-        properties: Option<serde_json::Value>,
-    },
-    /// A worker of the coverage pass starts a test.
-    TestStarted { worker: usize, name: &'a str },
-    /// The coverage pass has run `done` of its `total` tests.
-    Tested { done: usize, total: usize },
-    /// The tests ran once each, recording what they reach; the mutants run next.
-    Covered {
-        tests: usize,
-        rustc: &'a str,
-        took: Duration,
-        mutants: usize,
-        /// The tests left out because they failed, then passed when run again.
-        flaky: usize,
-        /// What the mutants should take, all told: each the time its covering tests took.
-        cost: Duration,
-    },
-    /// The results are the shares' (`--from-shards`): none run here.
-    FromShares { summary: &'a str, mutants: usize },
-    /// No mutant is there to run, so nothing is built and no test runs.
-    NothingToRun,
-    /// A worker starts a mutant, expected to take `expected`, as its covering tests did; it's
-    /// slow past `slow`, and timed out at `limit`.
-    MutantStarted {
-        worker: usize,
-        found: &'a Crate,
-        mutant: usize,
-        expected: Duration,
-        slow: Duration,
-        limit: Duration,
-        /// The tests that cover it.
-        tests: usize,
-    },
-    /// One mutant has its first result, the result itself, in the package and among the mutants
-    /// it's of; `cost` is what it was expected to take. Its `mutant-finished` goes out live.
-    MutantFinished {
-        result: &'a MutantResult,
-        found: &'a Crate,
-        project: &'a Project,
-        worker: usize,
-        cost: Duration,
-    },
-    /// Every mutant of one source file has its result, in the order found, `took` after its first
-    /// started.
-    FileFinished {
-        found: &'a Crate,
-        results: &'a [MutantResult],
-        took: Duration,
-    },
-    /// Every mutant has its result.
-    Ran { took: Duration },
-    /// Every mutant has its result, and each catch is checked on the code as it is: `done` of
-    /// `total`, when it's counted.
-    Checking { done: usize, total: usize },
-    /// The check is over: of the `missed` mutants, a test to suggest was found for `found`.
-    Checked {
-        missed: usize,
-        took: Duration,
-        found: usize,
-    },
-}
+/// What a run tells the person watching, as it goes, as the core's progress takes it.
+pub type Progress<'a> = mutastic_core::progress::Step<'a, crate::rust_edition::Rust>;
 
 pub fn run(
     project: &Project,
@@ -404,7 +330,7 @@ fn run_from(
     let mut listed =
         testrun::list(&built.binaries, &cwd).map_err(|error| Code::Other.with(error))?;
     if listed.is_empty() {
-        let ignored = testrun::Names::of(&built.binaries, &cwd)
+        let ignored = testrun::names_of(&built.binaries, &cwd)
             .map_err(|error| Code::Other.with(error))?
             .ignored
             .len();
@@ -471,7 +397,7 @@ fn run_from(
         .collect();
     progress(Progress::Covered {
         tests: tests.len(),
-        rustc: &rustc,
+        toolchain: &rustc,
         took: coverage_took,
         mutants: selected.len(),
         flaky: flaky.len(),
@@ -654,7 +580,7 @@ fn left_out_checked(
     if checked.iter().all(|name| name.matched) {
         return Ok(checked);
     }
-    let names = testrun::Names::of(binaries, cwd).map_err(|error| Code::Other.with(error))?;
+    let names = testrun::names_of(binaries, cwd).map_err(|error| Code::Other.with(error))?;
     let every: BTreeSet<String> = names.run.union(&names.ignored).cloned().collect();
     Ok(self::checked(left_out, &every))
 }
@@ -746,7 +672,7 @@ fn estimate_from(
     let limits = limits_for(options.workers, options, &reach);
     progress(Progress::Covered {
         tests: tests.len(),
-        rustc: &rustc_version(),
+        toolchain: &rustc_version(),
         took: covering.elapsed(),
         mutants: live.len(),
         flaky,
@@ -2050,26 +1976,6 @@ fn exiting(run: &impl Fn(&[&str]) -> Outcome, names: &[&str]) -> Option<String> 
 /// What a crash means. A safe mutant that crashes the process was caught, but by the crash, not a
 /// test's check, so no test is named. Near unsafe code a crash may be undefined behaviour, and a
 /// crash in std's own check of an unsafe precondition is std's catch: neither is in the score.
-/// Whether `result` is a catch by a test that a signal from outside the run ended: a hang-up,
-/// Ctrl-C or a kill (SIGHUP, SIGINT, SIGTERM), which `timeout` and Ctrl-C send the run's tests
-/// with the run. That's the run being stopped, not the mutant caught, so what's kept of a stopped
-/// run leaves it out; the run's own result, if it gets one, judges it as ever.
-pub fn stopped_from_outside(result: &MutantResult) -> bool {
-    result
-        .killed_with
-        .as_deref()
-        .is_some_and(ended_from_outside)
-}
-
-/// Whether a catch's `killed_with`, `crash: signal 15`, is a signal from outside the run's.
-fn ended_from_outside(with: &str) -> bool {
-    with.starts_with("crash:")
-        && ["signal 1", "signal 2", "signal 15"].iter().any(|signal| {
-            with.match_indices(signal)
-                .any(|(at, _)| !with[at + signal.len()..].starts_with(|c: char| c.is_ascii_digit()))
-        })
-}
-
 fn crashed(result: &mut MutantResult, near_unsafe: Option<&str>, first: &Outcome, again: &Outcome) {
     let signal = first
         .signal
@@ -2137,24 +2043,6 @@ pub fn not_a_mutant(id: &str, package: &str, dir: &str, found: &Crate) -> Failur
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A test a hang-up, Ctrl-C or a kill ended stopped with the run; any other crash, and a signal
-    /// whose number only starts the same, is the mutant's.
-    #[test]
-    fn a_test_stopped_from_outside_is_told_from_a_crash() {
-        for stopped in ["crash: signal 15", "crash: signal 2", "crash: signal 1"] {
-            assert!(ended_from_outside(stopped), "{stopped}");
-        }
-        for crash in [
-            "crash: SIGSEGV",
-            "crash: signal 16",
-            "crash: signal 13",
-            "exit: 15",
-            "panic",
-        ] {
-            assert!(!ended_from_outside(crash), "{crash}");
-        }
-    }
 
     /// `--exclude-tests` takes a test by the name a run shows, or a module of tests, whole: never
     /// part of a name.

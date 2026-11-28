@@ -85,40 +85,27 @@ pub fn list(binaries: &[Binary], cwd: &Path) -> Result<Vec<Test>, String> {
     Ok(tests)
 }
 
+pub use mutastic_core::gate::Names;
+
 /// Every test the binaries hold, by the name a run shows, as libtest lists them: each `#[case]`,
 /// test-case row and matrix cell is a test of its own. Mutastic's probes aren't the project's.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Names {
-    /// Those that run.
-    pub run: std::collections::BTreeSet<String>,
-    /// Those `#[ignore]`d.
-    pub ignored: std::collections::BTreeSet<String>,
-}
-
-impl Names {
-    pub fn of(binaries: &[Binary], cwd: &Path) -> Result<Names, String> {
-        let mut names = Names::default();
-        for binary in binaries {
-            let ignored = listed(binary, cwd, &["--ignored"])?;
-            for name in listed(binary, cwd, &[])? {
-                if is_probe(&name) {
-                    continue;
-                }
-                let shown = shown(binary, &name);
-                if ignored.contains(&name) {
-                    names.ignored.insert(shown);
-                } else {
-                    names.run.insert(shown);
-                }
+pub fn names_of(binaries: &[Binary], cwd: &Path) -> Result<Names, String> {
+    let mut names = Names::default();
+    for binary in binaries {
+        let ignored = listed(binary, cwd, &["--ignored"])?;
+        for name in listed(binary, cwd, &[])? {
+            if is_probe(&name) {
+                continue;
+            }
+            let shown = shown(binary, &name);
+            if ignored.contains(&name) {
+                names.ignored.insert(shown);
+            } else {
+                names.run.insert(shown);
             }
         }
-        Ok(names)
     }
-
-    /// Whether `test` is one of them, run or ignored.
-    pub fn has(&self, test: &str) -> bool {
-        self.run.contains(test) || self.ignored.contains(test)
-    }
+    Ok(names)
 }
 
 /// The tests one binary lists, by libtest's name, with `extra` arguments (`--ignored`).

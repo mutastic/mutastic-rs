@@ -30,14 +30,9 @@ use crate::workspace::{self, CargoProject as _, Overrides, Project};
 /// stopping early loses the whole run.
 pub const MAX_ROUNDS: usize = 100;
 
-/// Where Cargo is in a build: its step (`check` or `build`), the round, the crates finished in it,
-/// and its latest `Checking`/`Compiling` line.
-pub struct Compiling<'a> {
-    pub step: &'a str,
-    pub round: usize,
-    pub crates: usize,
-    pub last: &'a str,
-}
+/// Where Cargo is in a build: its step (`check` or `build`), the round, the crates finished in it
+/// (`units`), and its latest `Checking`/`Compiling` line.
+pub use mutastic_core::parts::Building as Compiling;
 
 #[derive(Clone, Debug)]
 pub struct Round {
@@ -202,7 +197,7 @@ fn cargo(
             progress(Compiling {
                 step: phase,
                 round,
-                crates: seen.0,
+                units: seen.0,
                 last: &seen.1,
             });
         }
