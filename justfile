@@ -15,15 +15,20 @@ self-bin := env('MUTASTIC_SELF_BIN', 'target/release/mutastic')
 setup:
     git config core.hooksPath .githooks
 
+# Says what this repository is, how to try it and where things are
+[group('setup')]
+intro:
+    @cat .github/intro.txt
+
 # Compiles mutastic
 [group('build')]
 build:
     cargo build --locked
 
-# Runs mutastic from here: just run run fixtures/pricing
+# Runs mutastic from here, on fixtures/pricing unless a package is named: just run explain mb2f8ae57
 [group('build')]
 run *args:
-    cargo run --locked --bin mutastic -- "$@"
+    sh scripts/run.sh "$@"
 
 # Installs the mutastic command built from here
 [group('build')]
@@ -194,7 +199,8 @@ self-terminal:
 corpus *args:
     MUTASTIC_BIN="{{ self-bin }}" bash scripts/corpus-run.sh "$@"
 
-# Checks the justfile's format, and that its verbs are those .github/just-verbs.txt lists
+# Checks the justfile's format, that its verbs are those .github/just-verbs.txt lists, and that
+# `just intro` names only verbs and paths that are here
 [group('ci')]
 [script('bash')]
 justfile-check:
@@ -206,3 +212,4 @@ justfile-check:
       echo "People and agents type them: keep a verb, or say it's gone in the list and the docs." >&2
       exit 1
     fi
+    sh scripts/intro-check.sh "$just"

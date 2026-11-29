@@ -42,7 +42,9 @@ Useful along the way:
 just fmt                       # format the code
 just test --test docs          # one integration test file
 just test --lib sites          # the unit tests in one module
-just run run fixtures/pricing  # mutastic, built from here
+just run                       # mutastic, built from here, on fixtures/pricing
+just run explain mb2f8ae57     # a command, then its arguments; the fixture is added
+just intro                     # what the repository is and where things are
 ```
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how the pieces fit, and `fixtures/` holds the small
@@ -62,7 +64,10 @@ test --no-fail-fast` on Windows, `just msrv`, and the scheduled runs' `just fuzz
 miri`, `just sanitize address`, `just contract`, and the `ci` group's `self-` recipes and `just
 corpus`, so a job that fails can be run here as CI ran it. Commits checks the justfile's format and that its verbs
 are those [.github/just-verbs.txt](.github/just-verbs.txt) lists: after adding or removing a
-recipe, run `just --summary | tr ' ' '\n' > .github/just-verbs.txt`.
+recipe, run `just --summary | tr ' ' '\n' > .github/just-verbs.txt`. It also checks that
+`just intro`'s text, [.github/intro.txt](.github/intro.txt), names only recipes and paths that are
+here, and that no file shows `just run` followed by a second `run`: run is the command unless
+another is named.
 
 ## Making a change
 

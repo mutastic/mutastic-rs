@@ -1,0 +1,21 @@
+mutastic for Rust
+
+Tests that pass don't prove much. mutastic changes your code in small ways,
+such as >= to >, and checks that your tests notice. This is the Rust edition;
+the Java edition has a repository of its own.
+
+Try it:
+  just setup                  turn on the commit message hook
+  just run                    build mutastic, run it on fixtures/pricing
+  just run explain mb2f8ae57  all it knows of the mutant no test catches
+
+Where things are:
+  crates/mutastic/           the mutastic command: sites, mutants, runs, cards
+  crates/mutastic-core/      what every edition shares and no language owns
+  crates/mutastic-output/    the output kit the family's tools draw with
+  crates/mutastic-terminal/  the one crate with unsafe code: the terminal
+  fixtures/                  the small crates the tests run mutastic on
+  contract/                  the pins of the editions' contract
+
+Read next: README.md, ARCHITECTURE.md, CONTRIBUTING.md
+All verbs: just

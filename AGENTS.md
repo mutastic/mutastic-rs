@@ -24,7 +24,8 @@ just lint         # the format and every lint, without the tests
 just test --test docs  # one test crate, or whatever cargo test takes
 just docs-output  # after changing what mutastic prints or takes: the docs' copies; read the diff
 just ids          # after adding an operator or a shape: the ids list
-just run run fixtures/pricing
+just run          # builds mutastic, then runs it on fixtures/pricing; a command and
+                  # arguments go after it: just run explain mb2f8ae57
 ```
 
 `just ci` is what CI runs: the checks, on Linux and macOS; a build on the oldest toolchain
