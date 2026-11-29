@@ -3,6 +3,7 @@
 //! `run-started` fields of a Rust run, and the terminal, read by `mutastic::terminal`.
 
 use serde_json::{Map, Value};
+use std::borrow::Cow;
 
 use crate::rust_edition::Rust;
 use crate::sites::UnsafeMode;
@@ -22,9 +23,9 @@ pub type Events = mutastic_core::progress::Events<UnsafeMode>;
 
 impl Progressing for Rust {
     const BUILDER: Builder = Builder {
-        project: "the Cargo package",
-        command: "cargo",
-        unit: "crate",
+        project: Cow::Borrowed("the Cargo package"),
+        command: Cow::Borrowed("cargo"),
+        unit: Cow::Borrowed("crate"),
         steps: &["check", "build"],
     };
     const COMPILER: &'static str = "rustc";
@@ -172,6 +173,7 @@ mod frames {
         workers: &'a [Option<Worker>],
         seconds: u64,
     ) -> View<'a> {
+        static BUILDER: Builder = Rust::BUILDER;
         View {
             phase,
             counts,
@@ -180,7 +182,7 @@ mod frames {
             left: Some(Duration::from_secs(1260)),
             workers,
             keys: true,
-            builder: Rust::BUILDER,
+            builder: &BUILDER,
         }
     }
 
