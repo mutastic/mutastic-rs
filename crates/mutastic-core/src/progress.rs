@@ -576,7 +576,7 @@ impl<E: Progressing> Inner<E> {
                 self.enter(
                     state,
                     Phase::Building {
-                        step: E::BUILDER.steps[0].into(),
+                        step: E::BUILDER.steps.first().copied().unwrap_or_default().into(),
                         round: 1,
                         units: 0,
                         last: String::new(),
