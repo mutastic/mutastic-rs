@@ -13,6 +13,7 @@ fmt
 fuzz
 ids
 install
+intro
 justfile-check
 lint
 merge

@@ -80,7 +80,8 @@ jobs:
   # ci.yml.
   #
   # And the justfile, whose recipes CI runs: formatted as `just --fmt` writes it, and with the
-  # verbs .github/just-verbs.txt lists, so none goes or comes unseen.
+  # verbs .github/just-verbs.txt lists, so none goes or comes unseen; and what `just intro` and
+  # `just run` do, as scripts/test-just.sh checks them.
   changelog:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -92,6 +93,7 @@ jobs:
         with:
           tool: just@1.59.0
       - run: just justfile-check
+      - run: sh scripts/test-just.sh
       - run: just changelog-check "$BASE" "$HEAD_SHA" "$TITLE"
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
