@@ -139,6 +139,9 @@ pub trait Running:
     const ONE_AT_A_TIME: &'static str;
     /// The same, for a run whose output is shown as it comes, not held for a test that fails.
     const UNCAPTURED: &'static str;
+    /// The edition's word for what one work directory holds, as a run waiting for another says
+    /// it: `waiting for another mutastic run on this package to finish`.
+    const WORK_OF: &'static str = "package";
 
     /// The mutants the operators make, with the unsafe code the run mutates as `own` says.
     fn find(&self, project: &Project<Self>, operators: &[&str], own: &Self::Own) -> Crate<Self>;
@@ -402,6 +405,7 @@ pub fn run<E: Running>(
     progress: &(dyn Fn(Progress<E>) + Sync),
 ) -> Result<Report<E>, Failure> {
     let began = (Instant::now(), clock(), std::time::SystemTime::now());
+    hold_work_dir(project)?;
     run_from(edition, project, options, progress, began, true)
 }
 
@@ -864,7 +868,13 @@ pub fn estimate<E: Running>(
     options: &Options<E::Own>,
     progress: &(dyn Fn(Progress<E>) + Sync),
 ) -> Result<BTreeMap<String, Duration>, Failure> {
+    hold_work_dir(project)?;
     estimate_from(edition, project, options, progress, true)
+}
+
+/// The project's work directory, held by this process until it ends: one run at a time there.
+fn hold_work_dir<E: Running>(project: &Project<E>) -> Result<(), Failure> {
+    crate::work_lock::hold(&project.mutastic_dir(), E::WORK_OF)
 }
 
 fn estimate_from<E: Running>(
@@ -1328,6 +1338,9 @@ fn coverage<E: Running>(
     progress: &(dyn Fn(Progress<E>) + Sync),
 ) -> Result<Covered, Failure> {
     let dir = project.mutastic_dir().join("coverage");
+    // Each test's file is written and read again in this pass alone: one an earlier run left, as a
+    // run stopped midway does, is never read for this one's.
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|error| {
         crate::failure::disk(format!("couldn't make {}: {error}", dir.display()))
     })?;

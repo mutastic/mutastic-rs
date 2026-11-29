@@ -422,6 +422,28 @@ fn pin_files(pins: &[(&str, String)]) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// A run that waits for another says so in decision 41's words, the Rust edition's word for what
+/// its work directory holds being `package`.
+#[test]
+fn a_run_waiting_for_another_says_so_in_the_contracts_words() {
+    let rule = contract()["decisions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|decision| decision["id"] == 41)
+        .and_then(|decision| decision["rule"].as_str())
+        .unwrap_or_else(|| panic!("the contract has no decision 41"));
+    let words = Regex::new(r"`(?<said>mutastic: waiting for another mutastic run on this <module\|package> to finish \(<dir>/lock\))`")
+        .unwrap();
+    let said = words
+        .captures(rule)
+        .unwrap_or_else(|| panic!("decision 41 doesn't word the wait: {rule}"))["said"]
+        .replace("<module|package>", "package")
+        .replace("<dir>/lock", "/w/target/mutastic/lock");
+    let ours = mutastic_core::work_lock::waiting("package", Path::new("/w/target/mutastic/lock"));
+    assert_eq!(ours, format!("{said}\n"));
+}
+
 #[test]
 fn the_newest_pin_is_the_furthest_along_main_whatever_its_file_or_date() {
     // As the merge queue has landed them: the later commit of main with the earlier date.

@@ -59,6 +59,7 @@ pub mod test_times;
 pub mod verify;
 pub mod watch;
 pub mod words;
+pub mod work_lock;
 pub mod working_files;
 
 use mutastic_output::similar;
