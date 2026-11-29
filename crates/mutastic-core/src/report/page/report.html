@@ -233,6 +233,7 @@ kbd{font:600 12px var(--mono);border:1px solid var(--border);border-bottom-width
 .trow .body h3{margin:6px 0 0}
 .thead{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(64px,auto));gap:10px;padding:12px 16px;background:var(--surface2);color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;border-radius:14px 14px 0 0}
 .thead span:not(:first-child){text-align:right}
+.matrix .trow summary,.matrix .thead{grid-template-columns:minmax(0,1fr) repeat(4,minmax(64px,auto))}
 footer.foot{border-top:1px solid var(--border)}
 footer.foot .wrap{padding-top:18px;padding-bottom:18px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:13px;color:var(--muted)}
 footer.foot label{cursor:pointer;text-decoration:underline}
@@ -416,7 +417,7 @@ function lineHtml(segs, from, to){
 function lit(f){ return f.lit || (f.lit = tokens(f.source, f.lang)); }
 
 // ---------- the report ----------
-var R, RUN, FILES, ALL, BYID, TESTS, ROOT, MUTATORS, ROWS;
+var R, RUN, FILES, ALL, BYID, TESTS, MATRIX, ROOT, MUTATORS, ROWS;
 var state = { theme: null, filter: {Survived:true, NoCoverage:true}, mutator: '', treeOnlyMissed: false, q: '', mq: '', tq: '', lineOpen: dict(), missedShown: 50, mutantsShown: 100, testsShown: 100 };
 try { state.theme = localStorage.getItem('mutastic-theme'); } catch (e) { /* storage off: the system theme */ }
 
@@ -456,15 +457,19 @@ function load(report){
   MUTATORS = Object.keys(mutators).sort();
   // Tests: from testFiles, then any named only in coveredBy and killedBy.
   TESTS = dict();
-  function test(id){ return TESTS[id] || (TESTS[id] = { id: id, name: id, file: '', loc: null, killed: [], reached: [], through: [] }); }
+  function test(id){ return TESTS[id] || (TESTS[id] = { id: id, name: id, file: '', loc: null, killed: [], also: [], reached: [], through: [] }); }
   var tf = obj(R.testFiles);
   Object.keys(tf).forEach(function(path){ (Array.isArray(obj(tf[path]).tests) ? tf[path].tests : []).forEach(function(t){
     t = obj(t); var id = str(t.id); if (!id) return;
     var o = test(id); o.name = str(t.name) || id; o.file = path; o.loc = obj(obj(t.location).start).line ? t.location : null; }); });
   ALL.forEach(function(m){
     m.coveredBy.forEach(function(t){ var o = test(t); o.reached.push(m); if (m.status === 'Survived') o.through.push(m); });
-    m.killedBy.forEach(function(t){ test(t).killed.push(m); });
+    // killedBy names the test that caught it first, then, with --kill-matrix, every other test
+    // that failed on it: a mutant is caught first by one test, and also caught by the rest.
+    m.killedBy.forEach(function(t, i){ (i ? test(t).also : test(t).killed).push(m); });
   });
+  // Only a --kill-matrix run names more than the first: without one, "also caught" would read as none.
+  MATRIX = ALL.some(function(m){ return m.killedBy.length > 1; });
 }
 function counts(ms){ var c = {}; ORDER.forEach(function(k){ c[k] = 0; }); ms.forEach(function(m){ c[m.status]++; }); return c; }
 // The schema's score: caught (and timed out) over everything that ran or wasn't reached.
@@ -947,21 +952,22 @@ function renderTests(){
   var some = list.slice(0, state.testsShown);
   app.innerHTML = '<div class="solo"><div class="hero"><div><h1>Tests</h1><p class="lede">What each test caught, and what it ran but let through. The ones that let the most through come first.</p></div></div>' +
     '<div class="toolbar"><label for="tq">Find a test</label><input id="tq" type="search" value="' + esc(state.tq) + '" placeholder="e.g. ' + esc(list[0] ? testShort(list[0].id) : '') + '"></div>' +
-    '<div class="card"><div class="thead" aria-hidden="true"><span>Test</span><span>✓ Caught</span><span>Reached</span><span>✗ Let through</span></div>' +
+    '<div class="card' + (MATRIX ? ' matrix' : '') + '"><div class="thead" aria-hidden="true"><span>Test</span><span>✓ Caught first</span>' + (MATRIX ? '<span>Also caught</span>' : '') + '<span>Reached</span><span>✗ Let through</span></div>' +
     some.map(function(t, i){
-      return '<details class="trow" data-t="' + i + '"><summary aria-label="' + esc(testShort(t.id) + ': caught ' + t.killed.length + ', reached ' + t.reached.length + ', let through ' + t.through.length) + '"><span class="tn">' + esc(testShort(t.id)) + '<small>' + esc(t.file || t.id) + '</small></span>' +
-        '<span class="cnt">' + t.killed.length + '</span><span class="cnt">' + t.reached.length + '</span><span class="cnt" style="color:' + (t.through.length ? 'var(--survInk);font-weight:700' : 'var(--muted)') + '">' + t.through.length + '</span></summary><div class="body"></div></details>'; }).join('') +
+      return '<details class="trow" data-t="' + i + '"><summary aria-label="' + esc(testShort(t.id) + ': caught first ' + t.killed.length + (MATRIX ? ', also caught ' + t.also.length : '') + ', reached ' + t.reached.length + ', let through ' + t.through.length) + '"><span class="tn">' + esc(testShort(t.id)) + '<small>' + esc(t.file || t.id) + '</small></span>' +
+        '<span class="cnt">' + t.killed.length + '</span>' + (MATRIX ? '<span class="cnt">' + t.also.length + '</span>' : '') + '<span class="cnt">' + t.reached.length + '</span><span class="cnt" style="color:' + (t.through.length ? 'var(--survInk);font-weight:700' : 'var(--muted)') + '">' + t.through.length + '</span></summary><div class="body"></div></details>'; }).join('') +
     (list.length ? '' : '<div class="empty">No test matches.</div>') + '</div>' +
     (list.length > some.length ? moreBtn('more') : '') +
-    '<p class="cap">Only the first test to catch a mutant is named, so a test can reach a mutant another test caught.</p></div>';
+    '<p class="cap">Reached = mutants the test runs; a mutant counts as caught by the first test that failed on it.' + (MATRIX ? ' Also caught = mutants the test failed on after another test caught them first.' : '') + '</p></div>';
   app.querySelectorAll('details.trow').forEach(function(d){ d.addEventListener('toggle', function(){
     if (!d.open || d.getAttribute('data-done')) return; d.setAttribute('data-done', '1');
-    var t = some[+d.getAttribute('data-t')], through = t.through.slice(0, 50), killed = t.killed.slice(0, 50), link = testHref(t.id);
+    var t = some[+d.getAttribute('data-t')], through = t.through.slice(0, 50), killed = t.killed.slice(0, 50), also = t.also.slice(0, 50), link = testHref(t.id);
     d.querySelector('.body').innerHTML = testSource(t) + (link ? '<p class="cap"><a href="' + esc(link.href) + '">Open the test</a></p>' : '') +
       (through.length ? '<h3 class="cap">Ran these and still passed</h3>' + through.map(function(m){ return mrow(m, true); }).join('') : '') +
-      (killed.length ? '<h3 class="cap">Caught these</h3>' + killed.map(function(m){ return mrow(m, true); }).join('') : '') +
-      ((t.through.length > 50 || t.killed.length > 50) ? '<p class="cap">Showing the first 50 of each.</p>' : '') +
-      (!through.length && !killed.length ? '<p class="cap">It reached mutants other tests caught first.</p>' : '');
+      (killed.length ? '<h3 class="cap">Caught these first</h3>' + killed.map(function(m){ return mrow(m, true); }).join('') : '') +
+      (also.length ? '<h3 class="cap">Also caught these</h3>' + also.map(function(m){ return mrow(m, true); }).join('') : '') +
+      ((t.through.length > 50 || t.killed.length > 50 || t.also.length > 50) ? '<p class="cap">Showing the first 50 of each.</p>' : '') +
+      (!through.length && !killed.length && !also.length ? '<p class="cap">It reached mutants other tests caught first.</p>' : '');
   }); });
   searchBox('tq', 'tq');
   var b = document.getElementById('more'); if (b) b.addEventListener('click', function(){ state.testsShown += 200; render(); });
