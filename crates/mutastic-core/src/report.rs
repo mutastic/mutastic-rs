@@ -908,6 +908,39 @@ fn none_count(named: &crate::run::LikelyFlaky) -> String {
     )
 }
 
+/// `tests::b fails after tests::a when run without the full suite, with no mutant in; 1 mutant it
+/// failed against that way was judged on the full suite instead, and its other catches count`:
+/// what's said of a test named order-dependent (decision 36), as every edition says it. Up to 3 of
+/// the tests before it are named, then how many more.
+pub fn order_dependent_line(named: &crate::run::OrderDependent) -> String {
+    let shown: Vec<String> = named
+        .after
+        .iter()
+        .take(3)
+        .map(|test| untrusted::value(test).to_string())
+        .collect();
+    let more = named.after.len().saturating_sub(shown.len());
+    let after = match (shown.split_last(), more) {
+        (None, _) => String::new(),
+        (Some((last, [])), 0) => format!("after {last} "),
+        (Some((last, rest)), 0) => format!("after {} and {last} ", rest.join(", ")),
+        (Some(_), more) => format!("after {} and {more} more ", shown.join(", ")),
+    };
+    let judged = if named.mutants.len() == 1 {
+        "1 mutant it failed against that way was".to_string()
+    } else {
+        format!(
+            "{} mutants it failed against that way were",
+            named.mutants.len()
+        )
+    };
+    format!(
+        "{} fails {after}when run without the full suite, with no mutant in; {judged} judged on \
+         the full suite instead, and its other catches count",
+        untrusted::value(&named.test)
+    )
+}
+
 /// `tests::totals, likely flaky in an earlier run: each catch it made had to repeat 3 times; 1 of
 /// 3 runs held`, and `…, so it's no longer watched` once it has held enough.
 fn watched_line(watched: &crate::watch::Watched) -> String {
@@ -1212,6 +1245,7 @@ fn warnings<E: Reporting>(out: &mut String, report: &Report<E>, style: Style) {
     if report.flaky.is_empty()
         && report.likely_flaky.is_empty()
         && report.watched.is_empty()
+        && report.order_dependent.is_empty()
         && unrelated.is_empty()
         && report.left_out.iter().all(|name| name.matched)
     {
@@ -1259,6 +1293,14 @@ fn warnings<E: Reporting>(out: &mut String, report: &Report<E>, style: Style) {
                 none_count(named)
             );
         }
+    }
+    for named in &report.order_dependent {
+        let _ = writeln!(
+            out,
+            " {} {}",
+            style.amber("! order-dependent:"),
+            order_dependent_line(named)
+        );
     }
     for watched in &report.watched {
         let _ = writeln!(
@@ -1399,6 +1441,18 @@ fn accused<E: Reporting>(report: &Report<E>) -> Vec<Value> {
 
 /// `run-finished`'s `watched`: each test watched since an earlier run named it, as this run left
 /// it.
+/// The tests named order-dependent, as `run-finished` and mutation.json give them (decision 36).
+pub fn order_dependent_json(named: &[crate::run::OrderDependent]) -> Value {
+    json!(named
+        .iter()
+        .map(|named| json!({
+            "test": named.test,
+            "after": named.after,
+            "mutants": named.mutants,
+        }))
+        .collect::<Vec<_>>())
+}
+
 fn watched_json<E: Reporting>(report: &Report<E>) -> Vec<Value> {
     report
         .watched
@@ -2746,6 +2800,9 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
             );
         }
     }
+    for named in &report.order_dependent {
+        let _ = writeln!(out, "order-dependent: {}", order_dependent_line(named));
+    }
     for watched in &report.watched {
         let _ = writeln!(out, "watched: {}", watched_line(watched));
     }
@@ -3217,6 +3274,9 @@ fn jsonl<E: Reporting>(report: &Report<E>) -> String {
     finished["likelyFlaky"] = json!(accused(report));
     if !report.watched.is_empty() {
         finished["watched"] = json!(watched_json(report));
+    }
+    if !report.order_dependent.is_empty() {
+        finished["orderDependent"] = order_dependent_json(&report.order_dependent);
     }
     finished["unrelatedCatches"] = json!(unrelated_catches(report)
         .into_iter()
@@ -3994,6 +4054,32 @@ pub fn first_sentence(text: &str) -> &str {
 mod tests {
     use super::*;
     use crate::report::Plain;
+
+    /// An order-dependent test's line names up to 3 of the tests before it, then how many more,
+    /// and counts the mutants judged on the full suite (decision 36).
+    #[test]
+    fn an_order_dependent_line_names_up_to_three_tests_before_it() {
+        let line = |after: &[&str], mutants: usize| {
+            order_dependent_line(&crate::run::OrderDependent {
+                test: "t::b".to_string(),
+                after: after.iter().map(|test| test.to_string()).collect(),
+                mutants: (0..mutants).map(|m| format!("m{m}")).collect(),
+            })
+        };
+        let rest = "when run without the full suite, with no mutant in;";
+        assert_eq!(
+            line(&["t::a"], 1),
+            format!("t::b fails after t::a {rest} 1 mutant it failed against that way was judged on the full suite instead, and its other catches count")
+        );
+        assert!(line(&["a", "b"], 2).starts_with(&format!(
+            "t::b fails after a and b {rest} 2 mutants it failed against that way were judged"
+        )));
+        assert!(line(&["a", "b", "c"], 1).starts_with("t::b fails after a, b and c when"));
+        assert!(line(&["a", "b", "c", "d", "e"], 1)
+            .starts_with("t::b fails after a, b, c and 2 more when"));
+        assert!(line(&[], 1).starts_with(&format!("t::b fails {rest}")));
+        assert!(line(&["a\x1b[2J"], 1).starts_with("t::b fails after a\\x1b[2J when"));
+    }
 
     fn uncovered(mutant: usize) -> MutantResult {
         MutantResult {

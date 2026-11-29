@@ -112,6 +112,17 @@ makes a loop run forever is stopped and counted as timed out, which counts as ca
 tests run past the ceiling, which `timeout-ceiling:` sets: see
 [How long a mutant's tests may run](../troubleshooting.md#how-long-a-mutants-tests-may-run).
 
+A binary's tests can pass in the full suite and fail when only some of them run: one leaves a
+static or a global set, and another trips on it without the tests in between that put it back. So
+when a mutant's tests catch it, the same tests run once more with no mutant in, in the same order,
+once for each distinct list of tests in the run. If the test that caught it fails there too, and
+passes among every test of the binary with no mutant in, the catch doesn't count: the mutant runs
+against every test of the binary instead, and a test that fails there without the mutant too is no
+catch either. The test is named as `! order-dependent: … fails after … when run without the full
+suite`, and in `run-finished`'s `orderDependent`. It isn't flaky: its other catches count. A test
+that fails without the mutant among every test too fails whatever the order, and is left to the
+check below.
+
 Once every mutant has its result, each test that caught one runs again, on its own with no mutant
 in. One that fails there didn't need a mutant to fail: its catches don't count, and each mutant it
 reached runs again without it. See [Results](results.md#a-test-that-fails-on-its-own).

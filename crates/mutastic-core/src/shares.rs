@@ -24,7 +24,9 @@ use crate::edition::Extension;
 use crate::failure::{Code, Failure};
 use crate::project::Project;
 use crate::report::Reporting;
-use crate::run::{Flaky, LeftOut, LikelyFlaky, MutantResult, Reason, Report, Suggestion};
+use crate::run::{
+    Flaky, LeftOut, LikelyFlaky, MutantResult, OrderDependent, Reason, Report, Suggestion,
+};
 use crate::sites::Crate;
 use crate::status::Status;
 
@@ -490,6 +492,7 @@ impl Shares {
             flaky: self.flaky(),
             likely_flaky: self.likely_flaky(),
             watched: Vec::new(),
+            order_dependent: self.order_dependent(),
             // A share's `mutant-revised` has replaced its `mutant-finished`: the whole run's
             // events give each mutant's last result once.
             revised: BTreeMap::new(),
@@ -537,6 +540,36 @@ impl Shares {
                     }
                 }
                 entry.rerun.extend(strings(&found["rerun"]));
+            }
+        }
+        by_test.into_values().collect()
+    }
+
+    /// The tests any share named order-dependent, once each (decision 36): the tests before it
+    /// where the first share to name it found it, and every share's mutants judged on the full
+    /// suite because of it.
+    fn order_dependent(&self) -> Vec<OrderDependent> {
+        let mut by_test: BTreeMap<String, OrderDependent> = BTreeMap::new();
+        for read in &self.shares {
+            let named = read
+                .finished
+                .as_ref()
+                .and_then(|finished| finished["orderDependent"].as_array().cloned())
+                .unwrap_or_default();
+            for found in named {
+                let test = found["test"].as_str().unwrap_or_default().to_string();
+                let entry = by_test
+                    .entry(test.clone())
+                    .or_insert_with(|| OrderDependent {
+                        test,
+                        after: strings(&found["after"]),
+                        mutants: Vec::new(),
+                    });
+                for mutant in strings(&found["mutants"]) {
+                    if !entry.mutants.contains(&mutant) {
+                        entry.mutants.push(mutant);
+                    }
+                }
             }
         }
         by_test.into_values().collect()

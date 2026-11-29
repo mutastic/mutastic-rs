@@ -253,7 +253,7 @@ fn run<E: Reporting>(view: &View<E>, report: &Report<E>) -> Value {
         }
     }
     operators.sort_keys();
-    json!({
+    let mut run = json!({
         "edition": E::NAME,
         "commands": {
             "verify": command("verify"),
@@ -268,7 +268,11 @@ fn run<E: Reporting>(view: &View<E>, report: &Report<E>) -> Value {
         "passed": report.passed(),
         "toolchain": { "name": E::toolchain(&report.ext).0, "version": E::toolchain(&report.ext).1 },
         "startedAt": utc(report.started),
-    })
+    });
+    if !report.order_dependent.is_empty() {
+        run["orderDependent"] = super::order_dependent_json(&report.order_dependent);
+    }
+    run
 }
 
 /// `boundary` for `mutastic/boundary`: the report schema's `mutatorName`.
