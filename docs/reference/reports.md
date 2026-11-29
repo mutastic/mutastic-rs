@@ -28,7 +28,10 @@ write is a click away, not a terminal scroll back:
   own page has the change, why it got through, the inputs the tests used, the test to add, and the
   `mutastic verify` that proves it. `j` and `k` step through them.
 - **Mutants:** every mutant in the run, by status and operator.
-- **Tests:** what each test caught and what it ran but let through, with its source.
+- **Tests:** what each test caught first, what it reached, and what it ran but let through, with
+  its source. Reached is every mutant the test runs; a mutant counts as caught by the first test
+  that failed on it, so a test can reach mutants another test caught. A run with `--kill-matrix`
+  records every test that failed on a mutant, and adds an **Also caught** column for the rest.
 
 **Copy** beside each list puts its tests to write on the clipboard a line each, `- lib.rs:26 -
 test discount() with total = 100 and assert the result`, for an issue or a pull request. Opened from
