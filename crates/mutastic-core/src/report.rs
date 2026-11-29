@@ -2756,17 +2756,22 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
             note.said()
         );
     }
-    let _ = writeln!(
-        out,
-        "rules: {RULE}; a fix counts when `{}` passes",
-        view.command("verify", "<id>")
-    );
-    let _ = writeln!(
-        out,
-        "decline: {DECLINE} (`{}`)",
-        view.command("propose", "<id>")
-    );
-    if report.count(Status::Survived) + report.count(Status::NoCoverage) >= 2 {
+    // At 100% nothing is left for the rules to govern, so they're left out, as the contract's
+    // decision 35 says.
+    let gaps = report.count(Status::Survived) + report.count(Status::NoCoverage);
+    if gaps > 0 {
+        let _ = writeln!(
+            out,
+            "rules: {RULE}; a fix counts when `{}` passes",
+            view.command("verify", "<id>")
+        );
+        let _ = writeln!(
+            out,
+            "decline: {DECLINE} (`{}`)",
+            view.command("propose", "<id>")
+        );
+    }
+    if gaps >= 2 {
         let _ = writeln!(out, "tasks: {}", tasks(&view.command("verify", "<id>")));
     }
     if let Some(line) = not_mutated_unsafe(report) {

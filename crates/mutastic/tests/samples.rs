@@ -5732,7 +5732,15 @@ fn a_cfg_the_build_doesnt_have_is_quoted_inside_the_fence() {
             )),
             "{agent}"
         );
-        assert_commands_are_mutastics(&agent);
+        if missed > 0 {
+            assert_commands_are_mutastics(&agent);
+        } else {
+            // At 100% nothing is left for the rules to govern: no rules, so no command offered.
+            assert!(
+                !outside.contains("rules:") && !agent.contains("mutastic verify"),
+                "{agent}"
+            );
+        }
     }
 }
 

@@ -1115,11 +1115,58 @@ fn the_agent_format_has_the_contracts_lines() {
     assert_kept(&found, &["agent"]);
 }
 
+/// At 100% the verdict comes without the rules or the fence (decision 35): pricing without its
+/// one missed operator, in a copy of its own so its run record is no other check's last run.
+#[test]
+fn the_agent_format_at_full_marks_has_only_the_verdicts_lines() {
+    let agent = &contract()["output"]["agent"];
+    let caught = &agent["caught"];
+    let copy = common::own_copy("pricing", "contract-caught");
+    let operators = format!("--operators={}", text(caught, "operators"));
+    let run = run(&[
+        "run",
+        &copy.display().to_string(),
+        "--format=agent",
+        &operators,
+    ]);
+    let masked = masked_in(&run.out, &copy);
+    let lines: Vec<&str> = masked.lines().collect();
+    let mut found = Vec::new();
+    let mut at = 0;
+    sequence_as(
+        "agent-caught",
+        &lines,
+        &mut at,
+        &caught["head"],
+        true,
+        &mut found,
+    );
+    let without = strings(&caught["without"]);
+    for shape in agent["head"].as_array().unwrap() {
+        let name = text(shape, "name");
+        let pattern = Regex::new(text(shape, "pattern")).unwrap();
+        if !without.iter().any(|each| each == name) {
+            continue;
+        }
+        if let Some(line) = lines.iter().find(|line| pattern.is_match(line)) {
+            found.push(self::found(
+                format!("agent-caught:{name}"),
+                format!("`{line}`"),
+            ));
+        }
+    }
+    assert_kept(&found, &["agent-caught"]);
+}
+
 /// The ids as `<id>`, and the fixture's directory, as given or relative to here, as `<dir>`.
 fn masked(output: &str) -> String {
-    let fixture = fixture();
-    let relative = place()
-        .fixture
+    masked_in(output, &place().fixture)
+}
+
+/// The same for a copy of a fixture at `dir`.
+fn masked_in(output: &str, dir: &Path) -> String {
+    let fixture = dir.display().to_string();
+    let relative = dir
         .strip_prefix(&place().here)
         .map(|path| path.display().to_string())
         .unwrap_or_else(|_| fixture.clone());
@@ -1149,6 +1196,18 @@ fn sequence(
     required: bool,
     found: &mut Vec<Found>,
 ) -> bool {
+    sequence_as("agent", lines, at, shapes, required, found)
+}
+
+/// The same, naming what fails under `surface`.
+fn sequence_as(
+    surface: &str,
+    lines: &[&str],
+    at: &mut usize,
+    shapes: &Value,
+    required: bool,
+    found: &mut Vec<Found>,
+) -> bool {
     let start = *at;
     for shape in shapes.as_array().unwrap() {
         let repeat = shape["repeat"].as_str().unwrap_or("1");
@@ -1166,7 +1225,7 @@ fn sequence(
                 return false;
             }
             found.push(self::found(
-                format!("agent:{}", text(shape, "name")),
+                format!("{surface}:{}", text(shape, "name")),
                 format!(
                     "line {} `{}`",
                     *at + 1,
