@@ -164,8 +164,8 @@ impl Outcome {
 
 /// Lists and runs the tests a build made.
 pub trait TestRunner {
-    /// What a test runs from, as the edition's [`Build`] makes it.
-    type Artifact;
+    /// What a test runs from, as the edition's [`Build`] makes it, shared by the workers.
+    type Artifact: Sync;
 
     /// Every test in the artifacts that the project hasn't turned off, in the order the test
     /// library lists them.

@@ -476,54 +476,7 @@ pub fn assertion_failed(output: &str) -> bool {
         .any(|line| line.starts_with("assertion failed") || line.starts_with("assertion `"))
 }
 
-/// Runs `work` on each item on `workers` threads, keeping the items' order in the results.
-/// A panic in `work` is the caller's: it's raised again here, never a shorter result.
-pub fn parallel<T: Sync, R: Send>(
-    items: &[T],
-    workers: usize,
-    work: impl Fn(&T) -> R + Sync,
-) -> Vec<R> {
-    parallel_on(items, workers, |_, item| work(item))
-}
-
-/// [`parallel`], telling `work` which worker, from 0, runs each item: for a line per worker.
-pub fn parallel_on<T: Sync, R: Send>(
-    items: &[T],
-    workers: usize,
-    work: impl Fn(usize, &T) -> R + Sync,
-) -> Vec<R> {
-    let next = AtomicUsize::new(0);
-    let (next, work) = (&next, &work);
-    let mut results: Vec<(usize, R)> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..workers.max(1))
-            .map(|worker| {
-                scope.spawn(move || {
-                    let mut done = Vec::new();
-                    loop {
-                        let index = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(item) = items.get(index) else {
-                            break;
-                        };
-                        done.push((index, work(worker, item)));
-                    }
-                    done
-                })
-            })
-            .collect();
-        // A worker that panicked takes its results with it: the run fails, rather than going on as
-        // if those items had never been, which a kept record would then compare against.
-        handles
-            .into_iter()
-            .flat_map(|handle| {
-                handle
-                    .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-            })
-            .collect()
-    });
-    results.sort_by_key(|(index, _)| *index);
-    results.into_iter().map(|(_, result)| result).collect()
-}
+pub use mutastic_core::engine::{parallel, parallel_on};
 
 #[cfg(test)]
 mod tests {

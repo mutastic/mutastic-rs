@@ -12,11 +12,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::engine::MutantResult;
 use crate::guard::{Guarded, Runs};
+use crate::run::MutantResult;
 use crate::watch::History;
 
-pub use mutastic_core::run::{LikelyFlaky, Reason};
+pub use crate::run::{LikelyFlaky, Reason};
 
 /// Names the tests the run can't trust and runs again, in place in `results`, what each reached;
 /// each mutant's first result is kept in `guarded.first`. `id` gives a mutant's id by its index in
@@ -132,8 +132,8 @@ fn changed_since_last_run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::Status;
     use crate::record::Entry;
+    use crate::status::Status;
     use std::time::Duration;
 
     /// Runs that stand in for the engine's: a mutant run again is caught by the first of its
