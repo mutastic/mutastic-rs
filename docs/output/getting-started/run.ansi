@@ -13,6 +13,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mif total >= 100 {
               [32m+ [0mif total > 100 {
+    [2m=[0m operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     [2m=[0m [1;34m[1mnote[0m[0m: every test calls [1mdiscount()[0m away from the boundary
             [2minputs seen: 50, 250 (none is 100)[0m
             [2mcovered by tests::small_orders_pay_full_price, pricing::big_orders_get_ten_percent_off (all 2 covering tests still pass)[0m
@@ -36,8 +37,8 @@
  [2m Worst at[0m  Pricing::discount() 1 ✗
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  13[2m (33 without coverage selection)[0m
- [2m Start at[0m  18:54:26
- [2m Duration[0m  548ms [2m(setup 26ms, build 459ms, coverage 5ms, mutants 25ms, checking 8ms, reports 3ms)[0m
- [2m    Tests[0m  3 on rustc 1.99.1 · 4 workers
+ [2m Start at[0m  09:44:02
+ [2m Duration[0m  6.1s [2m(setup 1.6s, build 4.2s, coverage 11ms, mutants 91ms, checking 49ms, reports 81ms)[0m
+ [2m    Tests[0m  3 on rustc 1.100.0 · 4 workers
  [2m  Reports[0m  fixtures/pricing/target/mutastic/mutation.json[2m · [0mfixtures/pricing/target/mutastic/mutation.html
  [2m    Score[0m  [32m[1m90.9%[0m[0m  [42;30;1m PASS [0m [32m1 missed, above the threshold of 80.[0m

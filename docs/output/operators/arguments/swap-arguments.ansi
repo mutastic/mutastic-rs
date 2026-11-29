@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mbetween(value, 0, 100)
               [32m+ [0mbetween(value, 100, 0)
+    [2m=[0m operator  mutastic/swap-arguments · https://docs.mutastic.io/rust/operators/arguments/#swap-arguments
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: value = 150
             [2mcovered by arguments::tests::too_much_is_not_a_percent (its 1 covering test still passes)[0m
     [2m=[0m [32m[1mhelp[0m[0m: use inputs where [1m0, 100[0m and [1m100, 0[0m give different results, and assert what [1mis_percent()[0m does

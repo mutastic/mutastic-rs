@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mflags & flag != 0
               [32m+ [0mflags | flag != 0
+    [2m=[0m operator  mutastic/bitwise · https://docs.mutastic.io/rust/operators/arithmetic/#bitwise
     [2m=[0m also    [1;31m✗[0m tests pass even when [1m&[0m becomes [1m^[0m in [1mhas_flag()[0m [2m· maace5f2b[0m
               [32m+ [0mflags ^ flag != 0
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: flag = 1; flags = 3

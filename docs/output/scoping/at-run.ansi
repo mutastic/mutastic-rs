@@ -13,6 +13,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mif total >= 100 {
               [32m+ [0mif total > 100 {
+    [2m=[0m operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     [2m=[0m [1;34m[1mnote[0m[0m: every test calls [1mdiscount()[0m away from the boundary
             [2minputs seen: 50, 250 (none is 100)[0m
             [2mcovered by tests::small_orders_pay_full_price, pricing::big_orders_get_ten_percent_off (all 2 covering tests still pass)[0m
@@ -34,8 +35,8 @@
  [2m Worst at[0m  Pricing::discount() 1 ✗
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  8[2m (18 without coverage selection)[0m
- [2m Start at[0m  02:35:01
- [2m Duration[0m  3.1s [2m(setup 1.1s, build 1.9s, coverage 12ms, mutants 48ms, checking 10ms)[0m
+ [2m Start at[0m  09:40:07
+ [2m Duration[0m  38.5s [2m(setup 634ms, build 37.8s, coverage 18ms, mutants 63ms, checking 13ms)[0m
  [2m    Tests[0m  3 on rustc 1.100.0 · 4 workers
 
  lines 26–29 of lib.rs: 6 mutants, 5 caught, 1 missed

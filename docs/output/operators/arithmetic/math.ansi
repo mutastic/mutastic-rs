@@ -8,6 +8,7 @@
    [2m│[0m
    [2m=[0m mutant  [1;31m- [0mprice * quantity
              [32m+ [0mprice / quantity
+   [2m=[0m operator  mutastic/math · https://docs.mutastic.io/rust/operators/arithmetic/#math
    [2m=[0m also    [1;31m✗[0m tests pass even when [1mprice * quantity[0m becomes [1mprice[0m in [1mline_total()[0m [2m· m9fbcbdb2[0m
              [32m+ [0mprice
    [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: price = 30; quantity = 1

@@ -7,6 +7,7 @@
  [2m17[0m [2m│[0m     total - off
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mreceipt.push(format!("discount {off}"));
+    [2m=[0m operator  mutastic/remove-void-call · https://docs.mutastic.io/rust/operators/calls/#remove-void-call
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: price = 50, 250; quantity = 1
             [2mcovered by checkout::big_orders_get_a_discount, checkout::small_orders_pay_full_price (all 2 covering tests still pass)[0m
     [2m=[0m [32m[1mhelp[0m[0m: assert what [1mreceipt.push(format!("discount {off}"));[0m changes, in a test of [1mpay()[0m

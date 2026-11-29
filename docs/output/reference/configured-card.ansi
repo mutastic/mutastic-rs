@@ -8,6 +8,7 @@
    [2m│[0m
    [2m=[0m mutant  [1;31m- [0mname.trim().to_lowercase()
              [32m+ [0mname.to_lowercase()
+   [2m=[0m operator  acme/remove-trim
    [2m=[0m [1;34m[1mnote[0m[0m: covered by tests::names_are_lower_case (its 1 covering test still passes)
    [2m=[0m [32m[1mhelp[0m[0m: add a test whose input has spaces around it, and assert they're gone
 

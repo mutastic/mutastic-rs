@@ -10,6 +10,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mn < 10
               [32m+ [0mn <= 10
+    [2m=[0m operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     [2m=[0m also    [1;31m✗[0m no test checks [1mis_small()[0m returning [1mfalse[0m here [2m· m2e329a72[0m
               [32m+ [0mtrue
     [2m=[0m [1;34m[1mnote[0m[0m: every test calls [1mis_small()[0m away from the boundary
