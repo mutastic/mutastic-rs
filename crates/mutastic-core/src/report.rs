@@ -910,7 +910,7 @@ fn none_count(named: &crate::run::LikelyFlaky) -> String {
 
 /// `tests::b fails after tests::a when run without the full suite, with no mutant in; 1 mutant it
 /// failed against that way was judged on the full suite instead, and its other catches count`:
-/// what's said of a test named order-dependent (decision 36), as every edition says it. Up to 3 of
+/// what's said of a test named order-dependent (decision 39), as every edition says it. Up to 3 of
 /// the tests before it are named, then how many more.
 pub fn order_dependent_line(named: &crate::run::OrderDependent) -> String {
     let shown: Vec<String> = named
@@ -1441,7 +1441,7 @@ fn accused<E: Reporting>(report: &Report<E>) -> Vec<Value> {
 
 /// `run-finished`'s `watched`: each test watched since an earlier run named it, as this run left
 /// it.
-/// The tests named order-dependent, as `run-finished` and mutation.json give them (decision 36).
+/// The tests named order-dependent, as `run-finished` and mutation.json give them (decision 39).
 pub fn order_dependent_json(named: &[crate::run::OrderDependent]) -> Value {
     json!(named
         .iter()
@@ -4063,7 +4063,7 @@ mod tests {
     use crate::report::Plain;
 
     /// An order-dependent test's line names up to 3 of the tests before it, then how many more,
-    /// and counts the mutants judged on the full suite (decision 36).
+    /// and counts the mutants judged on the full suite (decision 39).
     #[test]
     fn an_order_dependent_line_names_up_to_three_tests_before_it() {
         let line = |after: &[&str], mutants: usize| {

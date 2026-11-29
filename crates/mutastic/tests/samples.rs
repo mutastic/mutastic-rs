@@ -1783,7 +1783,7 @@ fn mutastic_in_env(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> (i32, Str
     )
 }
 
-/// A test that fails after another, run without the full suite, makes no catch (decision 36). In
+/// A test that fails after another, run without the full suite, makes no catch (decision 39). In
 /// the `order-dependent` fixture, run one test at a time and so by name, `a_…` bootstraps logging,
 /// `b_…` puts it back, and `c_…` needs it as it was: the suite passes. `sorted()`'s `<` becoming
 /// `<=` is equivalent, its names never equal, and only `a_…` and `c_…` reach it, so its tests run
@@ -3573,7 +3573,7 @@ fn a_flaky_test_is_left_out_and_one_that_always_fails_stops_the_run() {
 }
 
 /// A test that fails beside the others with no mutant in, whatever the order, but passes on its own,
-/// makes no catch (decision 36): the false-catch guard, which runs it on its own, never finds it.
+/// makes no catch (decision 39): the false-catch guard, which runs it on its own, never finds it.
 /// In the `beside-others` fixture each `b_…` test passes on its own, as the coverage pass runs it,
 /// and fails beside `a_…`: in `always`, run one test at a time, every time; in `sometimes`, the
 /// first time, then every other time, as a test that trips on another does when the test library

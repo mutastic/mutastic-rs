@@ -545,7 +545,7 @@ impl Shares {
         by_test.into_values().collect()
     }
 
-    /// The tests any share named order-dependent, once each (decision 36): the tests before it
+    /// The tests any share named order-dependent, once each (decision 39): the tests before it
     /// where the first share to name it found it, and every share's mutants judged on the full
     /// suite because of it.
     fn order_dependent(&self) -> Vec<OrderDependent> {

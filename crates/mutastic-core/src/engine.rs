@@ -260,7 +260,7 @@ pub trait Running:
     fn listed(&self, function: &Function<Self>, tests: &mut [String]);
 
     /// The tests a mutant is judged on instead when its tests in `artifact`, `selection`, fail
-    /// with no mutant in, in the order they ran (decision 36), by the name the test library runs
+    /// with no mutant in, in the order they ran (decision 39), by the name the test library runs
     /// each by: of `kept`, every test of the artifact the run kept, in the order listed. By
     /// default all of them, the artifact's full suite; an edition whose runner works by target or
     /// test class may give only the target or class `selection` is in. Those it names run in
@@ -1570,7 +1570,7 @@ type Selection = (usize, Vec<String>);
 type Failing = Arc<Mutex<Samples>>;
 
 /// How many times, at most, a selection runs with no mutant in before a test that failed with the
-/// mutant counts as passing there (decision 36). A test library that runs tests side by side runs
+/// mutant counts as passing there (decision 39). A test library that runs tests side by side runs
 /// them in a different order each time, so one clean run is a coin flip for a test that fails
 /// after another only sometimes.
 const CLEAN_RUNS: usize = 3;
@@ -1591,7 +1591,7 @@ struct Samples {
 /// mutants judged on the full suite because of it, by index.
 type Named = (Vec<String>, BTreeSet<usize>);
 
-/// What the mutants' tests do with no mutant in, kept for the run by the selection (decision 36):
+/// What the mutants' tests do with no mutant in, kept for the run by the selection (decision 39):
 /// the covering tests a run picks for a mutant can fail together where the full suite passes, as
 /// one leaves state behind that another trips on. A catch counts only if its test passes among
 /// the same tests, in the same order, with no mutant in; each selection that catches anything is
@@ -1680,7 +1680,7 @@ impl Clean {
 /// What a mutant runs against: the build, the tests the coverage pass kept with what each
 /// reaches, where they run, and how a catch is taken.
 struct Suite<'a, E: Running> {
-    /// What the mutants' tests do with no mutant in, by selection (decision 36).
+    /// What the mutants' tests do with no mutant in, by selection (decision 39).
     clean: &'a Clean,
     edition: &'a E,
     artifacts: &'a [E::Artifact],
@@ -1803,7 +1803,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         (limit.min(left), left < limit)
     };
     // Each group with whether it's its artifact's full suite, which a mutant is judged on when
-    // its own tests there fail with no mutant in (decision 36).
+    // its own tests there fail with no mutant in (decision 39).
     let mut groups: VecDeque<(Duration, usize, Vec<usize>, bool)> = groups
         .into_iter()
         .map(|(limit, artifact, group)| (limit, artifact, group, false))
@@ -1954,7 +1954,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
     result
 }
 
-/// What the tests' run with no mutant in makes of a group's catch (decision 36).
+/// What the tests' run with no mutant in makes of a group's catch (decision 39).
 enum Checked {
     /// Its test passes there: the catch counts, as do the other failures that pass there.
     Stands,

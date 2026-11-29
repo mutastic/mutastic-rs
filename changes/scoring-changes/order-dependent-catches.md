@@ -4,5 +4,5 @@
   as caught. Now a catch counts only if its test passes with no mutant in among the same tests in
   the same order, checked for each list of tests that catches anything. Where it doesn't, the
   mutant is judged on every test of its binary, and the test is named `! order-dependent: …` and in
-  `run-finished`'s `orderDependent` (decision 36). Scores can fall where such catches were false;
+  `run-finished`'s `orderDependent` (decision 39). Scores can fall where such catches were false;
   nothing else changes, and `--confirm-catches` is no longer needed for this.

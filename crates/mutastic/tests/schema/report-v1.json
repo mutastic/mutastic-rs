@@ -49,7 +49,7 @@
         "passed": { "type": "boolean", "description": "Whether the run passed, as its exit code says: on the threshold, or with `--fail-on-new` on new misses." },
         "orderDependent": {
           "type": "array",
-          "description": "Tests that fail with no mutant in when only a mutant's tests run, in their order, but pass in the full suite, as the events' `orderDependent` gives them (decision 36). Only when there are any.",
+          "description": "Tests that fail with no mutant in when only a mutant's tests run, in their order, but pass in the full suite, as the events' `orderDependent` gives them (decision 39). Only when there are any.",
           "items": {
             "type": "object",
             "properties": {
