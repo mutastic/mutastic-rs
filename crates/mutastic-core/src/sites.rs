@@ -165,7 +165,7 @@ pub struct File {
 }
 
 /// Everything found in one crate.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Crate<X: Extension = ()> {
     pub files: Vec<File>,
     pub functions: Vec<Function<X>>,
@@ -175,6 +175,19 @@ pub struct Crate<X: Extension = ()> {
     /// Mutants not made because this build doesn't have their code, by the `cfg` that's off
     /// (`cfg(windows)`).
     pub not_built: BTreeMap<String, usize>,
+}
+
+/// Nothing found, whatever the edition's extension: its types needn't be [`Default`].
+impl<X: Extension> Default for Crate<X> {
+    fn default() -> Self {
+        Crate {
+            files: Vec::new(),
+            functions: Vec::new(),
+            mutants: Vec::new(),
+            not_mutated_unsafe: 0,
+            not_built: BTreeMap::new(),
+        }
+    }
 }
 
 pub fn line_starts(text: &str) -> Vec<usize> {
