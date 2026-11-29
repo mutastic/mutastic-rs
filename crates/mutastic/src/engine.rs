@@ -25,7 +25,7 @@ pub use mutastic_core::progress::stopped_from_outside;
 pub use mutastic_core::status::Status;
 
 /// A run's result, as every edition reports it: the core's.
-pub use mutastic_core::run::{LeftOut, MutantResult, Scope};
+pub use mutastic_core::run::{Catches, LeftOut, MutantResult, Scope};
 
 /// A run's result, with what the Rust edition knows of it ([`crate::rust_model::Run`]).
 pub type Report = mutastic_core::run::Report<crate::rust_edition::Rust>;
@@ -71,15 +71,6 @@ pub struct Options {
     /// What earlier runs say of the tests' catches: the last run's results when nothing has
     /// changed, and the tests watched since one was named likely flaky (decision 27).
     pub history: crate::watch::History,
-}
-
-/// How a caught mutant's tests run, as the Java edition's `Catches`: each catch run once more to
-/// confirm it (`--confirm-catches`), and every covering test run, not only up to the first catch
-/// (`--kill-matrix`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Catches {
-    pub confirm: bool,
-    pub every: bool,
 }
 
 /// Whether `--exclude-tests` leaves a test out: one of `left_out` is its name as a run shows it

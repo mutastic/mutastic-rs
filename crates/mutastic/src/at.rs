@@ -19,86 +19,16 @@ use crate::workspace::{self, Metadata, Project};
 pub const TAKES: &str =
     "--at takes a source file and a line, as --at=src/lib.rs:17, or :17-20 for lines 17 to 20";
 
-/// The most a line's number can be: no source file is longer.
-const MOST: usize = 10_000_000;
-
 /// The most lines a refusal names.
 const NEAREST: usize = 5;
 
 pub use mutastic_core::at::listed;
 pub use mutastic_core::at::{At, Lines};
 
-/// Each of `--at=PATH:LINE[-LINE][,…]`'s files and lines. The lines are read from the right, so a
-/// Windows path's drive, `C:\work\src\lib.rs:17`, stays in the path.
+/// Each of `--at=PATH:LINE[-LINE][,…]`'s files and lines, as the core reads them, with Rust's
+/// example in its errors.
 pub fn parse(given: &str) -> Result<Vec<At>, String> {
-    if given.trim().is_empty() {
-        return Err(format!("--at needs a value. {TAKES}"));
-    }
-    given
-        .split(',')
-        .map(|each| {
-            if each.trim().is_empty() {
-                Err(format!(
-                    "--at={given} has an empty one between its commas. {TAKES}"
-                ))
-            } else {
-                one(each.trim())
-            }
-        })
-        .collect()
-}
-
-/// One file and its lines.
-fn one(typed: &str) -> Result<At, String> {
-    let no_line = || format!("--at={typed} has no line. {TAKES}");
-    let (path, lines) = typed.rsplit_once(':').ok_or_else(no_line)?;
-    let (from, to) = match lines.split_once('-') {
-        Some((from, to)) => (from, Some(to)),
-        None => (lines, None),
-    };
-    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-    if path.is_empty() || !digits(from) || !to.is_none_or(digits) {
-        return Err(no_line());
-    }
-    // `mutants` prints a place to the column, `src/lib.rs:17:15`: the line is the one before it.
-    if let Some((file, line)) = path.rsplit_once(':') {
-        if !file.is_empty() && digits(line) {
-            return Err(format!(
-                "--at takes a line, not a column: --at={file}:{line}"
-            ));
-        }
-    }
-    let from = line(typed, from)?;
-    let last = match to {
-        Some(to) => line(typed, to)?,
-        None => from,
-    };
-    if last < from {
-        return Err(format!(
-            "--at={typed} ends before it starts: --at={path}:{last}-{from}"
-        ));
-    }
-    Ok(At {
-        path: path.to_string(),
-        from,
-        to: last,
-    })
-}
-
-/// A line's number, from 1.
-fn line(typed: &str, number: &str) -> Result<usize, String> {
-    let line = if number.len() > MOST.to_string().len() {
-        0
-    } else {
-        number.parse().unwrap_or(0)
-    };
-    if (1..=MOST).contains(&line) {
-        Ok(line)
-    } else {
-        Err(format!(
-            "--at={typed}: a file's lines are numbered from 1, as an editor shows them"
-        ))
-    }
+    mutastic_core::at::parse(given, TAKES)
 }
 
 /// The files `typed` can name: itself when it's absolute, else from each of `bases`, its parts

@@ -26,6 +26,8 @@ pub mod github;
 pub mod next;
 pub mod sarif;
 
+#[cfg(test)]
+pub(crate) use edition::Plain;
 pub use edition::{AridRule, CallShape, Case, Named, Place, Places, Reporting, SuggestedTest};
 
 pub const SCHEMA: &str = "mutastic.events/v1";
@@ -3976,7 +3978,7 @@ pub fn first_sentence(text: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::report::edition::Plain;
+    use crate::report::Plain;
 
     fn uncovered(mutant: usize) -> MutantResult {
         MutantResult {

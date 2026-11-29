@@ -36,12 +36,8 @@ impl Line {
     }
 }
 
-/// The directory a command runs in, and what to say when it isn't the one typed.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Located {
-    pub dir: String,
-    pub note: Option<String>,
-}
+/// The directory a command runs in, and what to say when it isn't the one typed: the core's.
+pub use mutastic_core::cli::Located;
 
 /// The directory `given` names, as a command runs in it: `given` itself when it's a package's
 /// directory, the package that holds it when it's below one, or the package of that name when

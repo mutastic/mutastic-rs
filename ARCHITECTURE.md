@@ -196,8 +196,22 @@ Rust), its arid rules, its operators and their sets, and what `filters:` is told
 the shape of a command, an option, a variable of the environment and an exit status, and writes the
 lookups, the option check, `commands.json` and `commands.md` from an edition's declarations, which
 it makes through `commands::Declaring`: its commands, options, environment, exit codes, docs, an
-example's id and the other ways to run it (`cargo mutastic`). The Rust edition's `config` and
-`commands` hold its words and declarations, and name the core's functions with them.
+example's id, the words typed for each command, the help's examples and the other ways to run it
+(`cargo mutastic`). The Rust edition's `config` and `commands` hold its words and declarations,
+and name the core's functions with them.
+
+The command line is read in the core too (`cli`), so every edition's options, errors, corrections
+and `--help` are one product's. `cli::prepare` does it in order: the help when it's asked for
+(`cli::help`), the command, its options as declared and each value as its option takes it
+(`cli::parse`, into a `cli::Parsed`), the words that aren't options (`cli::arguments`), the
+variables that stand in for options (`cli::environment`), the directory the command runs in
+(`cli::locate`) and `mutastic.yaml` (`cli::configure`); a mistake is answered in the person's
+words (`cli::mistyped`), and `cli::format` and `cli::style` choose the output. What only an
+edition knows it gives through `cli::Parsing`: its default operators, what `--at` takes, its own
+commands and options (Rust's `build` and `--unsafe`, kept in `Parsed`'s `own`), how a directory
+names its project, and what it reads of `mutastic.yaml` besides (Rust's rules files and the
+build's arguments). The Rust edition's is in `cli`, which then runs the command; its `mistyped`,
+`help` and `environment` name the core's with `Rust`.
 
 The core depends on the output kit alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's

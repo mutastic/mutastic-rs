@@ -24,6 +24,11 @@ pub trait Declaring {
     /// Each other way to run a command line, as `commands.json`'s examples name it, and what it
     /// puts before the line: the Rust edition's `cargo`, `cargo mutastic …`.
     const RUNNERS: &'static [(&'static str, &'static str)];
+    /// The commands as typed after `mutastic`, `help` among them, in the order a close one is
+    /// offered for a mistyped one: `run`, `gate`, never `gate open`.
+    const WORDS: &'static [&'static str];
+    /// A few commands to start from, for `mutastic --help`.
+    const EXAMPLES: &'static [&'static str];
     /// What `commands.md` says under its heading: where it's written from, and the other ways to
     /// run the words it lists.
     const PAGE_HEAD: &'static str;

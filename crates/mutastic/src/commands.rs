@@ -842,7 +842,22 @@ impl Declaring for Rust {
     /// The Java edition's Maven and Gradle runners have no counterpart here.
     const RUNNERS: &'static [(&'static str, &'static str)] = &[("cargo", "cargo ")];
     const PAGE_HEAD: &'static str = PAGE_HEAD;
+    const WORDS: &'static [&'static str] = WORDS;
+    const EXAMPLES: &'static [&'static str] = EXAMPLES;
 }
+
+/// The commands, as typed after `mutastic`.
+pub const WORDS: &[&str] = &[
+    "run", "verify", "explain", "ignore", "gate", "mutants", "next", "baseline", "help",
+];
+
+/// A few commands to start from, for `mutastic --help`.
+pub const EXAMPLES: &[&str] = &[
+    "mutastic run",
+    "mutastic run fixtures/pricing --threshold=70",
+    "mutastic run --since=main",
+    "mutastic verify mb2f8ae57",
+];
 
 /// What `commands.md` says under its heading.
 const PAGE_HEAD: &str = "<!-- Written from crates/mutastic/src/commands.rs by the docs test, with \
