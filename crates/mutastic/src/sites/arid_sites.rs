@@ -155,13 +155,11 @@ fn conversion_from(call: &SyntaxNode) -> bool {
 /// A number that only sizes a collection or says how long to sleep. A variable's first `0` or `1`
 /// counts: a counter or a total that starts wrong is a wrong answer, which tests catch.
 fn number(_operator: &str, node: &SyntaxNode) -> Option<&'static str> {
-    let (call, position) = taken_by(node)?;
-    let name = callee(&call)?;
-    if CAPACITY_CALLS.contains(&name.as_str())
-        && (name != "with_capacity_and_hasher" || position == 0)
-    {
+    if sizes(node) || local_used_once(node).is_some_and(|used| sizes(&used)) {
         return Some(ONLY_SIZES);
     }
+    let (call, _) = taken_by(node)?;
+    let name = callee(&call)?;
     if is_sleep(&call) {
         return Some(WAIT_TIME);
     }
@@ -173,31 +171,110 @@ fn number(_operator: &str, node: &SyntaxNode) -> Option<&'static str> {
     None
 }
 
+/// Whether `node`'s value goes into a call that only sizes a collection.
+fn sizes(node: &SyntaxNode) -> bool {
+    let Some((call, position)) = taken_by(node) else {
+        return false;
+    };
+    callee(&call).is_some_and(|name| {
+        CAPACITY_CALLS.contains(&name.as_str())
+            && (name != "with_capacity_and_hasher" || position == 0)
+    })
+}
+
 /// The call `node`'s value goes straight into as an argument, through what only works it out
 /// (parentheses, a cast, arithmetic, a minus), and which argument it is.
 fn taken_by(node: &SyntaxNode) -> Option<(SyntaxNode, usize)> {
+    let value = worked_out(node);
+    let parent = value.parent()?;
+    let list = ast::ArgList::cast(parent.clone())?;
+    let position = list.args().position(|arg| arg.syntax() == &value)?;
+    Some((parent.parent()?, position))
+}
+
+/// The expression `node` is worked into by only parentheses, casts, arithmetic and a minus:
+/// `node` itself, when it's in nothing else.
+fn worked_out(node: &SyntaxNode) -> SyntaxNode {
     let mut value = node.clone();
-    loop {
-        let parent = value.parent()?;
-        match parent.kind() {
-            SyntaxKind::PAREN_EXPR | SyntaxKind::CAST_EXPR | SyntaxKind::PREFIX_EXPR => {}
-            SyntaxKind::BIN_EXPR => {
-                let arithmetic = ast::BinExpr::cast(parent.clone())
-                    .and_then(|b| b.op_kind())
-                    .is_some_and(|op| matches!(op, BinaryOp::ArithOp(_)));
-                if !arithmetic {
-                    return None;
-                }
-            }
-            SyntaxKind::ARG_LIST => {
-                let list = ast::ArgList::cast(parent.clone())?;
-                let position = list.args().position(|arg| arg.syntax() == &value)?;
-                return Some((parent.parent()?, position));
-            }
-            _ => return None,
+    while let Some(parent) = value.parent() {
+        let works_out = match parent.kind() {
+            SyntaxKind::PAREN_EXPR | SyntaxKind::CAST_EXPR | SyntaxKind::PREFIX_EXPR => true,
+            SyntaxKind::BIN_EXPR => ast::BinExpr::cast(parent.clone())
+                .and_then(|b| b.op_kind())
+                .is_some_and(|op| matches!(op, BinaryOp::ArithOp(_))),
+            _ => false,
+        };
+        if !works_out {
+            break;
         }
         value = parent;
     }
+    value
+}
+
+/// Whether `text` has `word` in it as a whole identifier.
+fn names_word(text: &str, word: &str) -> bool {
+    let part_of_a_name = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(word).any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + word.len()..].chars().next();
+        !before.is_some_and(part_of_a_name) && !after.is_some_and(part_of_a_name)
+    })
+}
+
+/// Where the local `let name = <node worked out>;` is used, when that's the one place: none when
+/// it's used again, a later `let` names it again, or a macro mentions it, whose use can't be seen.
+fn local_used_once(node: &SyntaxNode) -> Option<SyntaxNode> {
+    let value = worked_out(node);
+    let local = ast::LetStmt::cast(value.parent()?)?;
+    if local.initializer()?.syntax() != &value {
+        return None;
+    }
+    let ast::Pat::IdentPat(pattern) = local.pat()? else {
+        return None;
+    };
+    let name = pattern.name()?.text().to_string();
+    let mut used = None;
+    for after in local
+        .syntax()
+        .siblings(ra_ap_syntax::Direction::Next)
+        .skip(1)
+    {
+        for inner in after.descendants() {
+            let names_it = match inner.kind() {
+                // A method or a field of that name is another thing.
+                SyntaxKind::NAME_REF => {
+                    ast::NameRef::cast(inner.clone()).is_some_and(|r| r.text() == name.as_str())
+                        && !inner.parent().is_some_and(|parent| {
+                            matches!(
+                                parent.kind(),
+                                SyntaxKind::METHOD_CALL_EXPR | SyntaxKind::FIELD_EXPR
+                            )
+                        })
+                }
+                SyntaxKind::NAME => {
+                    ast::Name::cast(inner.clone()).is_some_and(|n| n.text() == name.as_str())
+                }
+                // A macro's tokens, a format string's `{name}` among them.
+                SyntaxKind::TOKEN_TREE => inner.children_with_tokens().any(|token| {
+                    token
+                        .as_token()
+                        .is_some_and(|token| names_word(token.text(), &name))
+                }),
+                _ => false,
+            };
+            if !names_it {
+                continue;
+            }
+            let path_use = ast::NameRef::cast(inner.clone())
+                .and_then(|r| r.syntax().ancestors().find_map(ast::PathExpr::cast));
+            match (used.is_none(), path_use) {
+                (true, Some(path)) => used = Some(path.syntax().clone()),
+                _ => return None,
+            }
+        }
+    }
+    used
 }
 
 /// `thread::sleep(..)`, `tokio::time::sleep(..)`, `sleep(..)`: a function called `sleep`.
@@ -301,6 +378,64 @@ pub fn timeout() -> Duration {
             of(&found, "timeout").iter().all(|m| !m.contains("arid")),
             "{found:#?}"
         );
+    }
+
+    /// A capacity worked out into a local first, anyhow's shape, is still only a capacity when the
+    /// call is the local's one use. Used again, named again, or mentioned in a macro, whose use
+    /// can't be told, it counts.
+    #[test]
+    fn a_capacity_through_a_local_used_once_is_arid() {
+        let found = mutants(
+            r#"
+pub fn once(message: &str) -> String {
+    let len = message.len() + 2;
+    let mut text = String::with_capacity(len);
+    text.push_str(message);
+    text.push_str(&message.len().to_string());
+    text
+}
+
+pub fn twice(message: &str) -> (String, usize) {
+    let len = message.len() + 2;
+    (String::with_capacity(len), len)
+}
+
+pub fn shadowed(message: &str) -> String {
+    let len = message.len() + 2;
+    let len = len * 3;
+    String::with_capacity(len)
+}
+
+pub fn in_a_macro(message: &str) -> String {
+    let len = message.len() + 2;
+    let text = String::with_capacity(len);
+    format!("{text}{len}")
+}
+"#,
+        );
+        let once = of(&found, "once");
+        assert!(
+            once.iter().any(|m| m.starts_with("message.len() + 2 -> ")
+                && m.ends_with("(arid: only sizes a collection's first allocation)")),
+            "{found:#?}"
+        );
+        for counted in ["twice", "shadowed", "in_a_macro"] {
+            let mutants = of(&found, counted);
+            assert!(
+                mutants
+                    .iter()
+                    .any(|m| m.starts_with("message.len() + 2 -> ")),
+                "{counted}: {found:#?}"
+            );
+            // The first local's: in `shadowed`, the second is used once, and only sizes.
+            let mut first_local = mutants
+                .iter()
+                .filter(|m| m.starts_with("message.len() + 2 -> ") || m.starts_with("2 -> "));
+            assert!(
+                first_local.all(|m| !m.contains("arid")),
+                "{counted}: {found:#?}"
+            );
+        }
     }
 
     #[test]
