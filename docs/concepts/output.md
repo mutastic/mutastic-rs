@@ -198,24 +198,24 @@ decline: if a mutant's case can't happen in practice, or the change is one no ca
 
 #### The agent format's contract
 
-The agent format is for a coding agent to read as text, and both editions write it the same way.
+The agent format is for a coding agent to read as text, and both editions write it to one shape,
+which their shared contract checks.
 From 1.0.0 its structure is fixed, and its words are not:
 
 - **What stays:** the verdict is the first line, starting `mutastic: PASS` or `mutastic: FAIL`, then,
   when the run wrote report files, a `reports:` line naming them as the summary's Reports row does,
-  then the `rules:` and `decline:` lines, and with two or more mutants to write a test for, a `tasks:`
-  line: make a task list, one item per mutant, then take them one at a time, each proved by its
-  `mutastic verify` before the next. Each missed line is an entry of its own, starting
+  then, when a mutant was missed or no test reaches one, the `rules:` and `decline:` lines, and
+  with two or more mutants to write a test for, a `tasks:` line: make a task list, one item per
+  mutant, then take them one at a time, each proved by its `mutastic verify` before the next. Each missed line is an entry of its own, starting
   `N. missed <id>:`, numbered from 1, with its lines indented under it: `at` and the place, the
   change as `-` and `+` lines, and each command on a line of its own after its label (`done when:`,
   `reproduce:`, `or propose:`), whole, so it can be run as it's shown.
 - **The fence:** the entries, what no test reaches and the code not built here come after
   `decline:` (and `tasks:`), between `<<mutastic-data TOKEN>>` and `<<end mutastic-data TOKEN>>`:
   see [Agent output and untrusted text](#agent-output-and-untrusted-text).
-- **At 100%:** with nothing missed and nothing unreached, the verdict, `vs last run:`, `reports:`,
-  `rules:` and `decline:` are the whole of it. There's nothing of the project's to quote, so no
-  fence opens, unless code isn't built here. The Java edition leaves out `rules:` and `decline:`
-  as well, as nothing is left for them to govern.
+- **At 100%:** with nothing missed and nothing unreached, the verdict, `vs last run:`, `reports:`
+  and any notes are the whole of it: nothing is left for `rules:` and `decline:` to govern, and
+  there's nothing of the project's to quote, so no fence opens, unless code isn't built here.
 - **What may change in any release:** the words of a headline, the evidence, a fix and the rules;
   which other labelled lines an entry has; and how many entries are shown.
 
