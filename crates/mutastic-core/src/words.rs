@@ -51,6 +51,14 @@ pub fn advise<I: Idioms>(
     advice
 }
 
+/// The two sides of the mutant's operator, when its site gave them.
+fn operands(mutant: &Mutant) -> Option<(&str, &str)> {
+    match mutant.operands.as_slice() {
+        [left, right, ..] => Some((left, right)),
+        _ => None,
+    }
+}
+
 fn advise_change<I: Idioms>(
     mutant: &Mutant,
     name: &str,
@@ -72,7 +80,10 @@ fn advise_change<I: Idioms>(
             }
         }
         Change::Reversed { before, after } => {
-            let condition = format!("`{} {before} {}`", mutant.operands[0], mutant.operands[1]);
+            let condition = match operands(mutant) {
+                Some((left, right)) => format!("`{left} {before} {right}`"),
+                None => format!("the `{before}` check"),
+            };
             Advice {
                 change: format!("`{before}` becomes `{after}`"),
                 caret: format!("{before} changed to {after}"),
@@ -82,10 +93,10 @@ fn advise_change<I: Idioms>(
             }
         }
         Change::Connector { before, after } => {
-            let sides = format!(
-                "one of `{}` and `{}`",
-                mutant.operands[0], mutant.operands[1]
-            );
+            let sides = match operands(mutant) {
+                Some((left, right)) => format!("one of `{left}` and `{right}`"),
+                None => format!("one side of `{before}`"),
+            };
             Advice {
                 change: format!("`{before}` becomes `{after}`"),
                 caret: format!("{before} changed to {after}"),
@@ -97,15 +108,18 @@ fn advise_change<I: Idioms>(
             }
         }
         Change::Math { before, after } => {
-            let (left, right) = (&mutant.operands[0], &mutant.operands[1]);
+            let differ = match operands(mutant) {
+                Some((left, right)) => {
+                    format!("`{left} {before} {right}` and `{left} {after} {right}` differ")
+                }
+                None => format!("`{before}` and `{after}` give different results"),
+            };
             Advice {
                 change: format!("`{before}` becomes `{after}`"),
                 caret: format!("{before} changed to {after}"),
                 headline: format!("tests pass even when `{before}` becomes `{after}` in {method}"),
                 notes: inputs_seen(seen),
-                help: format!(
-                    "use inputs where `{left} {before} {right}` and `{left} {after} {right}` differ, and assert the result"
-                ),
+                help: format!("use inputs where {differ}, and assert the result"),
             }
         }
         Change::Returns { value } => returns(&method, value, seen),
@@ -130,11 +144,20 @@ fn advise_change<I: Idioms>(
             after,
             differs,
         } => {
-            let side = format!("`{} {differs} {}`", mutant.operands[0], mutant.operands[1]);
+            let (with, side) = match operands(mutant) {
+                Some((left, right)) => {
+                    let side = format!("`{left} {differs} {right}`");
+                    (side.clone(), side)
+                }
+                None => (
+                    format!("the `{differs}` check true"),
+                    format!("the `{differs}` check is true"),
+                ),
+            };
             Advice {
                 change: format!("`{before}` becomes `{after}`"),
                 caret: format!("{before} changed to {after}"),
-                headline: format!("no test checks {method} with {side}"),
+                headline: format!("no test checks {method} with {with}"),
                 notes: inputs_seen(seen),
                 help: format!("add a test where {side}, and assert what {method} does then"),
             }
@@ -424,5 +447,65 @@ mod tests {
         assert_eq!(number::<Suffixed>("1_000u32"), Some(1000));
         assert_eq!(number::<Suffixed>("total"), None);
         assert_eq!(number::<Suffixed>("100.0"), None);
+    }
+
+    /// A mutant whose site gave no operands, as an edition's finder may make one.
+    fn without_operands(change: Change) -> Mutant {
+        Mutant {
+            ordinal: 1,
+            id: "m00000001".to_string(),
+            fingerprint: String::new(),
+            operator: "mutastic/test",
+            change,
+            file: "Sources/Toy/Toy.swift".into(),
+            site: 0..1,
+            caret: 0..1,
+            replacement: String::new(),
+            operands: Vec::new(),
+            line: 1,
+            column: 1,
+            function: 0,
+            near_unsafe: None,
+            form: crate::sites::Form::Expression,
+            claimed: None,
+            skipped: None,
+            twin_keys: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_card_without_operands_names_the_operator() {
+        let advice = |change| advise::<Suffixed>(&without_operands(change), "f", &BTreeMap::new());
+        let (before, after) = (">=".to_string(), "<".to_string());
+        let reversed = advice(Change::Reversed {
+            before: before.clone(),
+            after: after.clone(),
+        });
+        assert_eq!(
+            reversed.help,
+            "assert the result on both sides of the `>=` check"
+        );
+        let connector = advice(Change::Connector {
+            before: "&&".to_string(),
+            after: "||".to_string(),
+        });
+        assert!(connector.headline.contains("one side of `&&` true"));
+        let math = advice(Change::Math {
+            before: "+".to_string(),
+            after: "-".to_string(),
+        });
+        assert_eq!(
+            math.help,
+            "use inputs where `+` and `-` give different results, and assert the result"
+        );
+        let compared = advice(Change::Compared {
+            before,
+            after,
+            differs: "!=".to_string(),
+        });
+        assert_eq!(
+            compared.headline,
+            "no test checks `f()` with the `!=` check true"
+        );
     }
 }

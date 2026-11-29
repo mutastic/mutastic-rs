@@ -1624,8 +1624,7 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
         // Each of the group's tests started in the coverage pass: a run that started none
         // judged nothing, so the mutant is neither caught nor missed.
         if outcome.none_started(group.len()) {
-            result.status = Status::Ignored;
-            result.reason = Some(mutastic_core::parts::NONE_STARTED.to_string());
+            result.none_started();
             break;
         }
         result.tests_run += group.len();
