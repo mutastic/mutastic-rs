@@ -117,6 +117,9 @@ pub enum Step<'a, X: Extension> {
         flaky: usize,
         /// What the mutants should take, all told: each the time its covering tests took.
         cost: Duration,
+        /// Why the mutants run one at a time, when they do: the tests write in the directory they
+        /// share (decision 37).
+        note: Option<&'a str>,
     },
     /// The results are the shares' (`--from-shards`): none run here.
     FromShares { summary: &'a str, mutants: usize },
@@ -667,6 +670,7 @@ impl<E: Progressing> Inner<E> {
                 mutants,
                 flaky,
                 cost,
+                note,
             } => {
                 state.counts.total = mutants;
                 state.cost = cost;
@@ -686,6 +690,9 @@ impl<E: Progressing> Inner<E> {
                     count(mutants, "mutant")
                 );
                 self.write(state, &line);
+                if let Some(note) = note {
+                    self.write(state, &format!("{}{note}", frames::word("note")));
+                }
             }
             Step::NothingToRun => {
                 self.phase_event(state, None);
