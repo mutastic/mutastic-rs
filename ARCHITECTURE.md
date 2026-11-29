@@ -206,8 +206,9 @@ Reporting for Rust`.
 The run's progress, a split run's shares, the gate and what `verify` says are the core's too.
 `progress` draws the live block, the heartbeat lines and the live events from each
 `progress::Step` a run tells it, generic over the edition's `progress::Progressing`: its build
-tool's words (`progress::Builder`), its compiler's name, what `run-started` says of its build, and
-the terminal (`progress::Terminal`), which the Rust edition reads with `mutastic::terminal`.
+tool's words and its build's steps, one or more (`progress::Builder`), its compiler's name,
+what `run-started` says of its build, and the terminal (`progress::Terminal`), which the Rust
+edition reads with `mutastic::terminal`.
 `shares` deals the mutants to `--shard`s and puts a split run back together, with the edition
 saying which of its files are the code a run tests and what its run's `ext` holds. `gate`,
 `gate_budget` and `gate_count` hold an agent's task: what the gate reads of an edition's test code

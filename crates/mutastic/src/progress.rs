@@ -25,7 +25,7 @@ impl Progressing for Rust {
         project: "the Cargo package",
         command: "cargo",
         unit: "crate",
-        steps: ["check", "build"],
+        steps: &["check", "build"],
     };
     const COMPILER: &'static str = "rustc";
     type Started = UnsafeMode;

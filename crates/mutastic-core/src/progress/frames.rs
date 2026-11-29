@@ -81,8 +81,9 @@ pub struct Builder {
     pub command: &'static str,
     /// What a step of the build finishes, one at a time: `crate`.
     pub unit: &'static str,
-    /// The build's steps, in the order a build of every mutant takes them: `check`, `build`.
-    pub steps: [&'static str; 2],
+    /// The build's steps, in the order a build of every mutant takes them, one or more: Cargo's
+    /// `check` and `build`, a build tool with one step's `build`.
+    pub steps: &'static [&'static str],
 }
 
 use mutastic_output::glyphs::SPINNER;
@@ -447,11 +448,18 @@ pub fn built_line(
     rounds: &[&str],
     withdrawn: usize,
 ) -> String {
-    let [first, then] = builder.steps;
-    let rounds = match rounds {
-        [one] if *one == first => format!("1 round ({first})"),
-        [one, two] if *one == first && *two == then => format!("2 rounds ({first} and {then})"),
-        _ => count(rounds.len(), "round"),
+    // Rounds that took the build's steps in their order are named by them; any others, as when a
+    // round withdrew mutants and built again, are counted.
+    let named = !rounds.is_empty() && builder.steps.starts_with(rounds);
+    let rounds = if named {
+        let steps: Vec<String> = rounds.iter().map(|step| step.to_string()).collect();
+        format!(
+            "{} ({})",
+            count(rounds.len(), "round"),
+            crate::at::listed(&steps, "and")
+        )
+    } else {
+        count(rounds.len(), "round")
     };
     let withdrawn = match withdrawn {
         0 => "none withdrawn".to_string(),
@@ -489,4 +497,42 @@ pub fn checked_line(missed: usize, took: Duration, found: usize) -> String {
         count(missed, "missed mutant"),
         crate::amounts::duration(took)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A build tool of one step, or of three, is named by its steps, as one of two is.
+    #[test]
+    fn a_build_of_any_number_of_steps_names_them() {
+        let builder = |steps: &'static [&'static str]| Builder {
+            project: "the package",
+            command: "swift",
+            unit: "module",
+            steps,
+        };
+        let line = |steps: &'static [&'static str], rounds: &[&str]| {
+            built_line(&builder(steps), 2, Duration::from_secs(3), rounds, 0)
+        };
+        assert_eq!(
+            line(&["build"], &["build"]),
+            "built     2 mutants in 3.0s · 1 round (build), none withdrawn"
+        );
+        assert_eq!(
+            line(&["build"], &["build", "build"]),
+            "built     2 mutants in 3.0s · 2 rounds, none withdrawn"
+        );
+        assert_eq!(
+            line(
+                &["resolve", "check", "build"],
+                &["resolve", "check", "build"]
+            ),
+            "built     2 mutants in 3.0s · 3 rounds (resolve, check and build), none withdrawn"
+        );
+        assert_eq!(
+            line(&["check", "build"], &["build"]),
+            "built     2 mutants in 3.0s · 1 round, none withdrawn"
+        );
+    }
 }
