@@ -132,7 +132,13 @@ pub struct Outcome {
     pub signal: Option<i32>,
     /// The status the process exited with before the test library could say how the tests went.
     pub exited: Option<i32>,
+    /// How many tests the test library said it started: none, when the process ran nothing, or
+    /// died or stopped before it could say.
+    pub started: usize,
 }
+
+/// The reason a mutant whose tests didn't start is left out of the score.
+pub const NONE_STARTED: &str = "not run: no test started";
 
 impl Outcome {
     /// A run of no tests: nothing failed.
@@ -146,6 +152,13 @@ impl Outcome {
     /// The first test that failed.
     pub fn failed(&self) -> Option<&str> {
         self.failures.first().map(String::as_str)
+    }
+
+    /// Whether no test started, though `baseline` of the same tests started with no mutant in. A
+    /// process that ran nothing passes, and a mutant it was run for is neither caught nor missed:
+    /// it's not run ([`NONE_STARTED`]).
+    pub fn none_started(&self, baseline: usize) -> bool {
+        self.started == 0 && baseline > 0
     }
 }
 
@@ -315,6 +328,7 @@ mod tests {
                 passed: caught.is_empty(),
                 failure: (!caught.is_empty()).then(|| "assertion".to_string()),
                 failures: caught,
+                started: tests.len(),
                 ..Outcome::default()
             }
         }
@@ -368,5 +382,47 @@ mod tests {
             }),
             None
         );
+    }
+
+    #[test]
+    fn a_run_that_started_no_test_is_not_run() {
+        let nothing = Toy.run(
+            &"ToyTests.xctest",
+            Path::new("toy"),
+            &[],
+            Switches::Live(1),
+            Duration::ZERO,
+        );
+        assert!(nothing.passed);
+        assert_eq!(nothing.started, 0);
+        assert!(nothing.none_started(2));
+        assert!(!nothing.none_started(0));
+        let both = Toy.run(
+            &"ToyTests.xctest",
+            Path::new("toy"),
+            &["testSmallOrders()", "testAtTheEdge()"],
+            Switches::Live(1),
+            Duration::ZERO,
+        );
+        assert!(!both.none_started(2));
+    }
+
+    /// What an edition knows of a function, its project or a run, with no default.
+    #[derive(Clone, Debug)]
+    enum Given {}
+
+    /// An edition whose extension's types have no default.
+    enum Bare {}
+
+    impl Extension for Bare {
+        type Function = Given;
+        type Project = Given;
+        type Run = Given;
+    }
+
+    #[test]
+    fn an_edition_finds_nothing_without_a_default_of_its_own() {
+        let found: Crate<Bare> = Crate::default();
+        assert!(found.mutants.is_empty() && found.functions.is_empty());
     }
 }

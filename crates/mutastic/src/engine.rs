@@ -1621,6 +1621,13 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
         let (timeout, ceilinged) = under_ceiling(limit);
         let run = |names: &[&str]| Rust.run(&built.artifacts[binary], cwd, names, live, timeout);
         let mut outcome: Outcome = run(&names);
+        // Each of the group's tests started in the coverage pass: a run that started none
+        // judged nothing, so the mutant is neither caught nor missed.
+        if outcome.none_started(group.len()) {
+            result.status = Status::Ignored;
+            result.reason = Some(mutastic_core::parts::NONE_STARTED.to_string());
+            break;
+        }
         result.tests_run += group.len();
         // Code a test ran exited, status 0: `cargo test` passes, so that test didn't catch it, and
         // the tests that never ran after it run without it.

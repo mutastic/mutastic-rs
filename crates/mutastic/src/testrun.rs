@@ -191,6 +191,7 @@ pub fn run(
             stderr: String::new(),
             signal: None,
             exited: None,
+            started: 0,
         };
     };
     let reader = read_all(child.stdout.take());
@@ -222,6 +223,7 @@ pub fn run(
             failures: Vec::new(),
             failure: None,
             took,
+            started: started_in(&text),
             stdout: text,
             stderr,
             signal: None,
@@ -251,11 +253,23 @@ pub fn run(
         failures,
         failure,
         took,
+        started: started_in(&text),
         stdout: text,
         stderr,
         signal: signal_of(&status),
         exited,
     }
+}
+
+/// How many tests libtest said it started, by its `running 2 tests` line: none when it never got
+/// to say.
+fn started_in(stdout: &str) -> usize {
+    stdout
+        .lines()
+        .filter_map(|line| line.strip_prefix("running "))
+        .filter_map(|rest| rest.strip_suffix(" tests").or(rest.strip_suffix(" test")))
+        .filter_map(|count| count.parse::<usize>().ok())
+        .sum()
 }
 
 /// The status a test process exited with, when it ended before libtest's `test result:` line:
@@ -521,6 +535,19 @@ pub fn default_workers() -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// libtest's own count of the tests it started, and none when it ran nothing.
+    #[test]
+    fn the_tests_started_are_libtests_count() {
+        assert_eq!(
+            started_in("\nrunning 2 tests\ntest a ... ok\ntest b ... ok\n"),
+            2
+        );
+        assert_eq!(started_in("\nrunning 1 test\ntest a ... FAILED\n"), 1);
+        assert_eq!(started_in("\nrunning 0 tests\n\ntest result: ok.\n"), 0);
+        assert_eq!(started_in(""), 0);
+        assert!(Outcome::default().none_started(1));
+    }
 
     /// A test's own `assert!` or `assert_eq!` is an assertion; a panic in the code it ran isn't.
     #[test]
