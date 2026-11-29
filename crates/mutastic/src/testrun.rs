@@ -6,10 +6,12 @@
     reason = "runs the project's test binaries, and stops them"
 )]
 
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use mutastic_core::parts::TestRunner;
@@ -38,18 +40,38 @@ impl TestRunner for Rust {
         switches: Switches,
         timeout: Duration,
     ) -> Outcome {
-        let env: Vec<(&str, String)> = match switches {
-            Switches::Off => Vec::new(),
-            Switches::Live(ordinal) => std::iter::once(("MUTASTIC_ACTIVE", ordinal.to_string()))
-                .chain(
-                    crate::properties::MUTANT_RUN
-                        .iter()
-                        .map(|&(key, value)| (key, value.to_string())),
-                )
-                .collect(),
-            Switches::Recording(file) => vec![("MUTASTIC_COVERAGE", file.display().to_string())],
-        };
-        run(artifact, cwd, tests, &env, timeout)
+        run(artifact, cwd, tests, &switched(switches), timeout)
+    }
+
+    /// Run one at a time, libtest says each test as it starts, `test NAME ... `, so the one
+    /// running is the last it named: stopped at its own limit, once the run is past the floor.
+    fn run_each(
+        &self,
+        artifact: &Binary,
+        cwd: &Path,
+        tests: &[&str],
+        switches: Switches,
+        timeout: Duration,
+        each: &BTreeMap<String, Duration>,
+    ) -> Outcome {
+        let env = switched(switches);
+        let floor = mutastic_core::limits::FLOOR;
+        run_watched(artifact, cwd, tests, &env, (timeout, each, floor))
+    }
+}
+
+/// What a run sets for `switches`.
+fn switched(switches: Switches) -> Vec<(&'static str, String)> {
+    match switches {
+        Switches::Off => Vec::new(),
+        Switches::Live(ordinal) => std::iter::once(("MUTASTIC_ACTIVE", ordinal.to_string()))
+            .chain(
+                crate::properties::MUTANT_RUN
+                    .iter()
+                    .map(|&(key, value)| (key, value.to_string())),
+            )
+            .collect(),
+        Switches::Recording(file) => vec![("MUTASTIC_COVERAGE", file.display().to_string())],
     }
 }
 
@@ -155,6 +177,24 @@ pub fn run(
     env: &[(&str, String)],
     timeout: Duration,
 ) -> Outcome {
+    run_watched(
+        binary,
+        cwd,
+        names,
+        env,
+        (timeout, &BTreeMap::new(), Duration::ZERO),
+    )
+}
+
+/// [`run`], killing it too when the test running has run longer than its limit in `each`, once the
+/// run is past `floor` ([`FLOOR`](mutastic_core::limits::FLOOR) for a mutant's tests).
+fn run_watched(
+    binary: &Binary,
+    cwd: &Path,
+    names: &[&str],
+    env: &[(&str, String)],
+    (timeout, each, floor): (Duration, &BTreeMap<String, Duration>, Duration),
+) -> Outcome {
     let started = Instant::now();
     let temp = RunTemp::create();
     let mut command = Command::new(&binary.path);
@@ -194,13 +234,14 @@ pub fn run(
             started: 0,
         };
     };
-    let reader = read_all(child.stdout.take());
+    let (printed, reader) = read_shared(child.stdout.take());
     let errors = read_all(child.stderr.take());
+    let mut running = Running::new(each, floor);
     let mut pause = Duration::from_micros(200);
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
-            Ok(None) if started.elapsed() > timeout => {
+            Ok(None) if started.elapsed() > timeout || running.over(&printed, started) => {
                 kill_tree(&mut child);
                 let _ = child.wait();
                 break None;
@@ -213,7 +254,9 @@ pub fn run(
         }
     };
     let took = started.elapsed();
-    let text = reader.join().unwrap_or_default();
+    let _ = reader.join();
+    let text = String::from_utf8_lossy(&printed.lock().unwrap_or_else(PoisonError::into_inner))
+        .into_owned();
     let stderr = errors.join().unwrap_or_default();
     drop(temp);
     let Some(status) = status else {
@@ -393,6 +436,85 @@ fn descendants(pid: u32) -> Vec<u32> {
     found.split_off(1)
 }
 
+/// The test running in a run of tests one at a time, and since when, to stop it at its own limit.
+struct Running<'a> {
+    each: &'a BTreeMap<String, Duration>,
+    /// No test is stopped before the run has gone on this long.
+    floor: Duration,
+    test: Option<(String, Instant)>,
+}
+
+impl<'a> Running<'a> {
+    fn new(each: &'a BTreeMap<String, Duration>, floor: Duration) -> Self {
+        Running {
+            each,
+            floor,
+            test: None,
+        }
+    }
+
+    /// Whether the test running now, as `printed` says, has run past its limit, once the run that
+    /// `started` is past the floor.
+    fn over(&mut self, printed: &Mutex<Vec<u8>>, started: Instant) -> bool {
+        if self.each.is_empty() {
+            return false;
+        }
+        let now = {
+            let printed = printed.lock().unwrap_or_else(PoisonError::into_inner);
+            started_last(&printed)
+        };
+        match (now, &self.test) {
+            (None, _) => self.test = None,
+            (Some(name), Some((running, _))) if *running == name => {}
+            (Some(name), _) => self.test = Some((name, Instant::now())),
+        }
+        let Some((name, since)) = &self.test else {
+            return false;
+        };
+        started.elapsed() >= self.floor
+            && self
+                .each
+                .get(name)
+                .is_some_and(|limit| since.elapsed() > *limit)
+    }
+}
+
+/// The test libtest started last and hasn't finished: the last line, `test NAME ... `, with no
+/// result after it yet. Only the last line is read, as it's asked again and again while a run goes.
+fn started_last(printed: &[u8]) -> Option<String> {
+    let last = printed
+        .iter()
+        .rposition(|&byte| byte == b'\n')
+        .map_or(printed, |at| &printed[at + 1..]);
+    let last = String::from_utf8_lossy(last);
+    last.strip_prefix("test ")
+        .and_then(|rest| rest.strip_suffix(" ... "))
+        .map(str::to_string)
+}
+
+/// What `stream` prints, as it prints it, for [`Running`] to read while the run goes on.
+fn read_shared(
+    stream: Option<impl Read + Send + 'static>,
+) -> (Arc<Mutex<Vec<u8>>>, std::thread::JoinHandle<()>) {
+    let printed = Arc::new(Mutex::new(Vec::new()));
+    let kept = printed.clone();
+    let reader = std::thread::spawn(move || {
+        let Some(mut stream) = stream else {
+            return;
+        };
+        let mut chunk = [0; 8192];
+        while let Ok(read) = stream.read(&mut chunk) {
+            if read == 0 {
+                break;
+            }
+            kept.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .extend_from_slice(&chunk[..read]);
+        }
+    });
+    (printed, reader)
+}
+
 fn read_all(stream: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<String> {
     std::thread::spawn(move || {
         let mut text = String::new();
@@ -565,6 +687,57 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(!alive(), "the sleep {sleeper} still runs");
+    }
+
+    /// Of what libtest has printed, the test running is the last line's, `test NAME ... ` with no
+    /// result yet; a line ended, or a result, is none.
+    #[test]
+    fn the_test_running_is_the_last_one_started_and_unfinished() {
+        let started = |text: &str| started_last(text.as_bytes());
+        assert_eq!(
+            started("\nrunning 2 tests\ntest tests::a ... ok\ntest tests::b ... ").as_deref(),
+            Some("tests::b")
+        );
+        assert_eq!(started("test tests::a ... ok\n"), None);
+        assert_eq!(started("test tests::a ... ok"), None);
+        assert_eq!(started("test tests::a ... "), Some("tests::a".into()));
+        assert_eq!(started(""), None);
+    }
+
+    /// One at a time, a test that runs past its own limit is stopped there and the run timed out,
+    /// long before the group's limit; a test without a limit of its own keeps to the group's.
+    #[cfg(unix)]
+    #[test]
+    fn a_test_past_its_own_limit_is_stopped() {
+        let dir = std::env::temp_dir().join(format!("mutastic-run-each-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("hangs.sh");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\nprintf '\\nrunning 2 tests\\ntest a ... ok\\ntest b ... '\nexec sleep 300\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        let binary = Binary {
+            target: "hangs".into(),
+            kind: "test".into(),
+            path: script,
+        };
+        let watched = |each: &BTreeMap<String, Duration>| {
+            let started = Instant::now();
+            let limits = (Duration::from_secs(3), each, Duration::ZERO);
+            let outcome = run_watched(&binary, &dir, &["a", "b"], &[], limits);
+            (outcome, started.elapsed())
+        };
+        let own = BTreeMap::from([("b".to_owned(), Duration::from_millis(200))]);
+        let (stopped, took) = watched(&own);
+        assert!(stopped.timed_out, "{stopped:?}");
+        assert!(took < Duration::from_secs(2), "{took:?}");
+        let (waited, took) = watched(&BTreeMap::from([("a".to_owned(), Duration::ZERO)]));
+        assert!(waited.timed_out, "{waited:?}");
+        assert!(took >= Duration::from_secs(3), "{took:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Run one at a time, libtest says each test as it starts: the last, with no result after it,

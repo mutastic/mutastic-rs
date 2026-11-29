@@ -1797,6 +1797,22 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         }
         names
     };
+    // One at a time, each test's own limit too, by name, so one that hangs is stopped at its own
+    // time and not the group's: none otherwise, as tests side by side can't be told apart.
+    let each_limit = |group: &[usize]| -> BTreeMap<String, Duration> {
+        if !one_at_a_time {
+            return BTreeMap::new();
+        }
+        group
+            .iter()
+            .map(|&t| {
+                (
+                    tests[t].name.clone(),
+                    crate::limits::of_test(reach[t].own()),
+                )
+            })
+            .collect()
+    };
     // Of a group's tests, those among `failures`, as they're listed, not as they finished: the
     // threads finish in a different order each run.
     let failing = |group: &[usize], failures: &[String]| -> Vec<&Test> {
@@ -1820,7 +1836,10 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
     while let Some((limit, artifact, group, whole)) = groups.pop_front() {
         let mut names = named(&group);
         let (timeout, ceilinged) = under_ceiling(limit);
-        let run = |names: &[&str]| edition.run(&artifacts[artifact], cwd, names, live, timeout);
+        let each = each_limit(&group);
+        let run = |names: &[&str]| {
+            edition.run_each(&artifacts[artifact], cwd, names, live, timeout, &each)
+        };
         let mut outcome: Outcome = run(&names);
         // Each of the group's tests started in the coverage pass: a run that started none
         // judged nothing, so the mutant is neither caught nor missed.
@@ -1949,7 +1968,15 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         }
         for (limit, artifact, group, _) in groups {
             let (timeout, _) = under_ceiling(limit);
-            let outcome = edition.run(&artifacts[artifact], cwd, &named(&group), live, timeout);
+            let each = each_limit(&group);
+            let outcome = edition.run_each(
+                &artifacts[artifact],
+                cwd,
+                &named(&group),
+                live,
+                timeout,
+                &each,
+            );
             let failed = failing(&group, &outcome.failures);
             if failed.is_empty() && !outcome.passed {
                 break;

@@ -182,6 +182,22 @@ pub trait TestRunner {
         timeout: Duration,
     ) -> Outcome;
 
+    /// [`run`](Self::run), with each test also stopped at its own limit in `each`, by name, once
+    /// the run has gone on for [`FLOOR`](crate::limits::FLOOR): asked only of tests run one at a
+    /// time, as each then starts as the last ends. A runner that can't tell which test is running
+    /// keeps to `timeout` alone.
+    fn run_each(
+        &self,
+        artifact: &Self::Artifact,
+        cwd: &Path,
+        tests: &[&str],
+        switches: Switches,
+        timeout: Duration,
+        _each: &BTreeMap<String, Duration>,
+    ) -> Outcome {
+        self.run(artifact, cwd, tests, switches, timeout)
+    }
+
     /// Where a test that `run` named lives in the project's source, when the runner can say: its
     /// file, from the workspace, for a flaky test's card.
     fn source_of(&self, _test: &Test) -> Option<PathBuf> {
