@@ -20,12 +20,13 @@ use ra_ap_syntax::ast::{
 };
 use ra_ap_syntax::{AstNode, Edition, SourceFile, SyntaxKind, SyntaxNode, TextRange};
 
-use crate::arid::ONLY_GUARDS_OUTPUT;
+use crate::arid::{C_RESULT, ONLY_GUARDS_OUTPUT};
 use crate::cfg::Cfg;
 use crate::id;
 use crate::rust_edition::Rust;
 
 mod arid_sites;
+mod c_results;
 pub mod callable;
 mod edge;
 mod extended;
@@ -1136,6 +1137,8 @@ impl Finder<'_> {
             self.binary(&expr, context);
         }
         self.visit(node, context);
+        let first = self.found.mutants.len();
+        let c_check = ast::IfExpr::cast(node.clone()).and_then(|expr| c_results::c_check(&expr));
         if let Some(expr) = ast::IfExpr::cast(node.clone()) {
             if let Some(condition) = expr.condition() {
                 let before = self.found.mutants.len();
@@ -1172,6 +1175,19 @@ impl Finder<'_> {
         }
         for child in node.children() {
             self.walk(&child, context);
+        }
+        if let Some(check) = c_check {
+            for mutant in &mut self.found.mutants[first..] {
+                let (Ok(start), Ok(end)) = (
+                    u32::try_from(mutant.site.start),
+                    u32::try_from(mutant.site.end),
+                ) else {
+                    continue;
+                };
+                if check.skips(TextRange::new(start.into(), end.into())) {
+                    mutant.skipped.get_or_insert_with(|| C_RESULT.to_string());
+                }
+            }
         }
     }
 

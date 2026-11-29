@@ -77,6 +77,9 @@ pub const STACK: &str = "arid: only sizes a thread's stack";
 /// The arid skip of how long a pool's idle threads live.
 pub const KEEP_ALIVE: &str = "arid: only sets how long idle threads live";
 
+/// The arid skip of a check that only stops the program when a C call failed.
+pub const C_RESULT: &str = "arid: only checks a C call's result";
+
 /// The rules this edition has.
 pub const RULES: &[Rule] = &[
     Rule {
@@ -154,6 +157,13 @@ pub const RULES: &[Rule] = &[
         reasons: &[STACK],
         example: "let builder = thread::Builder::new().stack_size(64 * 1024);",
     },
+    Rule {
+        id: "mutastic:c-results",
+        scope: Scope::Site,
+        description: "A check that a C call succeeded, where failing only stops the program: the comparison of the call's result, or of a name the statement just before sets to it, with a constant. No test can make the C library fail there.",
+        reasons: &[C_RESULT],
+        example: "if unsafe { libc::pthread_mutex_lock(lock) } != 0 { panic!(\"lock failed\"); }",
+    },
 ];
 
 /// The page with a section for each rule, shared by both editions.
@@ -223,7 +233,8 @@ pub fn named(id: &str) -> Option<&'static Rule> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sites::{find, ALL};
+    use crate::cfg::Cfg;
+    use crate::sites::{find_with, UnsafeMode, ALL};
     use std::path::PathBuf;
 
     /// Each rule's example, as the docs show it, is skipped by that rule.
@@ -246,7 +257,15 @@ mod tests {
             ));
             std::fs::create_dir_all(dir.join("src")).unwrap();
             std::fs::write(dir.join("src/lib.rs"), &source).unwrap();
-            let found = find(&dir, "sample", &[PathBuf::from("src/lib.rs")], ALL);
+            // A check of a C call's result sits by an `unsafe` block, mutated only when asked.
+            let found = find_with(
+                &dir,
+                "sample",
+                &[PathBuf::from("src/lib.rs")],
+                ALL,
+                UnsafeMode::Enclosing,
+                &Cfg::unknown(),
+            );
             std::fs::remove_dir_all(&dir).ok();
             assert!(
                 found
