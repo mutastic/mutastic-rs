@@ -6,23 +6,21 @@
 )]
 
 use std::ffi::OsString;
-use std::io::IsTerminal;
 use std::process::ExitCode;
 
 use mutastic_core::cli::{
-    self, agent_format, choosing, chosen, directory_typed, format, gate_action, id_first, linked,
-    partial, shell, streams_events, style, verify_ids, Parsing, Prepared,
+    self, agent_format, chosen, directory_typed, gate_action, linked, streams_events, Parsing,
+    Prepared,
 };
+use mutastic_core::command::{self, Commanding, TESTS_FAIL};
 use mutastic_core::parts::{Build as _, ProjectReader as _};
 
 use crate::edition::{self, Edition, Route};
 use crate::engine::{self, Options, Status};
 use crate::failure::{Code, Failure};
 use crate::progress::{Progress, Shown};
-use crate::report::files::Kind;
 use crate::report::{self, Format, Style};
 use crate::rust_edition::Rust;
-use crate::shares::EVENTS;
 use crate::sites::UnsafeMode;
 use crate::test_times::{self, TestTimes};
 use crate::{
@@ -69,10 +67,6 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
 /// The status mutastic exits with when it couldn't run: 2 for every failure but the tests failing
 /// without any mutant until 2.0, when it moves to the Java edition's 2 and 4 (decision 2).
 const FAILED: u8 = 2;
-
-/// The status for tests that fail without any mutant, or a test that fails on its own, as the
-/// Java edition has it: told apart from a usage error, as there's a way past it.
-const TESTS_FAIL: u8 = 3;
 
 /// A panic is a bug in mutastic: it ends as any failure does, said on stderr and, in the agent and
 /// jsonl formats, as a `run-failed` event with code `internal` (decision 2), not as Rust's own
@@ -315,6 +309,97 @@ impl Parsing for Rust {
     }
 }
 
+impl Commanding for Rust {
+    fn run_own(own: &Own) -> UnsafeMode {
+        own.unsafe_mode
+    }
+
+    fn own_name(own: &Own) -> &'static str {
+        own.unsafe_mode.name()
+    }
+
+    fn run_started(own: &Own) -> UnsafeMode {
+        own.unsafe_mode
+    }
+
+    fn code(project: &workspace::Project) -> Result<String, Failure> {
+        crate::shares::code(project)
+    }
+
+    fn share_code(project: &workspace::Project) -> Result<String, Failure> {
+        crate::shares::share_code(project)
+    }
+
+    fn whole_run(
+        shares: &crate::shares::Shares,
+        project: &workspace::Project,
+        code: &str,
+        options: &Options,
+        progress: &(dyn Fn(engine::Progress) + Sync),
+    ) -> Result<engine::Report, Failure> {
+        crate::shares::whole_run(shares, project, code, options, progress)
+    }
+
+    fn at_files(
+        asked: &[crate::at::At],
+        project: &workspace::Project,
+        found: &sites::Crate,
+    ) -> Result<Vec<crate::at::Lines>, Failure> {
+        crate::at::files(asked, project, found)
+    }
+
+    fn at_on(
+        asked: &[crate::at::Lines],
+        found: &sites::Crate,
+        chosen: &dyn Fn(&sites::Mutant) -> bool,
+        dir: &str,
+    ) -> Result<std::collections::BTreeSet<String>, Failure> {
+        crate::at::on(asked, found, chosen, dir)
+    }
+
+    fn build_key(work: &std::path::Path) -> Result<String, Failure> {
+        crate::build_args::key(work)
+    }
+
+    fn ending() -> String {
+        crate::build_args::ending()
+    }
+
+    fn tool() -> String {
+        crate::record::tool()
+    }
+
+    fn note(project: &workspace::Project) -> Option<String> {
+        crate::properties::note(project)
+    }
+
+    fn code_under_test(found: &sites::Crate) -> String {
+        crate::nextrun::code_under_test(found)
+    }
+
+    fn keep_test_times(report: &engine::Report) {
+        keep_test_times(report)
+    }
+}
+
+/// The run's progress on stderr, started before the package is read.
+fn start(parsed: &Parsed, files: bool) -> Progress {
+    command::start::<Rust>(parsed, files)
+}
+
+/// A run's options, from the command line.
+fn options(parsed: &Parsed, only: Vec<String>) -> Options {
+    command::options::<Rust>(parsed, only)
+}
+
+/// `options` confirming each catch a watched test makes.
+fn watching(options: &mut Options, project: &workspace::Project) {
+    command::watching::<Rust>(options, project)
+}
+
+/// What a run with `--only` says of the reports `--report` named, as the Java edition says it.
+pub use mutastic_core::command::{reports_left_out_with, REPORTS_LEFT_OUT};
+
 fn dispatch(args: &[String]) -> Result<ExitCode, Failure> {
     let parsed = match cli::prepare::<Rust>(args, &|note| stderr_line!("{note}"))? {
         Prepared::Usage(help) => {
@@ -329,14 +414,14 @@ fn dispatch(args: &[String]) -> Result<ExitCode, Failure> {
         Prepared::Ready(parsed) => *parsed,
     };
     match args[0].as_str() {
-        "run" => run(&parsed),
-        "verify" => verify(&parsed),
-        "explain" => explain(&parsed),
-        "ignore" => ignore(&parsed),
+        "run" => command::run::<Rust>(&parsed),
+        "verify" => command::verify::<Rust>(&parsed),
+        "explain" => command::explain::<Rust>(&parsed),
+        "ignore" => command::ignore::<Rust>(&parsed),
         "gate" => gate_command(&parsed),
         "mutants" => mutants(&parsed),
-        "next" => next(&parsed),
-        "baseline" => baseline_command(&parsed),
+        "next" => command::next::<Rust>(&parsed),
+        "baseline" => command::baseline_command::<Rust>(&parsed),
         // For measuring the schema itself: build with a share of the mutants, and say how it went.
         "build" => build(&parsed),
         "--version" | "-V" => {
@@ -345,1077 +430,6 @@ fn dispatch(args: &[String]) -> Result<ExitCode, Failure> {
         }
         _ => Err(Code::UnknownCommand.with(crate::mistyped::command(args))),
     }
-}
-
-/// The run's progress on stderr, started before the package is read, so the first line comes
-/// before anything slow. `files`: each source file's line as its last mutant finishes.
-fn start(parsed: &Parsed, files: bool) -> Progress {
-    let shown = crate::progress::resolve(parsed.progress);
-    let style = style(parsed, std::io::stderr().is_terminal());
-    // With --fail-on-new the new misses decide, not the score.
-    let threshold = (!parsed.fail_on_new).then_some(parsed.threshold);
-    Progress::start(shown, style, (files, parsed.workers), threshold)
-}
-
-fn options(parsed: &Parsed, only: Vec<String>) -> Options {
-    Options {
-        only,
-        among: None,
-        operators: parsed.operators.clone(),
-        threshold: parsed.threshold,
-        workers: parsed.workers,
-        own: parsed.own.unsafe_mode,
-        since: None,
-        rules: parsed.rules.clone(),
-        suggestions: false,
-        shard: None,
-        force_coverage: parsed.force_coverage,
-        catches: parsed.catches,
-        exclude_tests: engine::LeftOut::listed(&parsed.configured_tests, &parsed.exclude_tests),
-        audit_arid: std::env::var("MUTASTIC_ARID").is_ok_and(|value| value == "audit"),
-        timeout_ceiling: parsed.timeout_ceiling,
-        history: crate::watch::History::default(),
-    }
-}
-
-fn run(parsed: &Parsed) -> Result<ExitCode, Failure> {
-    no_baseline_to_fail_on(parsed)?;
-    if let Some(shares) = &parsed.from_shards {
-        return from_shards(parsed, shares);
-    }
-    let dir = parsed.positional.first().map_or(".", String::as_str);
-    let format = format(parsed);
-    let progress = start(parsed, true);
-    let project = Rust.read(dir)?;
-    progress.package(&project.package);
-    // A share's events and report files go in a folder of its own: its report is only its share's,
-    // so `explain` and the next whole run never take it for the whole run's.
-    let folder = parsed
-        .shard
-        .map(|shard| shard.folder(&project.mutastic_dir()));
-    let share = match (parsed.shard, &folder) {
-        (Some(shard), Some(folder)) => {
-            crate::shares::forget(&folder.join(EVENTS))?;
-            Some(crate::shares::tag(
-                shard,
-                crate::shares::share_code(&project)?,
-            ))
-        }
-        _ => None,
-    };
-    let mut options = options(parsed, parsed.only.clone());
-    options.suggestions = !parsed.no_suggestions;
-    options.shard = parsed.shard;
-    if let Some(since) = &parsed.since {
-        options.since = Some(crate::since::changed_since(
-            std::path::Path::new(dir),
-            since,
-        )?);
-    }
-    let at = on_the_lines(parsed, &project, &mut options)?;
-    let records = folder.clone().unwrap_or_else(|| project.mutastic_dir());
-    options.history = history(parsed, &project, &options, &records)?;
-    if format == Format::Jsonl {
-        progress.stream(crate::progress::Events {
-            started: parsed.own.unsafe_mode,
-            share: share.as_ref().map(crate::shares::Tag::json),
-            at: at.iter().map(crate::at::Lines::typed).collect(),
-        });
-    }
-    // A share's events as the run goes, so a share stopped part way keeps what it finished.
-    if let (Some(tag), Some(folder)) = (&share, &folder) {
-        progress.keep_live(
-            &folder.join(EVENTS),
-            crate::progress::Events {
-                started: parsed.own.unsafe_mode,
-                share: Some(tag.json()),
-                at: at.iter().map(crate::at::Lines::typed).collect(),
-            },
-        );
-    }
-    let mut report = engine::run(&project, &options, &|step| progress.step(step))?;
-    report.share = share;
-    report.at = at;
-    progress.finished();
-    // Only a whole run of every test measured every site its mutants are at, as `mutants`
-    // estimates from them.
-    let whole = !partial(parsed) && parsed.since.is_none() && parsed.shard.is_none();
-    if whole && parsed.exclude_tests.is_empty() && report.built {
-        keep_test_times(&report);
-    }
-    report.streamed = progress.streamed();
-    finish(parsed, report, format, folder.as_deref())
-}
-
-/// What earlier runs say of the tests' catches (decision 27): the package's watch, and, for a run of
-/// every mutant (or a share), the last comparable run's results in `records` when nothing it ran
-/// has changed since. A run of some mutants, or of a change, is compared with no run, as its record
-/// isn't kept.
-fn history(
-    parsed: &Parsed,
-    project: &workspace::Project,
-    options: &Options,
-    records: &std::path::Path,
-) -> Result<crate::watch::History, Failure> {
-    let watched = crate::watch::read(&project.mutastic_dir())
-        .into_keys()
-        .collect();
-    if partial(parsed) || parsed.since.is_some() {
-        return Ok(crate::watch::History {
-            same_code: std::collections::BTreeMap::new(),
-            watched,
-        });
-    }
-    let code = crate::record::code_without(
-        &crate::shares::code(project)?,
-        &engine::LeftOut::names(&options.exclude_tests),
-    );
-    let code =
-        crate::record::code_built_with(&code, &crate::build_args::key(&project.mutastic_dir())?);
-    let now = crate::record::before(project, &options.operators, &code, &crate::record::tool());
-    let last = crate::records::RunRecords::new(records)
-        .comparable_to(&now)
-        .filter(|last| now.same_code_and_tool_as(last));
-    Ok(crate::watch::History {
-        same_code: last.map(|last| last.results).unwrap_or_default(),
-        watched,
-    })
-}
-
-/// `options` confirming each catch a watched test makes [`crate::watch::CONFIRMATIONS`] more times,
-/// as every command that runs mutants does (decision 27). Only `run` of every mutant compares with
-/// the last run's results too ([`history`]); none but `run` writes the watch.
-fn watching(options: &mut Options, project: &workspace::Project) {
-    options.history.watched = crate::watch::read(&project.mutastic_dir())
-        .into_keys()
-        .collect();
-}
-
-/// The watch of likely flaky tests after `report` (decision 27), and what became of each test it
-/// watched: a full run of the package, or the `--from-shards` merge, keeps the watch it leaves; a
-/// share or a run of some mutants confirms against it and leaves it as it was.
-fn watched(parsed: &Parsed, report: &mut engine::Report) -> Result<(), Failure> {
-    let folder = report.project.mutastic_dir();
-    let before = crate::watch::read(&folder);
-    let keeps =
-        report.share.is_none() && !partial(parsed) && report.scope.is_none() && report.built;
-    if !keeps {
-        report.watched = crate::watch::unchanged(&before, report);
-        return Ok(());
-    }
-    let (after, watched) = crate::watch::after(&before, report);
-    if after != before {
-        crate::watch::write(&folder, &after).map_err(|error| {
-            crate::failure::disk(format!(
-                "couldn't keep the watch of likely flaky tests in {}: {error}",
-                folder.display()
-            ))
-        })?;
-    }
-    report.watched = watched;
-    Ok(())
-}
-
-/// With `--at`, the lines asked for, and `options` choosing only the mutants on them, of those the
-/// run would have: under its operators, and with `--since` on the change. Lines with none on them
-/// are refused.
-fn on_the_lines(
-    parsed: &Parsed,
-    project: &workspace::Project,
-    options: &mut Options,
-) -> Result<Vec<crate::at::Lines>, Failure> {
-    if parsed.at.is_empty() {
-        return Ok(Vec::new());
-    }
-    let (found, _) = engine::find_for_run(project, options)?;
-    let lines = crate::at::files(&parsed.at, project, &found)?;
-    let on_the_change = |mutant: &crate::sites::Mutant| {
-        options.since.as_ref().is_none_or(|changed| {
-            changed.touches(&project.workspace.join(&mutant.file), mutant.line)
-        })
-    };
-    let ids = crate::at::on(&lines, &found, on_the_change, &project.given)?;
-    options.among = Some(ids);
-    Ok(lines)
-}
-
-/// `--fail-on-new` with no baseline to tell new misses from: every miss would be new, or none, and
-/// either would be a guess. Said before the package is read.
-fn no_baseline_to_fail_on(parsed: &Parsed) -> Result<(), Failure> {
-    let dir = parsed.positional.first().map_or(".", String::as_str);
-    if !parsed.fail_on_new || baseline::exists(std::path::Path::new(dir)) {
-        return Ok(());
-    }
-    let shown = std::fs::canonicalize(dir)
-        .map_or_else(|_| dir.to_string(), |path| path.display().to_string());
-    Err(Code::NoBaseline.with(format!(
-        "--fail-on-new needs a baseline to tell new misses from, and {shown} has no {}: \
-         `mutastic baseline` writes one, to commit",
-        baseline::FILE
-    )))
-}
-
-/// With `--fail-on-new`, how the run is judged: on the misses the package's baseline doesn't hold.
-/// A share's are judged against it as the whole run's are, and a run made of shares judges the
-/// whole.
-fn judged_on_new(parsed: &Parsed) -> Option<baseline::FailOnNew> {
-    let dir = parsed.positional.first().map_or(".", String::as_str);
-    parsed.fail_on_new.then(|| baseline::FailOnNew {
-        baseline: baseline::ids(std::path::Path::new(dir)),
-    })
-}
-
-/// `run --from-shards`: no mutant runs; the shares' results, put together, are the whole run's,
-/// with its summary, cards, reports and threshold. Shares that can't be put together are refused
-/// before the package is read.
-fn from_shards(parsed: &Parsed, shares: &str) -> Result<ExitCode, Failure> {
-    let shares =
-        crate::shares::Shares::read(std::path::Path::new(shares), env!("CARGO_PKG_VERSION"))?;
-    let dir = parsed.positional.first().map_or(".", String::as_str);
-    let format = format(parsed);
-    let progress = start(parsed, true);
-    let project = Rust.read(dir)?;
-    progress.package(&project.package);
-    let code = crate::shares::share_code(&project)?;
-    let report = crate::shares::whole_run(
-        &shares,
-        &project,
-        &code,
-        &options(parsed, Vec::new()),
-        &|step| progress.step(step),
-    )?;
-    progress.finished();
-    finish(parsed, report, format, None)
-}
-
-/// A run's end: its report files, a share's events in its folder, then the result, and whether it
-/// passed.
-fn finish(
-    parsed: &Parsed,
-    mut report: engine::Report,
-    format: Format,
-    folder: Option<&std::path::Path>,
-) -> Result<ExitCode, Failure> {
-    let folder = folder.map_or_else(
-        || report.project.mutastic_dir(),
-        std::path::Path::to_path_buf,
-    );
-    // A run with no mutant to run measured nothing: the last run that did stays the one `explain`,
-    // `next` and the next run read, unless a report was asked for by name.
-    let kept = report.built || report.share.is_some();
-    // Only a run of every mutant compares with the last one and is kept for the next: a run of one
-    // says nothing about the others, and a change's score says nothing about the whole package's.
-    if !partial(parsed) && report.scope.is_none() && kept {
-        report.comparison = recorded(&report, &folder)?;
-    }
-    watched(parsed, &mut report)?;
-    // Before the reports, whose `passed` says what the exit code will.
-    report.fail_on_new = judged_on_new(parsed);
-    // Only a full run writes reports: a run of some mutants would leave out the rest.
-    if !partial(parsed) && (kept || parsed.reports.is_some()) {
-        let writing = std::time::Instant::now();
-        let reports = parsed.reports.clone().unwrap_or_else(|| {
-            report::files::DEFAULT
-                .iter()
-                .map(|(kind, path)| (*kind, path.map(str::to_string)))
-                .collect()
-        });
-        report.written =
-            report::files::write(&report, &reports, &folder).map_err(crate::failure::disk)?;
-        report.reports = listed(&report);
-        // The ids the output shows open the HTML report on their mutant, but not from a share's own
-        // folder: its report is only part of the run.
-        let html = reports
-            .iter()
-            .zip(&report.written)
-            .filter(|((kind, _), _)| *kind == Kind::Html)
-            .map(|(_, file)| file.clone())
-            .next_back();
-        if let (Some(html), None) = (html, &report.share) {
-            report.pages =
-                Some(report::files::write_pages(&report, &html).map_err(crate::failure::disk)?);
-        }
-        // The run isn't over until its reports are written: with thousands of tests that took
-        // longer than the mutants did, and the Duration row said only the rest.
-        let reporting = writing.elapsed();
-        report.reporting = Some(reporting);
-        report.took += reporting;
-    }
-    // A share's events, kept for `--from-shards`: as `--format=jsonl` writes them, whatever the
-    // format shown.
-    if report.share.is_some() {
-        let events = folder.join(EVENTS);
-        let given = std::path::Path::new(&report.project.given);
-        // Written empty first, so its path is shown as the reports' are.
-        crate::shares::keep(&events, "")?;
-        report.reports.push(crate::workspace::shown(given, &events));
-        report.written.push(report::files::whole(&events));
-        // Whole, `run-started` included, even when it went out live.
-        // A share is judged with the whole run, not on its own.
-        let streamed = std::mem::replace(&mut report.streamed, false);
-        let judged = report.fail_on_new.take();
-        crate::shares::keep(
-            &events,
-            &report::render(&report, Format::Jsonl, Style::default()),
-        )?;
-        report.streamed = streamed;
-        report.fail_on_new = judged;
-    }
-    stdout_text!(
-        "{}",
-        report::render(
-            &report,
-            format,
-            style(parsed, std::io::stdout().is_terminal())
-        )
-    );
-    to_github(&report)?;
-    if format != Format::Jsonl && !partial(parsed) && report.scope.is_none() {
-        baseline_note(&report, &parsed.operators_chosen);
-    }
-    if let Some(choosing) = choosing(parsed).filter(|_| reports_named(parsed)) {
-        stderr_line!("{}", reports_left_out_with(choosing));
-    }
-    // Property tests mutastic couldn't seed: their results can change from run to run.
-    if let Some(note) = crate::properties::note(&report.project).filter(|_| report.built) {
-        stderr_line!("{note}");
-    }
-    if !report.failing_alone().is_empty() {
-        // A test fails on the code with no mutant in, as one that fails before any mutant does.
-        return Ok(ExitCode::from(TESTS_FAIL));
-    }
-    Ok(if report.passed() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    })
-}
-
-/// On GitHub Actions, an annotation on each of the first misses, on stderr so a format's own output
-/// stays as it is, and the job's summary, added to the file other steps write to as well: see
-/// [`report::github`].
-fn to_github(report: &engine::Report) -> Result<(), Failure> {
-    use std::io::Write as _;
-    let variable = |name: &str| std::env::var(name).ok();
-    if !report::github::on(variable) {
-        return Ok(());
-    }
-    for annotation in report::github::annotations(report) {
-        stderr_line!("{annotation}");
-    }
-    let Some(file) = report::github::summary_file(variable) else {
-        return Ok(());
-    };
-    std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&file)
-        .and_then(|mut summary| writeln!(summary, "{}", report::github::summary(report)))
-        .map_err(|error| {
-            Code::Other.with(format!(
-                "couldn't write the job summary to {}: {error}",
-                file.display()
-            ))
-        })
-}
-
-/// A baseline is pruned only under the operators it was taken under: a mutant only those make
-/// would look gone under others, and be dropped.
-fn under_the_baselines_operators(here: &std::path::Path, operators: &str) -> Result<(), Failure> {
-    match baseline::operators(here) {
-        Some(taken) if taken != operators => Err(Code::Config.with(format!(
-            "the baseline was taken under operators: {taken}, and this run chooses {operators}, so \
-             a mutant only the baseline's operators make would look gone: prune it under {taken}, \
-             or take it again"
-        ))),
-        _ => Ok(()),
-    }
-}
-
-/// `1 of the baseline's mutants is caught now`, `2 of the baseline's mutants are caught now`.
-fn caught_now(count: usize) -> String {
-    format!(
-        "{count} of the baseline's mutants {} caught now",
-        if count == 1 { "is" } else { "are" }
-    )
-}
-
-/// How many of the mutants the tests catch, as people say it: `catch the only mutant`, `catch all
-/// 6 mutants`, `catch 4 of the 6 mutants`.
-fn catches(caught: usize, scored: usize) -> String {
-    if scored == 1 {
-        return if caught == 1 {
-            "catch the only mutant".to_string()
-        } else {
-            "don't catch the only mutant".to_string()
-        };
-    }
-    if caught == scored {
-        format!("catch all {scored} mutants")
-    } else {
-        format!("catch {caught} of the {scored} mutants")
-    }
-}
-
-/// What a run with `--only` says of the reports `--report` named, as the Java edition says it.
-pub const REPORTS_LEFT_OUT: &str = "note: --report is left out with --only: a run of some mutants \
-     writes no reports, as it says nothing about the rest; run without --only to write them";
-
-/// What a run of some mutants, chosen by `option` (`--only` or `--at`), says of the reports
-/// `--report` named, as the Java edition says it.
-pub fn reports_left_out_with(option: &str) -> String {
-    REPORTS_LEFT_OUT.replace("--only", option)
-}
-
-/// Whether `--report` named a report. With `--only` or `--at` none is written, and a note on
-/// stderr says why, so one asked for isn't missed in silence. A note, not a failure: the run's exit
-/// code is its own.
-fn reports_named(parsed: &Parsed) -> bool {
-    parsed
-        .reports
-        .as_ref()
-        .is_some_and(|named| !named.is_empty())
-}
-
-/// After a full run, how many of the baseline's mutants it found caught: they can be pruned. Not
-/// under other operators than the baseline's, where a mutant only those make would look caught.
-fn baseline_note(report: &engine::Report, operators: &str) {
-    let here = std::path::Path::new(&report.project.given);
-    if baseline::operators(here).is_some_and(|taken| taken != operators) {
-        return;
-    }
-    let older = baseline::ids(here);
-    let caught = baseline::caught_now(report, &older).len();
-    if !older.is_empty() && caught > 0 {
-        stdout_line!(
-            "note: {}: `mutastic baseline --prune` drops {}",
-            caught_now(caught),
-            if caught == 1 { "it" } else { "them" }
-        );
-    }
-}
-
-/// `baseline`: every mutant no test catches, written for the package to commit; or with `--prune`,
-/// the baseline's mutants the tests catch now dropped. Never rewritten whole once there, as taking
-/// in new misses would hide them.
-fn baseline_command(parsed: &Parsed) -> Result<ExitCode, Failure> {
-    let dir = parsed.positional.first().map_or(".", String::as_str);
-    let here = std::path::Path::new(dir);
-    if parsed.prune != baseline::exists(here) {
-        if parsed.prune {
-            stderr_line!("mutastic: there's no baseline to prune: `mutastic baseline` writes one");
-        } else {
-            stderr_line!(
-                "mutastic: there's a baseline already, in {}. `mutastic baseline --prune` drops its \
-                 mutants the tests catch now; it's never rewritten to take in new misses, which \
-                 would hide them",
-                baseline::FILE
-            );
-        }
-        return Ok(ExitCode::FAILURE);
-    }
-    if parsed.prune {
-        under_the_baselines_operators(here, &parsed.operators_chosen)?;
-    }
-    let progress = start(parsed, false);
-    let project = Rust.read(dir)?;
-    progress.package(&project.package);
-    let mut options = options(parsed, Vec::new());
-    watching(&mut options, &project);
-    let report = engine::run(&project, &options, &|step| progress.step(step))?;
-    progress.finished();
-    if parsed.prune {
-        let caught = baseline::caught_now(&report, &baseline::ids(here));
-        let dropped = baseline::prune(here, &caught).map_err(crate::failure::disk)?;
-        stdout_line!(
-            "mutastic: {}, and {} dropped from {}",
-            caught_now(dropped),
-            if dropped == 1 { "is" } else { "are" },
-            baseline::FILE
-        );
-    } else {
-        let entries = baseline::entries(&report);
-        baseline::write(here, &parsed.operators_chosen, &entries).map_err(crate::failure::disk)?;
-        stdout_line!(
-            "mutastic: {} no test catches {} in {}: commit it. A miss that isn't in it is new: the \
-             gate holds only new misses, and next offers them first",
-            crate::amounts::count(entries.len(), "mutant"),
-            if entries.len() == 1 { "is" } else { "are" },
-            baseline::FILE
-        );
-    }
-    Ok(ExitCode::SUCCESS)
-}
-
-/// `next`: the head of the queue of missed mutants, or with `--top` the first few, as the format
-/// has them. While the code under test, the operators, the unsafe code mutated, the scope and
-/// mutastic are as they were at the last `next`, it runs only the mutants that one left uncaught,
-/// since a test written since can only catch some of them; and none when it left none. Otherwise
-/// it runs every mutant, and keeps that run as `run` does, for `explain` and the next run to read.
-/// A mutant proposed for ignoring waits on a person, not a test: it's counted, not queued. Exits 1
-/// while something is queued, so a loop can run it until it's done.
-fn next(parsed: &Parsed) -> Result<ExitCode, Failure> {
-    let dir = parsed.positional.first().map_or(".", String::as_str);
-    let format = format(parsed);
-    let progress = start(parsed, false);
-    let project = Rust.read(dir)?;
-    progress.package(&project.package);
-    let folder = project.mutastic_dir();
-    let found = engine::find_with(&project, &parsed.operators, parsed.own.unsafe_mode);
-    let key = crate::nextrun::key(
-        &crate::nextrun::code_under_test(&found),
-        &parsed.operators,
-        parsed.own.unsafe_mode.name(),
-        &format!(
-            "{}{}",
-            parsed.since.as_deref().unwrap_or("-"),
-            crate::build_args::key(&folder)?
-        ),
-        &crate::record::tool(),
-    );
-    let last = crate::nextrun::NextRun::read(&folder, &key);
-    let report = match &last {
-        Some(left) if left.uncaught.is_empty() => None,
-        _ => {
-            let only = last
-                .as_ref()
-                .map(|left| left.uncaught.iter().cloned().collect())
-                .unwrap_or_default();
-            Some(next_pass(parsed, &project, only, &progress)?)
-        }
-    };
-    if let Some(report) = &report {
-        let results: Vec<(&str, Status)> = report
-            .results
-            .iter()
-            .map(|r| (report.found.mutants[r.mutant].id.as_str(), r.status))
-            .collect();
-        let asked = last.map_or_else(
-            || results.iter().map(|(id, _)| id.to_string()).collect(),
-            |left| left.uncaught,
-        );
-        let uncaught = crate::nextrun::left_uncaught(&asked, results);
-        crate::nextrun::NextRun { key, uncaught }
-            .write(&folder)
-            .map_err(crate::failure::disk)?;
-    }
-    let proposed: std::collections::BTreeSet<String> =
-        ignores::proposed(std::path::Path::new(dir))?
-            .into_iter()
-            .map(|entry| entry.id)
-            .collect();
-    let older = baseline::ids(std::path::Path::new(dir));
-    // The package by its directory's name, as the Java edition names a project by its own.
-    let named = project
-        .workspace
-        .join(&project.package_dir)
-        .file_name()
-        .map_or_else(
-            || project.package.clone(),
-            |name| name.to_string_lossy().into_owned(),
-        );
-    let asked = report::next::Asked {
-        proposed: &proposed,
-        baseline: &older,
-        project: &named,
-        dir: &project.given,
-        format,
-        style: style(parsed, std::io::stdout().is_terminal()),
-        top: parsed.top,
-    };
-    let (text, queued) = report::next::next(report.as_ref(), &asked);
-    progress.finished();
-    stdout_text!("{text}");
-    Ok(if queued {
-        ExitCode::FAILURE
-    } else {
-        ExitCode::SUCCESS
-    })
-}
-
-/// The run `next` ranks: of `only`, or of every mutant when it's empty. A run of every mutant,
-/// with no `--since`, is kept as `run` keeps one: its record, and the report files `explain` reads.
-fn next_pass(
-    parsed: &Parsed,
-    project: &workspace::Project,
-    only: Vec<String>,
-    progress: &Progress,
-) -> Result<engine::Report, Failure> {
-    let whole = only.is_empty();
-    let mut options = options(parsed, only);
-    options.suggestions = !parsed.no_suggestions;
-    if let Some(since) = &parsed.since {
-        options.since = Some(crate::since::changed_since(
-            std::path::Path::new(&project.given),
-            since,
-        )?);
-    }
-    // A watched test's catches are confirmed here as in `run`; `next` keeps no watch of its own.
-    watching(&mut options, project);
-    let mut report = engine::run(project, &options, &|step| progress.step(step))?;
-    progress.finished();
-    if whole && report.scope.is_none() && report.built {
-        let folder = project.mutastic_dir();
-        report.comparison = recorded(&report, &folder)?;
-        let reports: Vec<(Kind, Option<String>)> = report::files::DEFAULT
-            .iter()
-            .map(|(kind, path)| (*kind, path.map(str::to_string)))
-            .collect();
-        report.written =
-            report::files::write(&report, &reports, &folder).map_err(crate::failure::disk)?;
-        report.reports = listed(&report);
-    }
-    Ok(report)
-}
-
-/// The files `report` wrote, as `run-finished` lists them: from the directory mutastic was pointed
-/// at when they're inside it, whole otherwise.
-fn listed(report: &engine::Report) -> Vec<String> {
-    let given = std::path::Path::new(&report.project.given);
-    report
-        .written
-        .iter()
-        .map(|file| crate::workspace::shown(given, file))
-        .collect()
-}
-
-/// Keeps `report` as the last run in `folder`, with its comparison with the one before: only an
-/// earlier run of the same package, in the same place, under the same operators, says anything
-/// about it. A share's folder is its own, so a whole run is never compared with part of one.
-fn recorded(
-    report: &engine::Report,
-    folder: &std::path::Path,
-) -> Result<Option<crate::record::Comparison>, Failure> {
-    let code = crate::record::code_without(
-        &crate::shares::code(&report.project)?,
-        &engine::LeftOut::names(&report.left_out),
-    );
-    let code = crate::record::code_built_with(
-        &code,
-        &crate::build_args::key(&report.project.mutastic_dir())?,
-    );
-    let record = crate::record::of(report, &code, &crate::record::tool());
-    let records = crate::records::RunRecords::new(folder);
-    // When the last run used other operators, it's said so instead.
-    let comparison = records
-        .comparable_to(&record)
-        .map(|previous| record.against(&previous))
-        .or_else(|| under_other_operators(&records, &record));
-    records.keep(&record).map_err(|error| {
-        crate::failure::disk(format!(
-            "couldn't keep the run's record in {}: {error}",
-            folder.display()
-        ))
-    })?;
-    Ok(comparison)
-}
-
-/// The last run of this package, when it used other operators than `record`'s: by the set's name,
-/// `defaults`, when it was one.
-fn under_other_operators(
-    records: &crate::records::RunRecords,
-    record: &crate::record::RunRecord,
-) -> Option<crate::record::Comparison> {
-    let last = records.latest()?;
-    (record.same_project_as(&last)
-        && !last.operators.is_empty()
-        && last.operators != record.operators)
-        .then(|| crate::record::Comparison::under_other_operators(&set_named(&last.operators)))
-}
-
-/// The named set whose operators are `ids`, `defaults`, or how many there are.
-fn set_named(ids: &str) -> String {
-    for set in ["defaults", "stronger", "extended", "all"] {
-        if let Ok(mut operators) = cli::operators::<Rust>(set) {
-            operators.sort_unstable();
-            if operators.join(",") == ids {
-                return set.to_string();
-            }
-        }
-    }
-    format!("{} operators", ids.split(',').count())
-}
-
-fn verify(parsed: &Parsed) -> Result<ExitCode, Failure> {
-    let (only, taken) = verify_ids(&parsed.positional);
-    if only.is_empty() {
-        return Err(Code::NeedsId.with(id_first("verify", None)));
-    }
-    let dir = parsed.positional.get(taken).map_or(".", String::as_str);
-    let progress = start(parsed, false);
-    let project = Rust.read(dir)?;
-    progress.package(&project.package);
-    let mut options = options(parsed, only.clone());
-    // A watched test's catches are confirmed here too, so `verify` never passes on a lucky one.
-    watching(&mut options, &project);
-    let report = engine::run(&project, &options, &|step| progress.step(step))?;
-    progress.finished();
-    let (said, settled) = mutastic_core::verify::verified(&report, &only);
-    stdout_text!("{said}");
-    stdout_text!("{}", report::unmatched_lines(&report));
-    if !report.failing_alone().is_empty() {
-        stdout_text!("{}", report::failing_alone(&report));
-        return Ok(ExitCode::from(TESTS_FAIL));
-    }
-    Ok(if settled {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    })
-}
-
-/// `explain <id>`: runs the mutant, then shows its card, or what became of it, and what's known of
-/// it, with how the last full run went. It explains; it doesn't judge, so it exits 0.
-fn explain(parsed: &Parsed) -> Result<ExitCode, Failure> {
-    let Some(id) = parsed.positional.first() else {
-        return Err(Code::NeedsId.with(id_first("explain", None)));
-    };
-    if let Some(other) = parsed
-        .format
-        .filter(|format| !matches!(format, Format::Full | Format::Jsonl))
-    {
-        return Err(Code::OptionValue.with(format!(
-            "explain takes --format=full or --format=jsonl, not --format={}",
-            other.name()
-        )));
-    }
-    let dir = parsed.positional.get(1).map_or(".", String::as_str);
-    let progress = start(parsed, false);
-    let project = Rust.read(dir)?;
-    progress.package(&project.package);
-    let mut options = options(parsed, vec![id.clone()]);
-    options.suggestions = !parsed.no_suggestions;
-    watching(&mut options, &project);
-    let report = engine::run(&project, &options, &|step| progress.step(step))?;
-    progress.finished();
-    // A twin didn't run: the mutant it's the same as ran for it, and is what there is to explain.
-    let runs = report
-        .found
-        .mutants
-        .iter()
-        .find(|mutant| &mutant.id == id)
-        .and_then(crate::sites::twins::partner_of)
-        .map(str::to_string);
-    let explained = runs.as_deref().unwrap_or(id);
-    let last = report::last_run(&project.mutastic_dir().join("mutation.json"), explained);
-    if let (Some(runs), false) = (&runs, parsed.format == Some(Format::Jsonl)) {
-        stdout_line!(
-            "mutastic: {id} is the same as {runs}, which runs for it: what follows is that one's"
-        );
-    }
-    let shown = if parsed.format == Some(Format::Jsonl) {
-        report::explained_jsonl(&report, last)
-    } else {
-        report::explained(
-            &report,
-            last,
-            style(parsed, std::io::stdout().is_terminal()),
-        )
-    };
-    stdout_text!("{shown}");
-    Ok(ExitCode::SUCCESS)
-}
-
-/// The rest of an ignore's command line after `ignore`: its id, its directory as given, a reason to
-/// fill in, and its other options, as the Java edition writes it.
-fn with_reason(id: &str, parsed: &Parsed) -> String {
-    let mut words = vec![shell(id)];
-    words.extend(parsed.positional.iter().skip(1).map(|word| shell(word)));
-    words.push("--reason=\"<why>\"".to_string());
-    if !parsed.kind.is_empty() {
-        words.push(format!("--as={}", parsed.kind));
-    }
-    if parsed.propose {
-        words.push("--propose".to_string());
-    }
-    words.join(" ")
-}
-
-/// `ignore`: records a decision not to test a mutant in `.mutastic/ignores.yaml`, with the line it's
-/// on and the reason; proposes one, in `.mutastic/proposals.yaml`, for a person to accept; accepts
-/// a proposal; removes one; or removes those that no longer hold. Runs no tests, and says how to
-/// undo what it did, in the Java edition's words.
-fn ignore(parsed: &Parsed) -> Result<ExitCode, Failure> {
-    let Some(id) = parsed.positional.first().filter(|_| !parsed.prune).cloned() else {
-        if parsed.prune {
-            let dir = parsed.positional.first().map_or(".", String::as_str);
-            return prune(dir);
-        }
-        return Err(Code::NeedsId.with(id_first("ignore", None)));
-    };
-    let dir = parsed
-        .positional
-        .get(1)
-        .map_or(".", String::as_str)
-        .to_string();
-    let here = std::path::Path::new(&dir);
-    // The directory goes after the words only when it isn't where mutastic runs, as in the Java
-    // edition.
-    let after = if crate::report::files::is_here(here) {
-        String::new()
-    } else {
-        format!(" {}", crate::untrusted::shell_word(&dir))
-    };
-    let command = |words: &[&str]| {
-        let words: Vec<String> = words.iter().map(|word| shell(word)).collect();
-        format!(
-            "mutastic ignore {}{after}{}",
-            words.join(" "),
-            crate::build_args::ending()
-        )
-    };
-    if parsed.accept {
-        return accept(&id, here, &command);
-    }
-    if parsed.remove {
-        return remove(&id, here, &command);
-    }
-    let Some(reason) = parsed
-        .reason
-        .clone()
-        .filter(|reason| !reason.trim().is_empty())
-    else {
-        return Err(Code::NeedsId.with(format!(
-            "ignore needs a reason, for whoever reviews it:\n  mutastic ignore {}",
-            with_reason(&id, parsed)
-        )));
-    };
-    if parsed.propose {
-        argued(&reason, &parsed.kind)?;
-    }
-    let project = Rust.read(&dir)?;
-    let found = engine::find_all(&project);
-    let Some(index) = found.mutants.iter().position(|m| m.id == id) else {
-        return Err(engine::not_a_mutant(&id, &project.package, &dir, &found));
-    };
-    // A decision on a twin is the mutant's that runs for it, so it holds where that one runs.
-    let (id, index) = match crate::sites::twins::partner_of(&found.mutants[index])
-        .and_then(|partner| found.mutants.iter().position(|m| m.id == partner))
-    {
-        Some(runs) => {
-            stdout_line!(
-                "mutastic: {id} is the same as {}, which runs for it: the decision is recorded for that one",
-                found.mutants[runs].id
-            );
-            (found.mutants[runs].id.clone(), runs)
-        }
-        None => (id, index),
-    };
-    let mutant = &found.mutants[index];
-    if let Some(skipped) = &mutant.skipped {
-        stdout_line!(
-            "mutastic: {id} doesn't run anyway ({}): nothing to ignore",
-            untrusted::value(skipped)
-        );
-        return Ok(ExitCode::SUCCESS);
-    }
-    let function = &found.functions[mutant.function];
-    let entry = ignores::Entry {
-        id: id.clone(),
-        at: format!("{}, line {}", function.path, mutant.line),
-        change: crate::words::advise(mutant, &function.name, &Default::default()).change,
-        code: engine::source_line(&found, index).trim().to_string(),
-        reason: reason.clone(),
-        kind: parsed.kind.clone(),
-    };
-    let proposals: Vec<ignores::Entry> = ignores::proposed(here)?
-        .into_iter()
-        .filter(|existing| existing.id != id)
-        .collect();
-    if parsed.propose {
-        let mut proposals = proposals;
-        proposals.push(entry);
-        ignores::propose(here, &proposals)?;
-        stdout_line!(
-            "mutastic: {id} is proposed for ignoring: {}\n  recorded in {}: it counts as missed until a person accepts it\n  to accept: {}\n  to withdraw: {}",
-            untrusted::value(&reason),
-            from_here(here, ignores::PROPOSALS),
-            command(&["--accept", &id]),
-            command(&["--remove", &id])
-        );
-        return Ok(ExitCode::SUCCESS);
-    }
-    let mut entries: Vec<ignores::Entry> = ignores::read(here)?
-        .into_iter()
-        .filter(|existing| existing.id != id)
-        .collect();
-    entries.push(entry);
-    ignores::write(here, &entries)?;
-    // Decided now: a proposal for it is settled.
-    ignores::propose(here, &proposals)?;
-    stdout_line!(
-        "mutastic: {id} is ignored: {}\n  recorded in {}: commit it, as a decision to review\n  to undo: {}",
-        untrusted::value(&reason),
-        from_here(here, ignores::FILE),
-        command(&["--remove", &id])
-    );
-    Ok(ExitCode::SUCCESS)
-}
-
-/// A proposal's reason, which a person checks in place of a test: filled in, and for a mutant said
-/// to be equivalent or unreachable, saying why its case can't happen, as the Java edition asks.
-fn argued(reason: &str, kind: &str) -> Result<(), Failure> {
-    if reason.contains("<case>") || reason.contains("<why>") {
-        return Err(Code::OptionValue.with(
-            "the reason still has the template's <case> or <why>: fill them in, as \
-             --reason=\"Differs only when count is negative. That can't happen because count is a \
-             length.\"",
-        ));
-    }
-    let because = reason
-        .split(|c: char| !c.is_alphanumeric())
-        .any(|word| word.eq_ignore_ascii_case("because"));
-    if ["equivalent", "unreachable"].contains(&kind) && !because {
-        return Err(Code::OptionValue.with(format!(
-            "a proposal that a mutant is {kind} needs a reason a person can check: the one case \
-             where it differs, and why that can't happen, with a because: --reason=\"{}\"",
-            crate::report::REASON
-        )));
-    }
-    Ok(())
-}
-
-/// A proposal accepted: it moves into the ignores, with its reason and sort as proposed.
-fn accept(
-    id: &str,
-    here: &std::path::Path,
-    command: &dyn Fn(&[&str]) -> String,
-) -> Result<ExitCode, Failure> {
-    let proposals = ignores::proposed(here)?;
-    let Some(proposal) = proposals.iter().find(|entry| entry.id == id).cloned() else {
-        stderr_line!(
-            "mutastic: {id} isn't proposed in {}: nothing to accept{}",
-            from_here(here, ignores::PROPOSALS),
-            close_id(id, &proposals, "--accept", command)
-        );
-        return Ok(ExitCode::FAILURE);
-    };
-    let mut entries: Vec<ignores::Entry> = ignores::read(here)?
-        .into_iter()
-        .filter(|existing| existing.id != id)
-        .collect();
-    entries.push(proposal.clone());
-    ignores::write(here, &entries)?;
-    let left: Vec<ignores::Entry> = proposals.into_iter().filter(|e| e.id != id).collect();
-    ignores::propose(here, &left)?;
-    stdout_line!(
-        "mutastic: {id} is ignored, as proposed: {}\n  recorded in {}: commit it, as a decision to review\n  to undo: {}",
-        untrusted::value(&proposal.reason),
-        from_here(here, ignores::FILE),
-        command(&["--remove", id])
-    );
-    Ok(ExitCode::SUCCESS)
-}
-
-/// An ignore taken back, or a proposal withdrawn.
-fn remove(
-    id: &str,
-    here: &std::path::Path,
-    command: &dyn Fn(&[&str]) -> String,
-) -> Result<ExitCode, Failure> {
-    let entries = ignores::read(here)?;
-    let again = |entry: &ignores::Entry, propose: bool| {
-        let reason = format!("--reason={}", entry.reason);
-        let kind = format!("--as={}", entry.kind);
-        let mut words = vec![entry.id.as_str()];
-        if propose {
-            words.push("--propose");
-        }
-        words.push(&reason);
-        if !entry.kind.is_empty() {
-            words.push(&kind);
-        }
-        command(&words)
-    };
-    if let Some(removed) = entries.iter().find(|entry| entry.id == id) {
-        let kept: Vec<ignores::Entry> = entries.iter().filter(|e| e.id != id).cloned().collect();
-        ignores::write(here, &kept)?;
-        stdout_line!(
-            "mutastic: {id} is no longer ignored: it runs again\n  removed from {}\n  to undo: {}",
-            from_here(here, ignores::FILE),
-            again(removed, false)
-        );
-        return Ok(ExitCode::SUCCESS);
-    }
-    let proposals = ignores::proposed(here)?;
-    if let Some(proposal) = proposals.iter().find(|entry| entry.id == id) {
-        let left: Vec<ignores::Entry> = proposals.iter().filter(|e| e.id != id).cloned().collect();
-        ignores::propose(here, &left)?;
-        stdout_line!(
-            "mutastic: {id} is no longer proposed\n  removed from {}\n  to undo: {}",
-            from_here(here, ignores::PROPOSALS),
-            again(proposal, true)
-        );
-        return Ok(ExitCode::SUCCESS);
-    }
-    stderr_line!(
-        "mutastic: {id} isn't ignored in {}: nothing to remove{}",
-        from_here(here, ignores::FILE),
-        close_id(id, &entries, "--remove", command)
-    );
-    Ok(ExitCode::FAILURE)
-}
-
-/// The one id among `entries` a slip away from `id`, said with the command for it, as the Java
-/// edition says it: never acted on.
-fn close_id(
-    id: &str,
-    entries: &[ignores::Entry],
-    action: &str,
-    command: &dyn Fn(&[&str]) -> String,
-) -> String {
-    crate::similar::closest_within(id, entries.iter().map(|entry| entry.id.as_str()), 1).map_or(
-        String::new(),
-        |close| {
-            format!(
-                ". There's one called {close}:\n  {}",
-                command(&[action, close])
-            )
-        },
-    )
-}
-
-/// A file of `dir`'s, as the person would type it from where mutastic runs: `.mutastic/ignores.yaml`
-/// there, `fixtures/pricing/.mutastic/ignores.yaml` from above it.
-fn from_here(dir: &std::path::Path, file: &str) -> String {
-    crate::report::files::from_here(&dir.join(file))
-}
-
-/// `ignore --prune`: takes away every ignore whose line has changed since it was made.
-fn prune(dir: &str) -> Result<ExitCode, Failure> {
-    let here = std::path::Path::new(dir);
-    let project = Rust.read(dir)?;
-    let found = engine::find_all(&project);
-    let entries = ignores::read(here)?;
-    let holds = |entry: &ignores::Entry| {
-        found
-            .mutants
-            .iter()
-            .position(|m| m.id == entry.id)
-            .is_some_and(|index| entry.holds_for(&engine::source_line(&found, index)))
-    };
-    let (kept, stale): (Vec<ignores::Entry>, Vec<ignores::Entry>) =
-        entries.into_iter().partition(holds);
-    if stale.is_empty() {
-        stdout_line!("mutastic: every ignore still holds: nothing to remove");
-        return Ok(ExitCode::SUCCESS);
-    }
-    ignores::write(here, &kept)?;
-    let mut ids: Vec<String> = stale
-        .iter()
-        .map(|entry| untrusted::value(&entry.id))
-        .collect();
-    ids.sort();
-    stdout_line!(
-        "mutastic: removed {} ignore{} that no longer {}: {}\n  from {}\n  to undo: git checkout -- {}",
-        stale.len(),
-        if stale.len() == 1 { "" } else { "s" },
-        if stale.len() == 1 { "holds" } else { "hold" },
-        ids.join(", "),
-        from_here(here, ignores::FILE),
-        crate::untrusted::shell_word(&from_here(here, ignores::FILE))
-    );
-    Ok(ExitCode::SUCCESS)
 }
 
 /// `gate open`, `gate check` or `gate close`, as the Java edition's: see [`gate`].
@@ -1954,7 +968,7 @@ fn gate_verdict(
         }
         return Ok(gate::Verdict::pass(format!(
             "mutastic gate: passed: the tests {} on the lines the task changed (operators: {}){waiting}{backlog}",
-            catches(caught, scored),
+            command::catches(caught, scored),
             parsed.operators_chosen
         )));
     }
@@ -2202,7 +1216,7 @@ fn recorded_estimate(parsed: &Parsed, project: &workspace::Project) -> Result<St
         configured: &test_times::joined(&parsed.run_operators),
         mutants: &found.mutants,
     };
-    Ok(record.against(&now, set_named))
+    Ok(record.against(&now, command::set_named::<Rust>))
 }
 
 /// `mutants --estimate`: one coverage pass with every mutant's site measured and no mutant run,
@@ -2331,14 +1345,23 @@ mod tests {
     /// A count of one reads as one, as people say it: the gate's pass and the baseline's catches.
     #[test]
     fn a_count_of_one_reads_as_one() {
-        assert_eq!(catches(1, 1), "catch the only mutant");
-        assert_eq!(catches(0, 1), "don't catch the only mutant");
-        assert_eq!(catches(6, 6), "catch all 6 mutants");
-        assert_eq!(catches(4, 6), "catch 4 of the 6 mutants");
-        assert_eq!(catches(0, 2), "catch 0 of the 2 mutants");
-        assert_eq!(caught_now(1), "1 of the baseline's mutants is caught now");
-        assert_eq!(caught_now(2), "2 of the baseline's mutants are caught now");
-        assert_eq!(caught_now(0), "0 of the baseline's mutants are caught now");
+        assert_eq!(command::catches(1, 1), "catch the only mutant");
+        assert_eq!(command::catches(0, 1), "don't catch the only mutant");
+        assert_eq!(command::catches(6, 6), "catch all 6 mutants");
+        assert_eq!(command::catches(4, 6), "catch 4 of the 6 mutants");
+        assert_eq!(command::catches(0, 2), "catch 0 of the 2 mutants");
+        assert_eq!(
+            command::caught_now(1),
+            "1 of the baseline's mutants is caught now"
+        );
+        assert_eq!(
+            command::caught_now(2),
+            "2 of the baseline's mutants are caught now"
+        );
+        assert_eq!(
+            command::caught_now(0),
+            "0 of the baseline's mutants are caught now"
+        );
     }
 
     /// A command line's words, `mutastic` left off, as a shell gives them: split at spaces, except
@@ -2391,7 +1414,7 @@ mod tests {
         let split = parse("run", &words("--at=a.rs:1,b.rs:2-3")[..]).unwrap();
         assert_eq!(given.at, split.at);
         assert_eq!(given.at.len(), 2);
-        assert!(partial(&given));
+        assert!(cli::partial(&given));
         assert_eq!(check(&words("mutants --at=src/lib.rs:26")), Ok(()));
         assert_eq!(
             check(&words("verify mb2f8ae57 --at=src/lib.rs:26")).unwrap_err(),
@@ -2443,16 +1466,16 @@ mod tests {
     fn a_proposal_that_a_mutant_cant_matter_says_why() {
         let argued_reason =
             "Differs only when total is 100. That can't happen because prices end in 9.";
-        assert_eq!(argued(argued_reason, "equivalent"), Ok(()));
-        assert_eq!(argued("logs only", "telemetry"), Ok(()));
-        assert_eq!(argued("logs only", ""), Ok(()));
-        let refused = argued("never", "unreachable").unwrap_err().message;
+        assert_eq!(command::argued(argued_reason, "equivalent"), Ok(()));
+        assert_eq!(command::argued("logs only", "telemetry"), Ok(()));
+        assert_eq!(command::argued("logs only", ""), Ok(()));
+        let refused = command::argued("never", "unreachable").unwrap_err().message;
         assert!(
             refused.starts_with("a proposal that a mutant is unreachable needs a reason"),
             "{refused}"
         );
         assert!(refused.ends_with(&format!("--reason=\"{}\"", report::REASON)));
-        assert!(argued(report::REASON, "telemetry")
+        assert!(command::argued(report::REASON, "telemetry")
             .unwrap_err()
             .message
             .starts_with("the reason still has the template's <case> or <why>"));

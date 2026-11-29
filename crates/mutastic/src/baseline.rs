@@ -6,23 +6,7 @@ pub use mutastic_core::baseline::*;
 
 use crate::engine::Report;
 
-/// An entry for each mutant no test catches, in the file's order: by function, then id.
+/// An entry for each mutant no test catches, in the file's order: the core's.
 pub fn entries(report: &Report) -> Vec<Entry> {
-    let mut entries: Vec<(String, Entry)> = report
-        .results
-        .iter()
-        .filter(|result| uncaught(result))
-        .map(|result| {
-            let mutant = &report.found.mutants[result.mutant];
-            let function = &report.found.functions[mutant.function];
-            let entry = Entry {
-                id: mutant.id.clone(),
-                at: format!("{}, line {}", function.path, mutant.line),
-                change: crate::words::advise(mutant, &function.name, &Default::default()).change,
-            };
-            (function.path.clone(), entry)
-        })
-        .collect();
-    entries.sort_by(|(a, first), (b, second)| (a, &first.id).cmp(&(b, &second.id)));
-    entries.into_iter().map(|(_, entry)| entry).collect()
+    mutastic_core::baseline::entries::<crate::rust_edition::Rust>(report)
 }

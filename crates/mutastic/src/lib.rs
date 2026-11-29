@@ -29,16 +29,6 @@ macro_rules! stdout_line {
     }};
 }
 
-/// [`stdout_line`] without the line's end.
-macro_rules! stdout_text {
-    ($($arg:tt)*) => {{
-        use std::io::Write as _;
-        let mut stdout = std::io::stdout();
-        let _ = write!(stdout, $($arg)*);
-        let _ = stdout.flush();
-    }};
-}
-
 pub mod arid;
 pub mod at;
 pub mod baseline;
