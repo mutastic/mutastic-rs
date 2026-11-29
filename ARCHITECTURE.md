@@ -73,7 +73,7 @@ All the code is in `crates/mutastic/src`:
 
 | Module | What it does |
 |---|---|
-| `cli` | The command: parses options, picks the format, runs the engine, sets the exit status |
+| `cli` | The command: the Rust edition's command line, its `Parsing` and `Commanding` for the core's, the commands it still runs itself (`gate`, `mutants`, `build`), and the exit status |
 | `commands` | Every command, option, environment variable and exit status, declared once, the Rust edition's through the core's `commands::Declaring`: what the parser takes, `gate --help`, `docs/commands.json` and `docs/reference/commands.md` |
 | `workspace` | Reads the package from `cargo metadata`; keeps mutastic's copy in step |
 | `locate` | Checks the directory a command names before anything runs there, finds the package that holds it, and says what's wrong with the command to run instead |
@@ -178,6 +178,16 @@ exited, what a crash and a catch mean in its language, how its tests are listed 
 compiler's version, what its build keeps of what it compiled, its words for tests that fail without
 a mutant or reach nothing, and the tests it suggests. The Rust edition's is in `engine`, which names
 the core's run with `Rust`; its probes and a property's shrinking still call `testrun::run` itself.
+
+The commands' bodies are the core's too (`command`): `run`, with a share's events and
+`--from-shards`, the run's record and its comparison with the last (`record::of`), the watch of
+likely flaky tests (`watch::after`), the report files, GitHub's annotations and summary, and
+`--fail-on-new` and the baseline's note; `next`, its pass and its queue; `verify` and `explain`;
+`ignore`, with `--propose`, `--accept`, `--remove` and `--prune`; and `baseline` (its entries,
+`baseline::entries`). Each is generic over the edition's `command::Commanding`: what its own
+options ask of a run, the hash of its code under test and of the build's arguments, the running
+mutastic's hash, the files and lines `--at` names, its note after a run, and a split run put back
+together. The Rust edition's is in `cli`.
 
 The reports are the core's too (`report`): the formats, `full`, `concise`, `agent` and `jsonl`;
 `report/next.rs`, `mutastic next`'s queue, its order and `--top`, in each format; `report/files.rs`,

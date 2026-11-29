@@ -9,6 +9,8 @@
 //! against it, but shares may run side by side on one work directory, and each sees only part of a
 //! test's catches, so none writes it.
 
+use crate::run::Report;
+use crate::status::Status;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -98,6 +100,84 @@ pub fn write(folder: &Path, watched: &BTreeMap<String, usize>) -> std::io::Resul
         .map(|(test, held)| format!("{test}\t{held}\n"))
         .collect();
     std::fs::write(file, lines)
+}
+
+/// The watch after a full run, and what became of each test it watched. A test the run named
+/// starts again at 0 runs held. One it didn't that caught a mutant held, as each catch it made
+/// repeated [`CONFIRMATIONS`] times, and adds 1; at [`NEEDED`] it's forgotten. One that caught
+/// nothing stays as it was.
+pub fn after<E: crate::config::Configuring + crate::edition::Extension>(
+    before: &BTreeMap<String, usize>,
+    report: &Report<E>,
+) -> (BTreeMap<String, usize>, Vec<Watched>) {
+    let mut next = before.clone();
+    let mut watched = Vec::new();
+    for (test, &held) in before {
+        if named(report, test) || left_out::<E>(report, test) {
+            continue;
+        }
+        if !caught_something(report, test) {
+            watched.push(Watched {
+                test: test.clone(),
+                held,
+                released: false,
+            });
+            continue;
+        }
+        let now = held + 1;
+        let released = now >= NEEDED;
+        if released {
+            next.remove(test);
+        } else {
+            next.insert(test.clone(), now);
+        }
+        watched.push(Watched {
+            test: test.clone(),
+            held: now,
+            released,
+        });
+    }
+    for named in &report.likely_flaky {
+        next.insert(named.test.clone(), 0);
+    }
+    (next, watched)
+}
+
+/// What a run that doesn't change the watch says of it: each test it watched, as it was. A test the
+/// run named is said in its likely-flaky line instead.
+pub fn unchanged<E: crate::config::Configuring + crate::edition::Extension>(
+    watch: &BTreeMap<String, usize>,
+    report: &Report<E>,
+) -> Vec<Watched> {
+    watch
+        .iter()
+        .filter(|(test, _)| !named(report, test) && !left_out::<E>(report, test))
+        .map(|(test, &held)| Watched {
+            test: test.clone(),
+            held,
+            released: false,
+        })
+        .collect()
+}
+
+/// Whether the run left `test` out (`--exclude-tests`, `exclude-tests:`): it ran none of its
+/// catches, so the watch says nothing of it and keeps it as it was.
+fn left_out<E: crate::config::Configuring + crate::edition::Extension>(
+    report: &Report<E>,
+    test: &str,
+) -> bool {
+    crate::engine::leaves_out::<E>(&report.left_out, test)
+}
+
+fn named<X: crate::edition::Extension>(report: &Report<X>, test: &str) -> bool {
+    report.likely_flaky.iter().any(|named| named.test == test)
+}
+
+fn caught_something<X: crate::edition::Extension>(report: &Report<X>, test: &str) -> bool {
+    report
+        .results
+        .iter()
+        .any(|result| result.status == Status::Killed && result.killed_by.as_deref() == Some(test))
 }
 
 #[cfg(test)]
