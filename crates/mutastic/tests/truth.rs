@@ -127,7 +127,7 @@ fn every_card_claim_behaves_as_its_mutant_does() {
         .filter(|(index, _)| !built.unviable.contains_key(index))
         .map(|(_, mutant)| mutant)
         .collect();
-    let schema = built.binaries.iter().find(|b| b.kind == "lib").unwrap();
+    let schema = built.artifacts.iter().find(|b| b.kind == "lib").unwrap();
 
     // The claims, each in a module of its own, a hundred to a crate. One crate of them all took
     // rustc 14 GB to build on Linux, and a mutant that changes one claim built it all again; this

@@ -4,8 +4,9 @@
 //! each mutant against the tests that reach it, the guard and the report) is every edition's.
 //!
 //! Each part is generic over the edition's [`Extension`], so what it knows of a function, the
-//! project or a run besides the core's model stays its own. The Swift edition implements them
-//! first, for SwiftPM and Xcode; the parts have no language's words in them.
+//! project or a run besides the core's model stays its own. The Rust edition's run goes through
+//! them, and the Swift edition implements them for SwiftPM and Xcode; the parts have no language's
+//! words in them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -55,22 +56,27 @@ pub struct Round {
     pub by_function: usize,
 }
 
-/// What a build made: the test artifacts, the rounds it took, and the mutants that didn't
-/// compile.
+/// What a build made: the test artifacts, the rounds it took, the mutants that didn't compile, and
+/// what the edition's build knows besides (`ext`).
 #[derive(Clone, Debug)]
-pub struct Built<A> {
+pub struct Built<A, X = ()> {
     /// What the tests run from, in the order [`TestRunner::list`] numbers them.
     pub artifacts: Vec<A>,
     pub rounds: Vec<Round>,
     /// Each mutant that didn't compile, by its index in `Crate::mutants`, with the compiler's
     /// reason: withdrawn as `unviable:`.
     pub unviable: BTreeMap<usize, String>,
+    /// What the edition's build knows besides: the Rust edition's, the profile Cargo built with
+    /// and the probes that compiled.
+    pub ext: X,
 }
 
 /// Builds every mutant into one build, each behind its own switch, and its tests with it.
 pub trait Build<X: Extension> {
     /// What a test runs from: a test binary, an `.xctest` bundle, an `.xctestrun`.
     type Artifact;
+    /// What the build knows besides its artifacts, rounds and unviable mutants.
+    type Ext;
 
     /// Builds the project with the `live` mutants in, withdrawing each that doesn't compile and
     /// building again, telling `progress` where it is. A build that fails with no mutant to blame
@@ -81,7 +87,7 @@ pub trait Build<X: Extension> {
         found: &Crate<X>,
         live: &BTreeSet<usize>,
         progress: &(dyn Fn(Building) + Sync),
-    ) -> Result<Built<Self::Artifact>, Failure>;
+    ) -> Result<Built<Self::Artifact, Self::Ext>, Failure>;
 }
 
 /// One test, as its artifact runs it and as the run shows it.
@@ -129,6 +135,14 @@ pub struct Outcome {
 }
 
 impl Outcome {
+    /// A run of no tests: nothing failed.
+    pub fn passed() -> Outcome {
+        Outcome {
+            passed: true,
+            ..Outcome::default()
+        }
+    }
+
     /// The first test that failed.
     pub fn failed(&self) -> Option<&str> {
         self.failures.first().map(String::as_str)
@@ -233,6 +247,7 @@ mod tests {
 
     impl Build<()> for Toy {
         type Artifact = &'static str;
+        type Ext = ();
 
         fn build(
             &self,
@@ -261,6 +276,7 @@ mod tests {
                     .filter(|&&mutant| mutant > 0)
                     .map(|&mutant| (mutant, "error: no such mutant".to_string()))
                     .collect(),
+                ext: (),
             })
         }
     }

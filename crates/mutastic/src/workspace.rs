@@ -248,6 +248,13 @@ fn no_cargo(error: std::io::Error) -> Failure {
 }
 
 /// Reads the package in `dir`: the one that holds it, or the only package of the workspace there.
+/// The package `cargo metadata` gives for a directory, as the core's run reads it.
+impl mutastic_core::parts::ProjectReader<Rust> for Rust {
+    fn read(&self, dir: &str) -> Result<Project, Failure> {
+        read(dir)
+    }
+}
+
 pub fn read(dir: &str) -> Result<Project, Failure> {
     if !Path::new(dir).is_dir() {
         return Err(Code::NoDirectory.with(format!("there's no directory {dir}")));

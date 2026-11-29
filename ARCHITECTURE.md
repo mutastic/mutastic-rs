@@ -156,9 +156,14 @@ The parts an edition plugs into a run are the core's traits (`parts`), each gene
 edition's `Extension`: `ProjectReader` reads the project a command names, `SiteFinder` finds its
 mutants, `Build` builds them all at once behind their switches, withdrawing the unviable, and
 `TestRunner` lists the tests a build made and runs them with a mutant live, none, or the switches
-recording what each test reaches (`Switches`). The Swift edition implements them first, for SwiftPM
-and Xcode; the Rust edition's `workspace`, `sites`, `compile` and `testrun` are those parts, not yet
-written as them.
+recording what each test reaches (`Switches`). The Swift edition implements them for SwiftPM and
+Xcode. The Rust edition's run goes through them: `workspace` reads the package (`ProjectReader`
+for `Rust`), `sites::Sites` finds its mutants with unsafe code treated as asked, `compile::Build`
+builds them with the recorders and probes a run asks for, its `Built`'s `ext` the profile Cargo
+built with and the probes that compiled, and `testrun` lists and runs libtest's binaries
+(`TestRunner` for `Rust`), a live switch being `MUTASTIC_ACTIVE` with the property tests' settings
+for a mutant's run, and a recording one `MUTASTIC_COVERAGE`. What only Rust's run does besides,
+the suggested tests' probes and a property's shrinking, calls `testrun::run` itself.
 
 The reports are the core's too (`report`): the formats, `full`, `concise`, `agent` and `jsonl`;
 `report/next.rs`, `mutastic next`'s queue, its order and `--top`, in each format; `report/files.rs`,
