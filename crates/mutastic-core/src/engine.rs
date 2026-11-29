@@ -117,6 +117,13 @@ pub type Suggester<'a> = Box<dyn Fn(&MutantResult) -> Option<Suggestion> + Sync 
 pub trait Running:
     Reporting + Progressing + Configuring + TestRunner + Clone + Sized + Sync
 {
+    /// The build tool's words for `project`, once it's read: [`Progressing::BUILDER`] unless a
+    /// project of the edition's builds with another tool, as an Xcode project does with
+    /// `xcodebuild`. The first line, before the project is read, keeps the edition's.
+    fn builder(&self, _project: &Project<Self>) -> crate::progress::Builder {
+        Self::BUILDER
+    }
+
     /// What the edition's build knows besides its artifacts: the Rust edition's, the profile Cargo
     /// built with and the probes that compiled.
     type BuildExt: Sync;
@@ -478,6 +485,7 @@ fn run_from<E: Running>(
         .collect();
     progress(Progress::Building {
         mutants: selected.len(),
+        builder: edition.builder(project),
     });
     let building = Instant::now();
     let compiling = |building: Building| progress(Progress::Compiling(building));
@@ -819,6 +827,7 @@ fn estimate_from<E: Running>(
     }
     progress(Progress::Building {
         mutants: live.len(),
+        builder: edition.builder(project),
     });
     let building = Instant::now();
     // No recorder or probe: the pass measures only where each test goes, not what it passes.

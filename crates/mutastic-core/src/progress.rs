@@ -86,8 +86,8 @@ pub trait Terminal {
 
 /// Where a run is, as it tells its progress.
 pub enum Step<'a, X: Extension> {
-    /// The one build of every mutant is starting.
-    Building { mutants: usize },
+    /// The one build of every mutant is starting, by the build tool the project's read named.
+    Building { mutants: usize, builder: Builder },
     /// The build tool is at work on the build.
     Compiling(Building<'a>),
     /// The build is done: each round's step, the mutants withdrawn as they didn't compile, and
@@ -340,6 +340,8 @@ struct State<S> {
     frame: usize,
     stopped: bool,
     package: String,
+    /// The build tool's words: the edition's, until the project is read and names its own.
+    builder: Builder,
     /// Whether the score has fallen below the threshold: the tab stays red from then.
     red: bool,
     /// The live events on stdout, for `--format=jsonl`, once asked for.
@@ -440,6 +442,7 @@ impl<E: Progressing> Progress<E> {
                 frame: 0,
                 stopped: false,
                 package: String::new(),
+                builder: E::BUILDER,
                 red: false,
                 events: None,
                 record: None,
@@ -571,12 +574,13 @@ impl<E: Progressing> Inner<E> {
 
     fn take(&self, state: &mut State<E::Started>, step: Step<E>) {
         match step {
-            Step::Building { mutants } => {
+            Step::Building { mutants, builder } => {
+                state.builder = builder.clone();
                 self.phase_event(state, Some("building"));
                 self.enter(
                     state,
                     Phase::Building {
-                        step: E::BUILDER.steps.first().copied().unwrap_or_default().into(),
+                        step: builder.steps.first().copied().unwrap_or_default().into(),
                         round: 1,
                         units: 0,
                         last: String::new(),
@@ -637,7 +641,7 @@ impl<E: Progressing> Inner<E> {
                 }
                 self.phase_event(state, Some("coverage"));
                 self.enter(state, Phase::Coverage { done: 0, total: 0 });
-                let line = frames::built_line(&E::BUILDER, mutants, took, rounds, withdrawn);
+                let line = frames::built_line(&state.builder, mutants, took, rounds, withdrawn);
                 self.write(state, &line);
             }
             Step::TestStarted { worker, name } => {
@@ -968,7 +972,7 @@ impl<E: Progressing> Inner<E> {
             left,
             workers: &workers,
             keys: self.keys,
-            builder: E::BUILDER,
+            builder: &state.builder,
         };
         let columns = E::Terminal::width().unwrap_or(100);
         let lines = frames::live(&view, columns, state.frame, self.style);
@@ -1007,7 +1011,7 @@ impl<E: Progressing> Inner<E> {
             left: None,
             workers: &workers,
             keys: self.keys,
-            builder: E::BUILDER,
+            builder: &state.builder,
         };
         let lines = frames::dump(&view, &held, self.style);
         drop(held);
@@ -1061,7 +1065,7 @@ impl<E: Progressing> Inner<E> {
                     left,
                     workers: &workers,
                     keys: false,
-                    builder: E::BUILDER,
+                    builder: &state.builder,
                 };
                 if let Some(line) = frames::heartbeat_line(&view) {
                     stderr_line!("{line}");

@@ -2,6 +2,7 @@
 //! spinner's frame and the terminal's width, so each can be tested as text. `PROGRESS.md` is the
 //! contract.
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use crate::amounts::count;
@@ -68,19 +69,20 @@ pub struct View<'a> {
     pub workers: &'a [Option<Worker>],
     /// Whether `t` shows what's running here.
     pub keys: bool,
-    /// The edition's build tool, in words.
-    pub builder: Builder,
+    /// The build tool, in words.
+    pub builder: &'a Builder,
 }
 
-/// What the progress says of an edition's build tool.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What the progress says of an edition's build tool: the edition's own, or a project's, which may
+/// name it, as an Xcode project's scheme.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Builder {
     /// What a run reads first: `the Cargo package`.
-    pub project: &'static str,
+    pub project: Cow<'static, str>,
     /// The build tool's command, before its step: `cargo`.
-    pub command: &'static str,
+    pub command: Cow<'static, str>,
     /// What a step of the build finishes, one at a time: `crate`.
-    pub unit: &'static str,
+    pub unit: Cow<'static, str>,
     /// The build's steps, in the order a build of every mutant takes them, one or more: Cargo's
     /// `check` and `build`, a build tool with one step's `build`.
     pub steps: &'static [&'static str],
@@ -190,7 +192,7 @@ fn status(view: &View, columns: usize, frame: usize, style: Style) -> Option<Str
             "{}{} {step}, round {round} · {} · {clock}",
             lead("building"),
             view.builder.command,
-            count(*units, view.builder.unit)
+            count(*units, &view.builder.unit)
         ),
         Phase::Coverage { total: 0, .. } => {
             format!("{}listing the tests · {clock}", lead("coverage"))
@@ -317,7 +319,7 @@ pub fn heartbeat_line(view: &View) -> Option<String> {
             "{}{} {step}, round {round} · {} · {clock}",
             word("building"),
             view.builder.command,
-            count(*units, view.builder.unit)
+            count(*units, &view.builder.unit)
         ),
         Phase::Coverage { total: 0, .. } => {
             format!("{}listing the tests · {clock}", word("coverage"))
@@ -375,7 +377,7 @@ pub fn dump(view: &View, held: &[Option<Held>], style: Style) -> Vec<String> {
             heading(format!(
                 "{} {step}, round {round} at {at} · {} done",
                 view.builder.command,
-                count(*units, view.builder.unit)
+                count(*units, &view.builder.unit)
             )),
             paint(style, DIM, &format!("          last: \"{last}\"")),
         ],
@@ -507,9 +509,9 @@ mod tests {
     #[test]
     fn a_build_of_any_number_of_steps_names_them() {
         let builder = |steps: &'static [&'static str]| Builder {
-            project: "the package",
-            command: "swift",
-            unit: "module",
+            project: Cow::Borrowed("the package"),
+            command: Cow::Borrowed("swift"),
+            unit: Cow::Borrowed("module"),
             steps,
         };
         let line = |steps: &'static [&'static str], rounds: &[&str]| {
@@ -533,6 +535,45 @@ mod tests {
         assert_eq!(
             line(&["check", "build"], &["build"]),
             "built     2 mutants in 3.0s · 1 round, none withdrawn"
+        );
+    }
+
+    /// A project's own build tool, an Xcode project's with its scheme, is the one the lines name,
+    /// in place of the edition's.
+    #[test]
+    fn a_projects_build_tool_is_named_in_its_own_words() {
+        let xcode = Builder {
+            project: Cow::Owned("the Xcode project (scheme Shop)".to_owned()),
+            command: Cow::Borrowed("xcodebuild"),
+            unit: Cow::Borrowed("target"),
+            steps: &["build-for-testing"],
+        };
+        let counts = Counts::default();
+        let view = |phase| View {
+            phase,
+            counts: &counts,
+            elapsed: Duration::from_secs(3),
+            weighted: None,
+            left: None,
+            workers: &[],
+            keys: false,
+            builder: &xcode,
+        };
+        let reading = heartbeat_line(&view(&Phase::Reading)).unwrap_or_default();
+        assert!(
+            reading.contains("the Xcode project (scheme Shop)"),
+            "{reading}"
+        );
+        let building = Phase::Building {
+            step: "build-for-testing".to_owned(),
+            round: 1,
+            units: 2,
+            last: String::new(),
+        };
+        let line = heartbeat_line(&view(&building)).unwrap_or_default();
+        assert!(
+            line.contains("xcodebuild build-for-testing, round 1 · 2 targets"),
+            "{line}"
         );
     }
 }
