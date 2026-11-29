@@ -1297,17 +1297,30 @@ fn coverage<E: Running>(
         });
         covered
     });
-    let mut flaky = Vec::new();
-    let mut failing = Vec::new();
-    for (index, test) in tests.iter().enumerate() {
-        if reached[index].0.passed {
-            continue;
-        }
+    // Each test that failed runs again, up to RERUNS times, on the workers: a test edition whose
+    // every run is a process of its own (Xcode's) takes minutes for a few failing tests in turn.
+    let failed: Vec<(usize, &Test)> = indexed
+        .iter()
+        .copied()
+        .filter(|&(index, _)| !reached[index].0.passed)
+        .collect();
+    let rerun = parallel_on(&failed, workers, |_, &(index, test)| {
+        let mut last = None;
         for _ in 0..RERUNS {
-            reached[index] = cover(index, test);
-            if reached[index].0.passed {
+            let covered = cover(index, test);
+            let passed = covered.0.passed;
+            last = Some(covered);
+            if passed {
                 break;
             }
+        }
+        last
+    });
+    let mut flaky = Vec::new();
+    let mut failing = Vec::new();
+    for (&(index, _), last) in failed.iter().zip(rerun) {
+        if let Some(last) = last {
+            reached[index] = last;
         }
         if reached[index].0.passed {
             flaky.push(index);
