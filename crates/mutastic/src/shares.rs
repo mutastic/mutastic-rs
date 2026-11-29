@@ -71,7 +71,7 @@ pub fn whole_run(
         started_at: engine::clock(),
         ext: crate::rust_model::Run {
             rustc: shares.toolchain(),
-            unsafe_mode: options.unsafe_mode,
+            unsafe_mode: options.own,
             profile: json!({
                 "opt_level": profile["optLevel"],
                 "overflow_checks": profile["overflowChecks"],

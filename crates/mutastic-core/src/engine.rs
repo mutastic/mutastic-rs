@@ -1,0 +1,1982 @@
+//! A run, as every edition makes it: find the mutants, build them all at once, record what each
+//! test reaches, then run each mutant against only the tests that reach it, check every catch on
+//! the code as it is, and leave out the tests the run can't trust.
+//!
+//! The parts an edition plugs in are its finder, its build and its test runner, and what only it
+//! knows of a run besides is the rest of [`Running`]: how its build tool names a test's process
+//! and its failures, what a crash means in its language, the tests it suggests, and its words for
+//! a run that can't judge a mutant.
+
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the summary's time of day from date"
+)]
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use crate::config::{Configuring, Rule};
+use crate::failure::{Code, Failure};
+use crate::gate::Names;
+use crate::limits::Limits;
+use crate::parts::{Building, Built, Outcome, Switches, Test, TestRunner};
+use crate::progress::{Progressing, Step};
+use crate::project::Project;
+use crate::report::Reporting;
+use crate::run::{Catches, Flaky, LeftOut, MutantResult, Report, Scope, Suggestion};
+use crate::shares::Shard;
+use crate::since::ChangedLines;
+use crate::sites::{Crate, Function, Mutant};
+use crate::status::Status;
+use crate::watch::History;
+
+/// What a run tells the person watching, as it goes.
+pub type Progress<'a, E> = Step<'a, E>;
+
+/// What a run is asked to do. `O` is what only the edition's run is asked besides
+/// ([`Running::Own`]).
+#[derive(Clone, Debug)]
+pub struct Options<O> {
+    pub only: Vec<String>,
+    /// `--at`: only these of the mutants the run finds run, those on its lines.
+    pub among: Option<BTreeSet<String>>,
+    pub operators: Vec<&'static str>,
+    pub threshold: f64,
+    pub workers: usize,
+    /// `--since`: only the mutants on these lines run.
+    pub since: Option<ChangedLines>,
+    /// `mutastic.yaml`'s rules.
+    pub rules: Vec<Rule>,
+    /// Look for a test that catches each missed mutant, by running its function.
+    pub suggestions: bool,
+    /// `--shard`: only this share of the mutants runs.
+    pub shard: Option<Shard>,
+    /// `--force-coverage`: build and run the coverage pass even when no mutant is there to run.
+    pub force_coverage: bool,
+    /// `--confirm-catches` and `--kill-matrix`: how a caught mutant's tests run.
+    pub catches: Catches,
+    /// mutastic.yaml's `exclude-tests:` and `--exclude-tests`: tests the run leaves out, each a
+    /// test's name as a run shows it or a module of tests. What only they reach counts as not
+    /// covered.
+    pub exclude_tests: Vec<LeftOut>,
+    /// `MUTASTIC_ARID=audit`: run the mutants mutastic's arid rules skip anyway, and say what
+    /// happened to them, out of the score.
+    pub audit_arid: bool,
+    /// mutastic.yaml's `timeout-ceiling:`: the most one mutant's tests may take in all, in place
+    /// of the ceiling the suite's own time gives ([`crate::limits`]).
+    pub timeout_ceiling: Option<Duration>,
+    /// What earlier runs say of the tests' catches: the last run's results when nothing has
+    /// changed, and the tests watched since one was named likely flaky (decision 27).
+    pub history: History,
+    /// What only the edition's run is asked: the Rust edition's, how much unsafe code it mutates.
+    pub own: O,
+}
+
+impl<O> Options<O> {
+    /// Whether the run is of some mutants: asked for by id, or by their lines.
+    pub fn partial(&self) -> bool {
+        !self.only.is_empty() || self.among.is_some()
+    }
+}
+
+/// What the build's own record of what it compiled says of the mutants found before it.
+pub enum Judgement {
+    /// They're what the mutants were found with, or the build didn't keep a record.
+    Kept,
+    /// They leave out the same code, counted by what's off as the build has it.
+    Recounted(BTreeMap<String, usize>),
+    /// They leave out code that was mutated: the mutants are found, and built, again.
+    Again,
+}
+
+/// How a catch was made, as the edition reads it from the failing test's output.
+#[derive(Clone, Debug, Default)]
+pub struct Caught {
+    /// What failed it: `panic: …`, `panic`.
+    pub with: String,
+    /// Whether a check of the test's failed, not some other code.
+    pub by_assertion: bool,
+    /// The input a property test failed on.
+    pub input: Option<String>,
+    /// Whose code the failure was in: the test's, the code under test's, or another's.
+    pub origin: Option<String>,
+}
+
+/// A suggested test for a missed mutant, found as it finishes: an edition that suggests none
+/// gives none.
+pub type Suggester<'a> = Box<dyn Fn(&MutantResult) -> Option<Suggestion> + Sync + 'a>;
+
+/// What a run needs of an edition besides the core's model: its parts, and what only it knows.
+pub trait Running:
+    Reporting + Progressing + Configuring + TestRunner + Clone + Sized + Sync
+{
+    /// What the edition's build knows besides its artifacts: the Rust edition's, the profile Cargo
+    /// built with and the probes that compiled.
+    type BuildExt: Sync;
+    /// What only the edition's run is asked: the Rust edition's, how much unsafe code it mutates.
+    type Own: Clone + std::fmt::Debug + Sync;
+    /// How a test artifact ranks among the others, its tests running in that order: the Rust
+    /// edition's library first, then by target.
+    type Rank: Ord;
+
+    /// What a test name given to [`TestRunner::run`] stands in for, as a word of its own and not
+    /// a test's name, when the tests must run one at a time: the mutant is near unsafe code, or a
+    /// process is run again to see how it died. It starts `--`, as a test's name never does.
+    const ONE_AT_A_TIME: &'static str;
+    /// The same, for a run whose output is shown as it comes, not held for a test that fails.
+    const UNCAPTURED: &'static str;
+
+    /// The mutants the operators make, with the unsafe code the run mutates as `own` says.
+    fn find(&self, project: &Project<Self>, operators: &[&str], own: &Self::Own) -> Crate<Self>;
+
+    /// Every mutant there is, under every operator and in unsafe code: what an id can name.
+    fn find_all(&self, project: &Project<Self>) -> Crate<Self>;
+
+    /// The one build of the `live` mutants, recording the calls of the functions in `recorders`.
+    fn build(
+        &self,
+        project: &Project<Self>,
+        found: &Crate<Self>,
+        live: &BTreeSet<usize>,
+        recorders: &BTreeSet<usize>,
+        progress: &(dyn Fn(Building) + Sync),
+    ) -> Result<Built<Self::Artifact, Self::BuildExt>, Failure>;
+
+    /// What the edition reads of the build before the mutants are found, to hold the build to
+    /// once it's made: none by default.
+    fn judged(&self, _project: &Project<Self>) -> Option<String> {
+        None
+    }
+
+    /// The build's own record of what it compiled, held to what the mutants were found with:
+    /// `refind` finds them again, and `rebuild` builds again. Kept by default.
+    fn judge(
+        &self,
+        _project: &Project<Self>,
+        _judged: Option<&str>,
+        _found: &Crate<Self>,
+        _built: &mut Built<Self::Artifact, Self::BuildExt>,
+        _rebuild: &dyn Fn() -> Result<Built<Self::Artifact, Self::BuildExt>, Failure>,
+        _refind: &dyn Fn() -> Result<Crate<Self>, Failure>,
+    ) -> Result<Judgement, Failure> {
+        Ok(Judgement::Kept)
+    }
+
+    /// Every path a `mutastic.yaml` rule may name the function at `path` by: the Rust edition's,
+    /// as it is, from `crate`, and from the crate's name.
+    fn rule_paths(&self, project: &Project<Self>, path: &str) -> Vec<String>;
+
+    /// The call `statement` starts by making, when `mutant` removes it whole: what an `output:`
+    /// rule names. None by default.
+    fn output_call<'t>(&self, _mutant: &Mutant, _statement: &'t str) -> Option<&'t str> {
+        None
+    }
+
+    /// What the build says of the property tests' frameworks, for `run-started`.
+    fn properties(&self, _project: &Project<Self>) -> Option<Value> {
+        None
+    }
+
+    /// The build's settings, as `run-started` gives them.
+    fn profile(built: &Self::BuildExt) -> &Value;
+
+    /// Every test the artifacts hold, run or skipped, by the name a run shows.
+    fn names(&self, artifacts: &[Self::Artifact], cwd: &Path) -> Result<Names, Failure>;
+
+    /// The project's tests are all skipped, so none ran: `ignored` of them.
+    fn no_tests_ran(&self, project: &Project<Self>, ignored: usize) -> Failure;
+
+    /// The tests ran and passed, and reached none of the `functions` with mutants.
+    fn nothing_covered(&self, project: &Project<Self>, tests: usize, functions: usize) -> Failure;
+
+    /// The tests in `failing` fail with no mutant in, every time: each with its artifact and its
+    /// last run, their output written to `log`.
+    fn tests_fail(
+        &self,
+        project: &Project<Self>,
+        failing: &[(&Self::Artifact, &Test, &Outcome)],
+        log: &Path,
+    ) -> Failure;
+
+    /// What a flaky test reaches that varies from run to run: in the functions with mutants it
+    /// ran, `reached`, by their index, and in its own code.
+    fn flaky(
+        &self,
+        project: &Project<Self>,
+        found: &Crate<Self>,
+        artifact: &Self::Artifact,
+        test: &Test,
+        reached: &BTreeSet<usize>,
+    ) -> Flaky;
+
+    /// The compiler's version.
+    fn toolchain(&self) -> String;
+
+    /// How many tests one test process runs side by side.
+    fn test_threads(&self) -> usize;
+
+    /// Where `artifact`'s tests run among the others'.
+    fn rank(&self, artifact: &Self::Artifact) -> Self::Rank;
+
+    /// The test that was running when the process exited, from what it printed.
+    fn running(&self, stdout: &str) -> Option<String>;
+
+    /// A process that died with no test failing: what that means of the mutant, from its first
+    /// run and its run again one test at a time, uncaptured. `near_unsafe`, where it's near
+    /// unsafe code.
+    fn crashed(
+        &self,
+        result: &mut MutantResult,
+        near_unsafe: Option<&str>,
+        first: &Outcome,
+        again: &Outcome,
+    );
+
+    /// How the test `name` caught the mutant, from `output`, its run's: with `shrink`, a property's
+    /// input shrunk by running the test once more against the mutant, under `timeout`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what a catch is read from: the test, its run and the mutant"
+    )]
+    fn caught(
+        &self,
+        artifact: &Self::Artifact,
+        cwd: &Path,
+        mutant: &Mutant,
+        name: Option<&str>,
+        output: &str,
+        shrink: bool,
+        timeout: Duration,
+    ) -> Caught;
+
+    /// The tests that cover a mutant of `function`, in the order its card lists them.
+    fn listed(&self, function: &Function<Self>, tests: &mut [String]);
+
+    /// What suggests a test for a missed mutant, when the run looks for one.
+    fn suggester<'a>(
+        &'a self,
+        _project: &Project<Self>,
+        _found: &'a Crate<Self>,
+        _built: &'a Built<Self::Artifact, Self::BuildExt>,
+        _options: &Options<Self::Own>,
+    ) -> Option<Suggester<'a>> {
+        None
+    }
+
+    /// What the edition knows of the run: built as `built` says, or not built at all.
+    fn run_ext(
+        &self,
+        toolchain: String,
+        built: Option<&Self::BuildExt>,
+        own: &Self::Own,
+    ) -> Self::Run;
+}
+
+/// Whether `--exclude-tests` leaves a test out: one of `left_out` is its name as a run shows it
+/// (`pricing::tests::big_orders`), or a module above it (`pricing::tests`), which leaves out every
+/// test in it, as a class named to the Java edition leaves out its methods.
+pub fn leaves_out<E: Configuring>(left_out: &[LeftOut], test: &str) -> bool {
+    left_out.iter().any(|name| names::<E>(&name.test, test))
+}
+
+/// Whether the name `given` is `test`, or a module above it: the one rule for what a name leaves
+/// out, wherever a run leaves tests out.
+fn names<E: Configuring>(given: &str, test: &str) -> bool {
+    test.strip_prefix(given)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(<E as Configuring>::SEPARATOR))
+}
+
+/// The tests the run leaves out, each checked against `tests`, every test the project has by the
+/// name a run shows, run or skipped (decision 28): one that names none of them left nothing out,
+/// and gets the test or module it's close to, if one is.
+pub fn checked<E: Configuring>(left_out: &[LeftOut], tests: &BTreeSet<String>) -> Vec<LeftOut> {
+    left_out
+        .iter()
+        .map(|name| {
+            if tests.iter().any(|test| names::<E>(&name.test, test)) {
+                return name.clone();
+            }
+            let forms = named::<E>(tests);
+            LeftOut {
+                matched: false,
+                maybe: crate::similar::closest(&name.test, forms.iter().map(String::as_str))
+                    .map(str::to_string),
+                ..name.clone()
+            }
+        })
+        .collect()
+}
+
+/// Every name that leaves out some of `tests`: each test, and each module above one.
+fn named<E: Configuring>(tests: &BTreeSet<String>) -> BTreeSet<String> {
+    let mut forms = BTreeSet::new();
+    for test in tests {
+        let mut module = test.as_str();
+        forms.insert(test.clone());
+        while let Some((above, _)) = module.rsplit_once(<E as Configuring>::SEPARATOR) {
+            forms.insert(above.to_string());
+            module = above;
+        }
+    }
+    forms
+}
+
+/// What the coverage pass found for one test.
+#[derive(Clone, Debug, Default)]
+pub struct Reach {
+    /// How long its recorded run took.
+    pub took: Duration,
+    /// How long it took run plainly, with nothing recorded, when recording cost it enough to be
+    /// run again ([`crate::limits`]).
+    pub plain: Option<Duration>,
+    /// Whether it made so many calls that recording them cost it time: the switch's line `b`.
+    pub busy: bool,
+    pub hits: BTreeSet<u32>,
+    /// Function ordinal → parameter → values.
+    pub seen: BTreeMap<u32, BTreeMap<String, BTreeSet<i128>>>,
+}
+
+impl Reach {
+    /// The test's own time: run plainly, or its recorded run when that was short.
+    pub fn own(&self) -> Duration {
+        self.plain.unwrap_or(self.took)
+    }
+}
+
+/// The run's start: when, by the clock that measures it, the time of day and the wall's.
+type Began = (Instant, Option<String>, std::time::SystemTime);
+
+/// A run of `project`'s mutants, as `options` asks, telling `progress` as it goes.
+pub fn run<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    options: &Options<E::Own>,
+    progress: &(dyn Fn(Progress<E>) + Sync),
+) -> Result<Report<E>, Failure> {
+    let began = (Instant::now(), clock(), std::time::SystemTime::now());
+    run_from(edition, project, options, progress, began, true)
+}
+
+/// A run, from `began`. With `judge`, once the build is made, its own record of what it compiled
+/// is held to what the mutants were found with, and when it leaves out code that was mutated, the
+/// run starts again with it ([`Running::judge`]).
+fn run_from<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    options: &Options<E::Own>,
+    progress: &(dyn Fn(Progress<E>) + Sync),
+    began: Began,
+    judge: bool,
+) -> Result<Report<E>, Failure> {
+    let (started, started_at, started_wall) = began.clone();
+    let judged = edition.judged(project);
+    let (mut found, stale_ignores) = find_for_run(edition, project, options)?;
+    let chosen: BTreeSet<&str> = found
+        .mutants
+        .iter()
+        .filter(|m| options.only.is_empty() || options.only.contains(&m.id))
+        .filter(|m| options.among.as_ref().is_none_or(|ids| ids.contains(&m.id)))
+        .filter(|m| {
+            options
+                .since
+                .as_ref()
+                .is_none_or(|changed| changed.touches(&project.workspace.join(&m.file), m.line))
+        })
+        // A twin doesn't run: the mutant it's the same as runs for it.
+        .flat_map(|m| std::iter::once(m.id.as_str()).chain(crate::sites::partner_of(m)))
+        .collect();
+    let selected: BTreeSet<usize> = found
+        .mutants
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| chosen.contains(m.id.as_str()))
+        .filter(|(_, m)| options.shard.is_none_or(|shard| shard.holds(&m.id)))
+        .map(|(index, _)| index)
+        .collect();
+    let scope = options.since.as_ref().map(|changed| {
+        let ours: Vec<usize> = found
+            .files
+            .iter()
+            .filter_map(|file| {
+                let path = std::fs::canonicalize(project.workspace.join(&file.path)).ok()?;
+                changed.lines.get(&path).map(|lines| lines.len())
+            })
+            .collect();
+        Scope {
+            since: changed.since.clone(),
+            lines: ours.iter().sum(),
+            files: ours.len(),
+        }
+    });
+    if !options.only.is_empty() {
+        for id in &options.only {
+            if !found.mutants.iter().any(|m| &m.id == id) {
+                return Err(not_a_mutant(id, &project.package, &project.given, &found));
+            }
+        }
+    }
+    // A skipped mutant isn't built or run: it's there for its id and its reason.
+    let live: BTreeSet<usize> = selected
+        .iter()
+        .copied()
+        .filter(|&m| found.mutants[m].skipped.is_none())
+        .collect();
+    // In an audit, an arid mutant is built and run too, as if it weren't skipped, on the side.
+    let audited: BTreeSet<usize> = selected
+        .iter()
+        .copied()
+        .filter(|&m| options.audit_arid && is_arid(&found.mutants[m]))
+        .collect();
+    let unskipped = (!audited.is_empty()).then(|| {
+        let mut unskipped = found.clone();
+        for &m in &audited {
+            unskipped.mutants[m].skipped = None;
+        }
+        unskipped
+    });
+    let built_set: BTreeSet<usize> = live.union(&audited).copied().collect();
+    // With no mutant to run, a build and a pass of every test would take minutes to measure
+    // nothing.
+    if built_set.is_empty() && !options.force_coverage {
+        progress(Progress::NothingToRun);
+        let unbuilt = Unbuilt {
+            started,
+            started_at,
+            started_wall,
+            stale_ignores,
+            scope,
+        };
+        return Ok(nothing_to_run(
+            edition, project, options, found, &selected, unbuilt,
+        ));
+    }
+    let recorders: BTreeSet<usize> = selected
+        .iter()
+        .map(|&m| found.mutants[m].function)
+        .collect();
+    progress(Progress::Building {
+        mutants: selected.len(),
+    });
+    let building = Instant::now();
+    let compiling = |building: Building| progress(Progress::Compiling(building));
+    let mut built = edition.build(project, &found, &built_set, &recorders, &compiling)?;
+    if judge {
+        let rebuild = || edition.build(project, &found, &built_set, &recorders, &compiling);
+        let refind = || find_for_run(edition, project, options).map(|(found, _)| found);
+        match edition.judge(
+            project,
+            judged.as_deref(),
+            &found,
+            &mut built,
+            &rebuild,
+            &refind,
+        )? {
+            Judgement::Again => return run_from(edition, project, options, progress, began, false),
+            Judgement::Recounted(not_built) => found.not_built = not_built,
+            Judgement::Kept => {}
+        }
+    }
+    let build_took = building.elapsed();
+    let steps: Vec<&str> = built.rounds.iter().map(|round| round.phase).collect();
+    progress(Progress::Built {
+        mutants: selected.len(),
+        took: build_took,
+        rounds: &steps,
+        withdrawn: built.unviable.len(),
+        profile: E::profile(&built.ext),
+        properties: edition.properties(project),
+    });
+    let cwd = project.copy_dir().join(&project.package_dir);
+    let mut listed = edition.list(&built.artifacts, &cwd)?;
+    if listed.is_empty() {
+        let ignored = edition.names(&built.artifacts, &cwd)?.ignored.len();
+        if ignored > 0 {
+            return Err(edition.no_tests_ran(project, ignored));
+        }
+    }
+    // Each name checked against the tests first, so one that leaves out nothing is said.
+    let left_out = left_out_checked(
+        edition,
+        &options.exclude_tests,
+        &listed,
+        &built.artifacts,
+        &cwd,
+    )?;
+    // Left out before the coverage pass, so a test that can't run here never runs: what only it
+    // reaches is not covered.
+    listed.retain(|test| !leaves_out::<E>(&options.exclude_tests, &test.display));
+    let setup = started.elapsed();
+
+    let coverage_started = Instant::now();
+    let covered = coverage(
+        edition,
+        project,
+        &built.artifacts,
+        &listed,
+        options.workers,
+        progress,
+    )?;
+    let flaky: Vec<Flaky> = covered
+        .flaky
+        .iter()
+        .map(|&index| {
+            flaky_evidence(
+                edition,
+                project,
+                &found,
+                &built.artifacts,
+                &listed[index],
+                &covered.reach[index],
+            )
+        })
+        .collect();
+    let (tests, reach) = steady(listed, covered);
+    // Only a run of every mutant: tests that reach none of some of them can be the honest answer.
+    let whole = !options.partial()
+        && options.since.is_none()
+        && options.shard.is_none_or(|shard| shard.of == 1);
+    let with_mutants: BTreeSet<usize> = live
+        .iter()
+        .filter(|mutant| !built.unviable.contains_key(mutant))
+        .map(|&mutant| found.mutants[mutant].function)
+        .collect();
+    let recorded_nothing = reach.iter().all(|reached| reached.hits.is_empty());
+    if whole && !tests.is_empty() && !with_mutants.is_empty() && recorded_nothing {
+        return Err(edition.nothing_covered(project, tests.len(), with_mutants.len()));
+    }
+    let coverage_took = coverage_started.elapsed();
+    let toolchain = edition.toolchain();
+    let order: Vec<usize> = selected.iter().copied().collect();
+    // No more workers than mutants, as the Java edition starts them: `--only` on one is one.
+    let workers = options.workers.min(order.len().max(1));
+    let limits = limits_for(edition, workers, options, &reach);
+    let first = first_at_site(&found, &built_set, &built.unviable);
+    let sites_measured = measured(&found, &built_set, &built.unviable, &tests, &reach, false);
+    let costs: Vec<Cost> = order
+        .iter()
+        .map(|&mutant| {
+            cost(
+                &found,
+                mutant,
+                first[mutant],
+                (&built.unviable, &limits),
+                &tests,
+                &reach,
+            )
+        })
+        .collect();
+    progress(Progress::Covered {
+        tests: tests.len(),
+        toolchain: &toolchain,
+        took: coverage_took,
+        mutants: selected.len(),
+        flaky: flaky.len(),
+        cost: costs.iter().map(|cost| cost.expected).sum(),
+    });
+
+    let mutants_started = Instant::now();
+    let suggester = edition.suggester(project, &found, &built, options);
+    let files = Files::new(&found, &order);
+    let indexed: Vec<(usize, &Cost)> = order.iter().copied().zip(&costs).collect();
+    let suite = Suite {
+        edition,
+        artifacts: &built.artifacts,
+        unviable: &built.unviable,
+        tests: &tests,
+        reach: &reach,
+        cwd: &cwd,
+        catches: options.catches,
+        watched: &options.history.watched,
+        shrink: !options.only.is_empty(),
+        limits,
+    };
+    let ran = parallel_on(&indexed, workers, |worker, &(mutant, cost)| {
+        if cost.expected > Duration::ZERO {
+            progress(Progress::MutantStarted {
+                worker,
+                found: &found,
+                mutant,
+                expected: cost.expected,
+                slow: cost.slow,
+                limit: cost.limit,
+                tests: cost.tests,
+            });
+        }
+        files.started(&found, mutant);
+        let result = with_suggestion(
+            suggester.as_ref(),
+            result(&found, mutant, first[mutant], &suite),
+        );
+        files.finished(
+            (&found, project),
+            &result,
+            (worker, cost.expected),
+            progress,
+        );
+        let audit = unskipped
+            .as_ref()
+            .filter(|_| audited.contains(&mutant))
+            .map(|unskipped| self::result(unskipped, mutant, first[mutant], &suite));
+        (result, audit)
+    });
+    let (mut results, audited): (Vec<MutantResult>, Vec<Option<MutantResult>>) =
+        ran.into_iter().unzip();
+    let audited: Vec<MutantResult> = audited.into_iter().flatten().collect();
+    let mutants_took = mutants_started.elapsed();
+    progress(Progress::Ran { took: mutants_took });
+    // Each catch checked on the code as it is, once the mutants have run: the checking phase.
+    let checking_started = Instant::now();
+    progress(Progress::Checking { done: 0, total: 0 });
+    let runs = BuildRuns {
+        suite: &suite,
+        suggester: suggester.as_ref(),
+        found: &found,
+        first: &first,
+        workers: options.workers,
+    };
+    let mut guarded = crate::guard::check(&mut results, &runs);
+    let likely_flaky = crate::likely::check(
+        &mut results,
+        &mut guarded,
+        &options.history,
+        &runs,
+        &|mutant| found.mutants[mutant].id.clone(),
+    );
+    let mut flaky = flaky;
+    flaky.extend(guarded.failing_alone.iter().filter_map(|failing| {
+        let index = tests.iter().position(|test| &test.display == failing)?;
+        let mut evidence = flaky_evidence(
+            edition,
+            project,
+            &found,
+            &built.artifacts,
+            &tests[index],
+            &reach[index],
+        );
+        evidence.fails_alone = true;
+        Some(evidence)
+    }));
+    let revised: BTreeMap<usize, MutantResult> = guarded
+        .first
+        .into_iter()
+        .map(|(index, first)| (results[index].mutant, first))
+        .collect();
+    let missed = results
+        .iter()
+        .filter(|r| r.status == Status::Survived)
+        .count();
+    let checking_took = checking_started.elapsed();
+    progress(Progress::Checked {
+        missed,
+        took: checking_took,
+        found: results
+            .iter()
+            .filter(|r| r.status == Status::Survived && r.suggestion.is_some())
+            .count(),
+    });
+    // As the Java edition's summary has it: the time after the mutants, when there was a miss to
+    // say it about.
+    let checking = (missed > 0).then_some(checking_took);
+    // The tests run against mutants; the coverage pass's runs aren't counted, as in the Java
+    // edition, so the count compares with running every test on every mutant.
+    let test_runs = results
+        .iter()
+        .chain(revised.values())
+        .map(|r| r.tests_run)
+        .sum::<usize>();
+    // The suggester borrows the mutants the report takes.
+    drop(suggester);
+    let took = started.elapsed();
+    let ext = edition.run_ext(toolchain, Some(&built.ext), &options.own);
+    Ok(Report {
+        project: project.clone(),
+        found,
+        results,
+        tests: tests.len(),
+        test_runs,
+        rounds: built.rounds.len(),
+        workers,
+        threshold: options.threshold,
+        setup,
+        build: build_took,
+        coverage: coverage_took,
+        mutants: mutants_took,
+        checking,
+        reporting: None,
+        streamed: false,
+        took,
+        slept: crate::slept::since(started_wall, took),
+        started_at,
+        started: started_wall,
+        reports: Vec::new(),
+        written: Vec::new(),
+        pages: None,
+        stale_ignores,
+        scope,
+        flaky,
+        revised,
+        likely_flaky,
+        watched: Vec::new(),
+        share: None,
+        operators: options.operators.clone(),
+        comparison: None,
+        fail_on_new: None,
+        built: true,
+        only: options.partial(),
+        at: Vec::new(),
+        audited,
+        left_out,
+        measured: sites_measured,
+        ext,
+    })
+}
+
+/// The tests the run leaves out, checked against the tests listed; only when one names none of
+/// them are the skipped tests listed too, as a name for one leaves out what it names.
+fn left_out_checked<E: Running>(
+    edition: &E,
+    left_out: &[LeftOut],
+    listed: &[Test],
+    artifacts: &[E::Artifact],
+    cwd: &Path,
+) -> Result<Vec<LeftOut>, Failure> {
+    let run: BTreeSet<String> = listed.iter().map(|test| test.display.clone()).collect();
+    let checked = checked::<E>(left_out, &run);
+    if checked.iter().all(|name| name.matched) {
+        return Ok(checked);
+    }
+    let names = edition.names(artifacts, cwd)?;
+    let every: BTreeSet<String> = names.run.union(&names.ignored).cloned().collect();
+    Ok(self::checked::<E>(left_out, &every))
+}
+
+/// The tests the coverage pass found steady, with what each reaches. A flaky test left in would
+/// fail at random against mutants too, and its failures would count as catches it never made.
+fn steady(listed: Vec<Test>, covered: Covered) -> (Vec<Test>, Vec<Reach>) {
+    listed
+        .into_iter()
+        .zip(covered.reach)
+        .enumerate()
+        .filter(|(index, _)| !covered.flaky.contains(index))
+        .map(|(_, kept)| kept)
+        .unzip()
+}
+
+/// `mutants --estimate`: builds every mutant `options.operators` make, runs the coverage pass
+/// over every test, and gives what a mutant at each site is expected to take, as
+/// [`measured`] has it.
+pub fn estimate<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    options: &Options<E::Own>,
+    progress: &(dyn Fn(Progress<E>) + Sync),
+) -> Result<BTreeMap<String, Duration>, Failure> {
+    estimate_from(edition, project, options, progress, true)
+}
+
+fn estimate_from<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    options: &Options<E::Own>,
+    progress: &(dyn Fn(Progress<E>) + Sync),
+    judge: bool,
+) -> Result<BTreeMap<String, Duration>, Failure> {
+    let judged = edition.judged(project);
+    let (found, _) = find_for_run(edition, project, options)?;
+    // A skipped mutant isn't built or run, so it costs nothing and its site needn't be measured.
+    let live: BTreeSet<usize> = (0..found.mutants.len())
+        .filter(|&m| found.mutants[m].skipped.is_none())
+        .collect();
+    if live.is_empty() {
+        progress(Progress::NothingToRun);
+        return Ok(BTreeMap::new());
+    }
+    progress(Progress::Building {
+        mutants: live.len(),
+    });
+    let building = Instant::now();
+    // No recorder or probe: the pass measures only where each test goes, not what it passes.
+    let none = BTreeSet::new();
+    let compiling = |building: Building| progress(Progress::Compiling(building));
+    let mut built = edition.build(project, &found, &live, &none, &compiling)?;
+    if judge {
+        let rebuild = || edition.build(project, &found, &live, &none, &compiling);
+        let refind = || find_for_run(edition, project, options).map(|(found, _)| found);
+        let judgement = edition.judge(
+            project,
+            judged.as_deref(),
+            &found,
+            &mut built,
+            &rebuild,
+            &refind,
+        )?;
+        if matches!(judgement, Judgement::Again) {
+            return estimate_from(edition, project, options, progress, false);
+        }
+    }
+    let steps: Vec<&str> = built.rounds.iter().map(|round| round.phase).collect();
+    progress(Progress::Built {
+        mutants: live.len(),
+        took: building.elapsed(),
+        rounds: &steps,
+        withdrawn: built.unviable.len(),
+        profile: E::profile(&built.ext),
+        properties: edition.properties(project),
+    });
+    let cwd = project.copy_dir().join(&project.package_dir);
+    let listed = edition.list(&built.artifacts, &cwd)?;
+    let covering = Instant::now();
+    let covered = coverage(
+        edition,
+        project,
+        &built.artifacts,
+        &listed,
+        options.workers,
+        progress,
+    )?;
+    let flaky = covered.flaky.len();
+    let (tests, reach) = steady(listed, covered);
+    let sites = measured(&found, &live, &built.unviable, &tests, &reach, true);
+    let first = first_at_site(&found, &live, &built.unviable);
+    let limits = limits_for(edition, options.workers, options, &reach);
+    progress(Progress::Covered {
+        tests: tests.len(),
+        toolchain: &edition.toolchain(),
+        took: covering.elapsed(),
+        mutants: live.len(),
+        flaky,
+        cost: live
+            .iter()
+            .map(|&m| {
+                let at = (&built.unviable, &limits);
+                cost(&found, m, first[m], at, &tests, &reach).expected
+            })
+            .sum(),
+    });
+    Ok(sites)
+}
+
+/// Whether one of mutastic's arid rules, or an ignore as arid, skipped the mutant: what an audit
+/// runs anyway, as the Java edition's does.
+fn is_arid(mutant: &Mutant) -> bool {
+    mutant
+        .skipped
+        .as_deref()
+        .is_some_and(|reason| reason.starts_with("arid:"))
+}
+
+/// What a run knows before its build: when it started, the ignores that no longer hold, and the
+/// change it's scoped to.
+struct Unbuilt {
+    started: Instant,
+    started_at: Option<String>,
+    started_wall: std::time::SystemTime,
+    stale_ignores: Vec<String>,
+    scope: Option<Scope>,
+}
+
+/// A skipped mutant's result: ignored, for `reason`, with nothing run.
+fn skipped(index: usize, reason: String) -> MutantResult {
+    MutantResult {
+        mutant: index,
+        status: Status::Ignored,
+        reason: Some(reason),
+        covered_by: Vec::new(),
+        killed_by: None,
+        killed_with: None,
+        killed_input: None,
+        killed_by_all: Vec::new(),
+        unconfirmed: None,
+        failure_origin: None,
+        false_catch_by: None,
+        flaky_catch_by: None,
+        tests_run: 0,
+        took: Duration::ZERO,
+        inputs: BTreeMap::new(),
+        suggestion: None,
+        by_assertion: false,
+    }
+}
+
+/// The report of a run with no mutant to run: the skipped mutants it selected, with their ids and
+/// reasons, and no build, test or score.
+fn nothing_to_run<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    options: &Options<E::Own>,
+    found: Crate<E>,
+    selected: &BTreeSet<usize>,
+    unbuilt: Unbuilt,
+) -> Report<E> {
+    let results = selected
+        .iter()
+        .filter_map(|&index| Some(skipped(index, found.mutants[index].skipped.clone()?)))
+        .collect();
+    let setup = unbuilt.started.elapsed();
+    Report {
+        project: project.clone(),
+        found,
+        results,
+        tests: 0,
+        test_runs: 0,
+        rounds: 0,
+        workers: options.workers,
+        threshold: options.threshold,
+        setup,
+        build: Duration::ZERO,
+        coverage: Duration::ZERO,
+        mutants: Duration::ZERO,
+        checking: None,
+        reporting: None,
+        streamed: false,
+        took: setup,
+        slept: crate::slept::since(unbuilt.started_wall, setup),
+        started_at: unbuilt.started_at,
+        started: unbuilt.started_wall,
+        reports: Vec::new(),
+        written: Vec::new(),
+        pages: None,
+        stale_ignores: unbuilt.stale_ignores,
+        scope: unbuilt.scope,
+        flaky: Vec::new(),
+        revised: BTreeMap::new(),
+        likely_flaky: Vec::new(),
+        watched: Vec::new(),
+        share: None,
+        operators: options.operators.clone(),
+        comparison: None,
+        fail_on_new: None,
+        built: false,
+        only: options.partial(),
+        at: Vec::new(),
+        audited: Vec::new(),
+        left_out: options.exclude_tests.clone(),
+        measured: BTreeMap::new(),
+        ext: edition.run_ext(edition.toolchain(), None, &options.own),
+    }
+}
+
+/// The mutants a run finds, with what the project decided not to test skipped, and the ids of
+/// the ignores that no longer hold. An id names its mutant whatever was chosen when it was shown,
+/// so `--only` and `verify` look among them all.
+pub fn find_for_run<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    options: &Options<E::Own>,
+) -> Result<(Crate<E>, Vec<String>), Failure> {
+    let mut found = if options.only.is_empty() {
+        edition.find(project, &options.operators, &options.own)
+    } else {
+        edition.find_all(project)
+    };
+    let stale_ignores = apply_ignores(project, &mut found)?;
+    apply_rules(edition, project, &options.rules, &mut found);
+    Ok((found, stale_ignores))
+}
+
+/// What a flaky test reaches that varies from run to run: in the functions with mutants it ran,
+/// and in its own code.
+fn flaky_evidence<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    found: &Crate<E>,
+    artifacts: &[E::Artifact],
+    test: &Test,
+    reach: &Reach,
+) -> Flaky {
+    let mut reached: BTreeSet<usize> = reach
+        .hits
+        .iter()
+        .filter_map(|&hit| found.mutants.iter().find(|m| m.ordinal == hit))
+        .map(|mutant| mutant.function)
+        .collect();
+    reached.extend(
+        reach
+            .seen
+            .keys()
+            .filter_map(|&ordinal| found.functions.iter().position(|f| f.ordinal == ordinal)),
+    );
+    edition.flaky(project, found, &artifacts[test.artifact], test, &reached)
+}
+
+/// Skips each mutant the project decided not to test, in `.mutastic/ignores.yaml`, while its line
+/// is as it was when decided; gives the ids of those whose line has changed, which run again. A
+/// mutant a filter already skips keeps the filter's reason.
+pub fn apply_ignores<X: crate::edition::Extension>(
+    project: &Project<X>,
+    found: &mut Crate<X>,
+) -> Result<Vec<String>, Failure> {
+    let mut stale = Vec::new();
+    for ignore in crate::ignores::read(Path::new(&project.given))? {
+        let Some(index) = found.mutants.iter().position(|m| m.id == ignore.id) else {
+            continue;
+        };
+        let line = source_line(found, index);
+        if !ignore.holds_for(&line) {
+            stale.push(ignore.id);
+            continue;
+        }
+        // An ignore of a twin, kept maybe from before mutastic knew the two are the same, is the
+        // decision of the mutant that runs for it.
+        let partner = crate::sites::partner_of(&found.mutants[index])
+            .and_then(|partner| found.mutants.iter().position(|m| m.id == partner));
+        let mutant = &mut found.mutants[partner.unwrap_or(index)];
+        if mutant.skipped.is_none() {
+            mutant.skipped = Some(ignore.skip_reason());
+        }
+    }
+    Ok(stale)
+}
+
+/// Skips the mutants in code a `skip:` rule of `mutastic.yaml` covers, with its reason, and the
+/// calls an `output:` rule names, as [`apply_rules_with`] does, with the edition's paths and calls.
+pub fn apply_rules<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    rules: &[Rule],
+    found: &mut Crate<E>,
+) {
+    apply_rules_with(
+        rules,
+        found,
+        &|path| edition.rule_paths(project, path),
+        &|mutant, statement| edition.output_call(mutant, statement),
+    );
+}
+
+/// The call a removed statement starts by making, as [`Running::output_call`] reads it.
+pub type OutputCall<'a> = &'a dyn for<'t> Fn(&Mutant, &'t str) -> Option<&'t str>;
+
+/// Skips the mutants in code a `skip:` rule of `mutastic.yaml` covers, with its reason. A mutant
+/// something else already skips keeps that reason, except that a `mutate:` rule takes back an arid
+/// skip, as in the Java edition: the project says that output is a contract. With an `arid:` list,
+/// it takes back only the skips of the arid rules it names. A rule names a function by any of
+/// the paths `paths` gives for it. First, a statement removed whose call (`output_call`) an
+/// `output:` rule names is skipped as arid with the rule's reason, as an output macro's is with
+/// mutastic's own: `audit::record(&order);`, `metrics::counter!("orders").increment(1);`.
+pub fn apply_rules_with<E: Configuring + crate::edition::Extension>(
+    rules: &[Rule],
+    found: &mut Crate<E>,
+    paths: &dyn Fn(&str) -> Vec<String>,
+    output_call: OutputCall,
+) {
+    own_output::<E>(rules, found, output_call);
+    for index in 0..found.mutants.len() {
+        let path = &found.functions[found.mutants[index].function].path;
+        let named = paths(path);
+        let covers = |rule: &&Rule| named.iter().any(|path| rule.covers::<E>(path));
+        let skip = rules.iter().filter(|rule| rule.skips()).find(covers);
+        let mutant = &mut found.mutants[index];
+        if let Some(reason) = mutant.skipped.as_deref() {
+            if rules
+                .iter()
+                .filter(covers)
+                .any(|rule| rule.brings_back::<E>(reason))
+            {
+                mutant.skipped = None;
+            }
+        }
+        if let (Some(rule), None) = (skip, &mutant.skipped) {
+            mutant.skipped = Some(rule.skip_reason());
+        }
+    }
+}
+
+/// A statement removed whose call an `output:` rule names, skipped as arid with the rule's reason.
+fn own_output<E: Configuring + crate::edition::Extension>(
+    rules: &[Rule],
+    found: &mut Crate<E>,
+    output_call: OutputCall,
+) {
+    if !rules.iter().any(|rule| rule.output) {
+        return;
+    }
+    for mutant in &mut found.mutants {
+        if mutant.skipped.is_some() {
+            continue;
+        }
+        let Some(file) = found.files.iter().find(|file| file.path == mutant.file) else {
+            continue;
+        };
+        let statement = file.text.get(mutant.site.clone()).unwrap_or_default();
+        let Some(path) = output_call(mutant, statement) else {
+            continue;
+        };
+        if let Some(rule) = rules.iter().find(|rule| rule.names_call::<E>(path)) {
+            mutant.skipped = Some(rule.output_reason(path));
+        }
+    }
+}
+
+/// The source line a mutant is on, as written.
+pub fn source_line<X: crate::edition::Extension>(found: &Crate<X>, index: usize) -> String {
+    let mutant = &found.mutants[index];
+    found
+        .files
+        .iter()
+        .find(|file| file.path == mutant.file)
+        .and_then(|file| file.text.lines().nth(mutant.line - 1))
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Each source file's mutants still running, and the results of those done, so a file's line can
+/// be shown the moment its last mutant finishes.
+pub struct Files {
+    state: std::sync::Mutex<BTreeMap<PathBuf, FileState>>,
+}
+
+/// A file's mutants still to finish, the results of those done, and when its first started.
+#[derive(Default)]
+struct FileState {
+    left: usize,
+    done: Vec<MutantResult>,
+    first: Option<Instant>,
+}
+
+impl Files {
+    pub fn new<X: crate::edition::Extension>(found: &Crate<X>, order: &[usize]) -> Files {
+        let mut state: BTreeMap<PathBuf, FileState> = BTreeMap::new();
+        for &index in order {
+            state
+                .entry(found.mutants[index].file.clone())
+                .or_default()
+                .left += 1;
+        }
+        Files {
+            state: std::sync::Mutex::new(state),
+        }
+    }
+
+    /// Notes when a file's first mutant starts, so its line says how long the file took, not the
+    /// sum of its mutants' times across the workers.
+    pub fn started<X: crate::edition::Extension>(&self, found: &Crate<X>, mutant: usize) {
+        if let Ok(mut state) = self.state.lock() {
+            if let Some(file) = state.get_mut(&found.mutants[mutant].file) {
+                file.first.get_or_insert_with(Instant::now);
+            }
+        }
+    }
+
+    /// Records `result`, and tells `progress` when it was its file's last. The lock is held while
+    /// it's told, so two files' lines never interleave.
+    pub fn finished<X: crate::edition::Extension>(
+        &self,
+        (found, project): (&Crate<X>, &Project<X>),
+        result: &MutantResult,
+        (worker, cost): (usize, Duration),
+        progress: &(dyn Fn(Progress<X>) + Sync),
+    ) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        let Some(file) = state.get_mut(&found.mutants[result.mutant].file) else {
+            return;
+        };
+        file.done.push(result.clone());
+        file.left -= 1;
+        progress(Progress::MutantFinished {
+            result,
+            found,
+            project,
+            worker,
+            cost,
+        });
+        if file.left == 0 {
+            file.done.sort_by_key(|r| r.mutant);
+            let summed = || file.done.iter().map(|r| r.took).sum();
+            progress(Progress::FileFinished {
+                found,
+                results: &file.done,
+                took: file.first.map_or_else(summed, |first| first.elapsed()),
+            });
+        }
+    }
+}
+
+/// The local time of day, `15:04:05`, from `date`: reading the local clock otherwise takes either
+/// unsafe code, which mutastic forbids, or a dependency for one line of the summary.
+pub fn clock() -> Option<String> {
+    let output = std::process::Command::new("date")
+        .arg("+%H:%M:%S")
+        .output()
+        .ok()?;
+    let time = String::from_utf8(output.stdout).ok()?.trim().to_string();
+    (output.status.success() && time.len() == 8).then_some(time)
+}
+
+/// What the coverage pass found: each test's reach, and which tests are flaky.
+struct Covered {
+    reach: Vec<Reach>,
+    /// Indexes of the tests that failed, then passed when run again on their own.
+    flaky: Vec<usize>,
+}
+
+/// How many times a test that fails in the coverage pass runs again on its own before it's taken
+/// to fail every time.
+pub const RERUNS: usize = 3;
+
+/// Runs each test alone, with the switches recording which sites it reaches and the whole
+/// numbers each function was called with, and again plainly, for its own time, when recording
+/// cost it time ([`crate::limits`]). A test that fails runs again on its own, up to [`RERUNS`]
+/// times: one that passes is flaky, and left out of the run, as in the Java edition. One that
+/// fails every time stops the run, since a test that fails with no mutant in would look as if it
+/// caught every mutant it met.
+fn coverage<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    artifacts: &[E::Artifact],
+    tests: &[Test],
+    workers: usize,
+    progress: &(dyn Fn(Progress<E>) + Sync),
+) -> Result<Covered, Failure> {
+    let dir = project.mutastic_dir().join("coverage");
+    std::fs::create_dir_all(&dir).map_err(|error| {
+        crate::failure::disk(format!("couldn't make {}: {error}", dir.display()))
+    })?;
+    let cwd = project.copy_dir().join(&project.package_dir);
+    let cover = |index: usize, test: &Test| {
+        let file: PathBuf = dir.join(format!("{index}.cov"));
+        let _ = std::fs::remove_file(&file);
+        let outcome = edition.run(
+            &artifacts[test.artifact],
+            &cwd,
+            &[&test.name],
+            Switches::Recording(&file),
+            Duration::from_secs(300),
+        );
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let mut reach = read_reach(&text);
+        if outcome.passed && reach.busy && outcome.took >= crate::limits::PLAIN_FROM {
+            reach.plain = plain_time(edition, &artifacts[test.artifact], &cwd, test, outcome.took);
+        }
+        (outcome, reach)
+    };
+    let indexed: Vec<(usize, &Test)> = tests.iter().enumerate().collect();
+    let tested = AtomicUsize::new(0);
+    progress(Progress::Tested {
+        done: 0,
+        total: tests.len(),
+    });
+    let mut reached = parallel_on(&indexed, workers, |worker, &(index, test)| {
+        progress(Progress::TestStarted {
+            worker,
+            name: &test.display,
+        });
+        let covered = cover(index, test);
+        progress(Progress::Tested {
+            done: tested.fetch_add(1, Ordering::Relaxed) + 1,
+            total: tests.len(),
+        });
+        covered
+    });
+    let mut flaky = Vec::new();
+    let mut failing = Vec::new();
+    for (index, test) in tests.iter().enumerate() {
+        if reached[index].0.passed {
+            continue;
+        }
+        for _ in 0..RERUNS {
+            reached[index] = cover(index, test);
+            if reached[index].0.passed {
+                break;
+            }
+        }
+        if reached[index].0.passed {
+            flaky.push(index);
+        } else {
+            failing.push(index);
+        }
+    }
+    if !failing.is_empty() {
+        let log = project.mutastic_dir().join("tests.log");
+        let output: String = failing
+            .iter()
+            .map(|&index| {
+                let outcome = &reached[index].0;
+                format!(
+                    "── {} ──\n{}{}\n",
+                    tests[index].display, outcome.stdout, outcome.stderr
+                )
+            })
+            .collect();
+        std::fs::write(&log, output).map_err(|error| {
+            crate::failure::disk(format!("couldn't write {}: {error}", log.display()))
+        })?;
+        let named: Vec<(&E::Artifact, &Test, &Outcome)> = failing
+            .iter()
+            .map(|&index| {
+                let test = &tests[index];
+                (&artifacts[test.artifact], test, &reached[index].0)
+            })
+            .collect();
+        return Err(edition.tests_fail(project, &named, &log));
+    }
+    let reach = reached
+        .into_iter()
+        .map(|(outcome, mut found)| {
+            found.took = outcome.took;
+            found
+        })
+        .collect();
+    Ok(Covered { reach, flaky })
+}
+
+/// How long `test` takes run plainly, with no mutant in and nothing recorded: none when it doesn't
+/// pass that way in twice its recorded time and ten seconds, and the recorded time stands.
+fn plain_time<E: Running>(
+    edition: &E,
+    artifact: &E::Artifact,
+    cwd: &Path,
+    test: &Test,
+    recorded: Duration,
+) -> Option<Duration> {
+    let limit = recorded * 2 + Duration::from_secs(10);
+    let outcome = edition.run(artifact, cwd, &[&test.name], Switches::Off, limit);
+    outcome.passed.then_some(outcome.took.min(recorded))
+}
+
+/// What the switches recorded of one test's run, a line each: `h` and a site reached, `s`, a
+/// function and the whole numbers it was called with, `name=value`, and `b` when the calls were
+/// so many that recording them cost the test time.
+pub fn read_reach(text: &str) -> Reach {
+    let mut reach = Reach::default();
+    for line in text.lines() {
+        let mut words = line.split(' ');
+        match words.next() {
+            Some("b") => reach.busy = true,
+            Some("h") => {
+                if let Some(id) = words.next().and_then(|id| id.parse().ok()) {
+                    reach.hits.insert(id);
+                }
+            }
+            Some("s") => {
+                let Some(function) = words.next().and_then(|f| f.parse().ok()) else {
+                    continue;
+                };
+                let values = reach.seen.entry(function).or_default();
+                for pair in words {
+                    if let Some((name, value)) = pair.split_once('=') {
+                        if let Ok(value) = value.parse() {
+                            values.entry(name.to_string()).or_default().insert(value);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    reach
+}
+
+/// For each mutant, the first live mutant at its site: what the coverage pass records.
+fn first_at_site<X: crate::edition::Extension>(
+    found: &Crate<X>,
+    selected: &BTreeSet<usize>,
+    unviable: &BTreeMap<usize, String>,
+) -> Vec<u32> {
+    let mut first: BTreeMap<(&Path, usize, usize), u32> = BTreeMap::new();
+    for &index in selected {
+        if unviable.contains_key(&index) {
+            continue;
+        }
+        let mutant = &found.mutants[index];
+        let key = (mutant.file.as_path(), mutant.site.start, mutant.site.end);
+        let entry = first.entry(key).or_insert(mutant.ordinal);
+        *entry = (*entry).min(mutant.ordinal);
+    }
+    found
+        .mutants
+        .iter()
+        .map(|m| {
+            first
+                .get(&(m.file.as_path(), m.site.start, m.site.end))
+                .copied()
+                .unwrap_or(m.ordinal)
+        })
+        .collect()
+}
+
+/// What a mutant should take, and when it's slow: its covering tests' own time, and three times
+/// that or half its limit, whichever comes first; and its limit, each artifact's added up, under
+/// the ceiling. One no test reaches, or that isn't run, costs nothing.
+struct Cost {
+    expected: Duration,
+    slow: Duration,
+    limit: Duration,
+    tests: usize,
+}
+
+fn cost<X: crate::edition::Extension>(
+    found: &Crate<X>,
+    index: usize,
+    site: u32,
+    (unviable, limits): (&BTreeMap<usize, String>, &Limits),
+    tests: &[Test],
+    reach: &[Reach],
+) -> Cost {
+    let none = Cost {
+        expected: Duration::ZERO,
+        slow: Duration::ZERO,
+        limit: Duration::ZERO,
+        tests: 0,
+    };
+    let mutant = &found.mutants[index];
+    if mutant.skipped.is_some() || unviable.contains_key(&index) {
+        return none;
+    }
+    let (by_artifact, covering) = covering_time(site, tests, reach);
+    if by_artifact.is_empty() {
+        return none;
+    }
+    let expected: Duration = by_artifact.values().flatten().sum();
+    let limit: Duration = by_artifact
+        .values()
+        .map(|own| limits.group(own.iter().copied(), mutant.near_unsafe.is_some()))
+        .sum::<Duration>()
+        .min(limits.ceiling);
+    Cost {
+        expected,
+        slow: (expected * 3).min(limit / 2),
+        limit,
+        tests: covering,
+    }
+}
+
+/// The own times of the tests that reach `site`, by artifact, and how many there are.
+fn covering_time(
+    site: u32,
+    tests: &[Test],
+    reach: &[Reach],
+) -> (BTreeMap<usize, Vec<Duration>>, usize) {
+    let mut by_artifact: BTreeMap<usize, Vec<Duration>> = BTreeMap::new();
+    let mut covering = 0;
+    for (t, test) in tests.iter().enumerate() {
+        if reach[t].hits.contains(&site) {
+            by_artifact
+                .entry(test.artifact)
+                .or_default()
+                .push(reach[t].own());
+            covering += 1;
+        }
+    }
+    (by_artifact, covering)
+}
+
+/// The run's limits: for `workers` at once, under `timeout-ceiling:` or the one the suite's own
+/// time gives.
+fn limits_for<E: Running>(
+    edition: &E,
+    workers: usize,
+    options: &Options<E::Own>,
+    reach: &[Reach],
+) -> Limits {
+    let suite = reach.iter().map(Reach::own).sum();
+    Limits::new(
+        workers,
+        edition.test_threads(),
+        options.timeout_ceiling,
+        suite,
+    )
+}
+
+/// Where a mutant is, `src/lib.rs:120-131`, by its file and the bytes of its site, as the coverage
+/// pass measures it and the tests' times are kept. Every mutant at one site shares it.
+pub fn site(mutant: &Mutant) -> String {
+    let file: Vec<String> = mutant
+        .file
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    format!(
+        "{}:{}-{}",
+        file.join("/"),
+        mutant.site.start,
+        mutant.site.end
+    )
+}
+
+/// Each site the coverage pass measured ([`site`]), with what a mutant there is expected to take:
+/// the time of the tests that reach it, as [`cost`] has it, zero when none does. Only a site with
+/// a switch built is measured; with `every`, the build had every mutant there is, so a site whose
+/// every mutant didn't compile is measured too, at zero, as no mutant there runs.
+fn measured<X: crate::edition::Extension>(
+    found: &Crate<X>,
+    built_set: &BTreeSet<usize>,
+    unviable: &BTreeMap<usize, String>,
+    tests: &[Test],
+    reach: &[Reach],
+    every: bool,
+) -> BTreeMap<String, Duration> {
+    let first = first_at_site(found, built_set, unviable);
+    let mut sites = BTreeMap::new();
+    for &index in built_set {
+        let mutant = &found.mutants[index];
+        let site = site(mutant);
+        if !unviable.contains_key(&index) {
+            let (by_artifact, _) = covering_time(first[index], tests, reach);
+            sites.insert(site, by_artifact.values().flatten().sum());
+        } else if every {
+            sites.entry(site).or_insert(Duration::ZERO);
+        }
+    }
+    sites
+}
+
+/// What a mutant runs against: the build, the tests the coverage pass kept with what each
+/// reaches, where they run, and how a catch is taken.
+struct Suite<'a, E: Running> {
+    edition: &'a E,
+    artifacts: &'a [E::Artifact],
+    unviable: &'a BTreeMap<usize, String>,
+    tests: &'a [Test],
+    reach: &'a [Reach],
+    cwd: &'a Path,
+    catches: Catches,
+    /// The tests watched since a run named them likely flaky: each catch one makes is confirmed
+    /// [`crate::watch::CONFIRMATIONS`] more times.
+    watched: &'a BTreeSet<String>,
+    /// Whether the input a property caught a mutant with is shrunk, by running that test once
+    /// more with shrinking on: in a run of mutants named by id, whose cards are read one by one.
+    shrink: bool,
+    limits: Limits,
+}
+
+impl<E: Running> Clone for Suite<'_, E> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<E: Running> Copy for Suite<'_, E> {}
+
+fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E>) -> MutantResult {
+    let Suite {
+        edition,
+        artifacts,
+        unviable,
+        tests,
+        reach,
+        cwd,
+        catches,
+        watched,
+        shrink,
+        limits,
+    } = *suite;
+    let mutant = &found.mutants[index];
+    let function = &found.functions[mutant.function];
+    if let Some(reason) = &mutant.skipped {
+        return skipped(index, reason.clone());
+    }
+    let covering: Vec<usize> = (0..tests.len())
+        .filter(|&t| reach[t].hits.contains(&site))
+        .collect();
+    let mut inputs: BTreeMap<String, BTreeSet<i128>> = BTreeMap::new();
+    for &t in &covering {
+        if let Some(seen) = reach[t].seen.get(&function.ordinal) {
+            for (name, values) in seen {
+                inputs.entry(name.clone()).or_default().extend(values);
+            }
+        }
+    }
+    let mut result = MutantResult {
+        status: Status::Survived,
+        reason: None,
+        covered_by: covering.iter().map(|&t| tests[t].display.clone()).collect(),
+        inputs: function
+            .numbers
+            .iter()
+            .filter_map(|(name, _)| {
+                inputs
+                    .get(name)
+                    .map(|values| (name.clone(), values.iter().copied().collect()))
+            })
+            .collect(),
+        ..skipped(index, String::new())
+    };
+    edition.listed(function, &mut result.covered_by);
+    if let Some(error) = unviable.get(&index) {
+        result.status = Status::Ignored;
+        result.reason = Some(format!("unviable: doesn't compile ({error})"));
+        result.covered_by.clear();
+        return result;
+    }
+    if covering.is_empty() {
+        result.status = Status::NoCoverage;
+        return result;
+    }
+    // An artifact at a time, in the edition's order, so the test that catches a mutant is the
+    // same in every run; within one, the covering tests run together.
+    let mut by_artifact: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for &t in &covering {
+        by_artifact.entry(tests[t].artifact).or_default().push(t);
+    }
+    let one_at_a_time = mutant.near_unsafe.is_some();
+    let mut groups: Vec<(Duration, usize, Vec<usize>)> = by_artifact
+        .into_iter()
+        .map(|(artifact, group)| {
+            let own = group.iter().map(|&t| reach[t].own());
+            (limits.group(own, one_at_a_time), artifact, group)
+        })
+        .collect();
+    groups.sort_by_key(|(_, artifact, _)| edition.rank(&artifacts[*artifact]));
+    let started = Instant::now();
+    let live = Switches::Live(mutant.ordinal);
+    let named = |group: &[usize]| {
+        let mut names: Vec<&str> = group.iter().map(|&t| tests[t].name.as_str()).collect();
+        // Near unsafe code, one test at a time: a mutant that corrupts memory mustn't make a
+        // different test fail and take the credit.
+        if mutant.near_unsafe.is_some() {
+            names.push(E::ONE_AT_A_TIME);
+        }
+        names
+    };
+    // Of a group's tests, those among `failures`, as they're listed, not as they finished: the
+    // threads finish in a different order each run.
+    let failing = |group: &[usize], failures: &[String]| -> Vec<&Test> {
+        group
+            .iter()
+            .map(|&t| &tests[t])
+            .filter(|test| failures.contains(&test.name))
+            .collect()
+    };
+    // A group's limit, or what's left under the ceiling when that's less, and whether it is.
+    let under_ceiling = |limit: Duration| {
+        let left = limits.ceiling.saturating_sub(started.elapsed());
+        (limit.min(left), left < limit)
+    };
+    let mut groups = groups.into_iter();
+    for (limit, artifact, group) in groups.by_ref() {
+        let mut names = named(&group);
+        let (timeout, ceilinged) = under_ceiling(limit);
+        let run = |names: &[&str]| edition.run(&artifacts[artifact], cwd, names, live, timeout);
+        let mut outcome: Outcome = run(&names);
+        // Each of the group's tests started in the coverage pass: a run that started none
+        // judged nothing, so the mutant is neither caught nor missed.
+        if outcome.none_started(group.len()) {
+            result.none_started();
+            break;
+        }
+        result.tests_run += group.len();
+        // Code a test ran exited, status 0: the test library passes, so that test didn't catch
+        // it, and the tests that never ran after it run without it.
+        while outcome.exited == Some(0) {
+            let Some(exit) = exiting(edition, &run, &names) else {
+                break;
+            };
+            names.retain(|name| *name != exit.as_str());
+            outcome = if names.iter().any(|name| !name.starts_with("--")) {
+                run(&names)
+            } else {
+                Outcome::passed()
+            };
+        }
+        if outcome.timed_out {
+            result.status = Status::Timeout;
+            if ceilinged {
+                result.reason = Some(crate::limits::ceiling_note(limits.ceiling));
+            }
+            break;
+        }
+        if outcome.passed {
+            continue;
+        }
+        if let Some(code) = outcome.exited {
+            // Code a test ran exited with a status that fails the test library: that test saw
+            // the mutant end the process. Not a crash, and its test is the one that was running.
+            if let Some(exit) = exiting(edition, &run, &names) {
+                result.status = Status::Killed;
+                result.killed_with = Some(format!("exit: {code}"));
+                result.killed_by = group
+                    .iter()
+                    .find(|&&t| tests[t].name == exit)
+                    .map(|&t| tests[t].display.clone())
+                    .or(Some(exit));
+                break;
+            }
+        }
+        if outcome.failed().is_none() {
+            // No test failed: the process died. Run again, one test at a time and uncaptured,
+            // to see how.
+            names.push(E::UNCAPTURED);
+            if mutant.near_unsafe.is_none() {
+                names.push(E::ONE_AT_A_TIME);
+            }
+            let again = edition.run(&artifacts[artifact], cwd, &names, live, timeout);
+            edition.crashed(&mut result, mutant.near_unsafe, &outcome, &again);
+            break;
+        }
+        let failed = failing(&group, &outcome.failures);
+        // The first that failed catches it; with catches confirmed, the first whose failure
+        // repeats when it runs again on its own, and that run's output is its alone.
+        let mut first = 0;
+        let mut alone = None;
+        let confirmations = |test: &Test| {
+            if watched.contains(&test.display) {
+                crate::watch::CONFIRMATIONS
+            } else {
+                usize::from(catches.confirm)
+            }
+        };
+        if failed.iter().any(|test| confirmations(test) > 0) {
+            match repeated(&run, &failed, &confirmations, &mut result.unconfirmed) {
+                Some((at, again)) => {
+                    first = at;
+                    alone = again.filter(|again| again.failed().is_some());
+                }
+                // No catch repeated, and the group's other tests passed: the next group decides.
+                None => continue,
+            }
+        }
+        let output = alone
+            .as_ref()
+            .map_or(&outcome.stdout, |again| &again.stdout);
+        let catcher = failed.get(first).copied();
+        let name = catcher.map(|test| &test.name).or(outcome.failures.first());
+        let caught = edition.caught(
+            &artifacts[artifact],
+            cwd,
+            mutant,
+            name.map(String::as_str),
+            output,
+            shrink,
+            timeout,
+        );
+        result.status = Status::Killed;
+        result.by_assertion = caught.by_assertion;
+        result.killed_with = Some(caught.with);
+        result.killed_input = caught.input;
+        result.failure_origin = caught.origin;
+        result.killed_by = catcher
+            .map(|test| test.display.clone())
+            .or_else(|| outcome.failures.first().cloned());
+        if catches.every {
+            result.killed_by_all = failed[first.min(failed.len())..]
+                .iter()
+                .map(|test| test.display.clone())
+                .collect();
+        }
+        break;
+    }
+    // Every test that catches it, not only the first: the artifacts after the one that caught it
+    // run too, until one doesn't finish. Only a test's catch is added to: a crash names none.
+    let by_a_test = result.status == Status::Killed && result.killed_by.is_some();
+    if catches.every && by_a_test {
+        if result.killed_by_all.is_empty() {
+            result.killed_by_all.extend(result.killed_by.clone());
+        }
+        for (limit, artifact, group) in groups {
+            let (timeout, _) = under_ceiling(limit);
+            let outcome = edition.run(&artifacts[artifact], cwd, &named(&group), live, timeout);
+            let failed = failing(&group, &outcome.failures);
+            if failed.is_empty() && !outcome.passed {
+                break;
+            }
+            result
+                .killed_by_all
+                .extend(failed.iter().map(|test| test.display.clone()));
+        }
+    }
+    result.took = started.elapsed();
+    result
+}
+
+/// The first of `failed` whose failure repeats each time it runs again on its own against the
+/// mutant, as many times as `confirmations` gives it (`--confirm-catches` once; a watched test
+/// [`crate::watch::CONFIRMATIONS`] times; none, and its catch stands): its place among them, and
+/// its last run, if it ran again. A test that passes once didn't catch the mutant: it's
+/// `unconfirmed`, the last such kept, as the Java edition keeps it, and the next one that failed is
+/// tried. A run that fails any other way, or runs out of time, confirms.
+fn repeated(
+    run: &impl Fn(&[&str]) -> Outcome,
+    failed: &[&Test],
+    confirmations: &dyn Fn(&Test) -> usize,
+    unconfirmed: &mut Option<String>,
+) -> Option<(usize, Option<Outcome>)> {
+    'tests: for (at, test) in failed.iter().enumerate() {
+        let mut last = None;
+        for _ in 0..confirmations(test) {
+            let again = run(&[test.name.as_str()]);
+            if again.passed {
+                *unconfirmed = Some(test.display.clone());
+                continue 'tests;
+            }
+            last = Some(again);
+        }
+        return Some((at, last));
+    }
+    None
+}
+
+/// The false-catch guard's runs ([`crate::guard`]), on the run's build and the tests the coverage
+/// pass kept.
+struct BuildRuns<'a, E: Running> {
+    suite: &'a Suite<'a, E>,
+    found: &'a Crate<E>,
+    /// What looks for a test to suggest for a mutant the reruns find missed.
+    suggester: Option<&'a Suggester<'a>>,
+    /// For each mutant, the first live mutant at its site: what the coverage pass recorded.
+    first: &'a [u32],
+    workers: usize,
+}
+
+impl<E: Running> BuildRuns<'_, E> {
+    fn test(&self, display: &str) -> Option<usize> {
+        self.suite
+            .tests
+            .iter()
+            .position(|test| test.display == display)
+    }
+}
+
+impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
+    fn time_of(&self, test: &str) -> Duration {
+        self.test(test)
+            .map_or(Duration::ZERO, |index| self.suite.reach[index].own())
+    }
+
+    /// On its own, with no mutant active, under the time limit a mutant's run of it has. A process
+    /// that couldn't start, or ran out of time, isn't evidence; one that failed or crashed is.
+    fn fails_alone(&self, display: &str) -> bool {
+        let Some(index) = self.test(display) else {
+            return false;
+        };
+        let suite = self.suite;
+        let test = &suite.tests[index];
+        let limit = suite.limits.group([suite.reach[index].own()], true);
+        let outcome = suite.edition.run(
+            &suite.artifacts[test.artifact],
+            suite.cwd,
+            &[&test.name],
+            Switches::Off,
+            limit,
+        );
+        let ran = outcome.failed().is_some() || outcome.failure.as_deref() == Some("crash");
+        !outcome.passed && !outcome.timed_out && ran
+    }
+
+    fn run_again(
+        &self,
+        results: &[MutantResult],
+        indexes: &[usize],
+        left_out: &BTreeSet<String>,
+    ) -> Vec<MutantResult> {
+        let (tests, reach): (Vec<Test>, Vec<Reach>) = self
+            .suite
+            .tests
+            .iter()
+            .zip(self.suite.reach)
+            .filter(|(test, _)| !left_out.contains(&test.display))
+            .map(|(test, reach)| (test.clone(), reach.clone()))
+            .unzip();
+        let mutants: Vec<usize> = indexes.iter().map(|&at| results[at].mutant).collect();
+        let suite = Suite {
+            tests: &tests,
+            reach: &reach,
+            shrink: false,
+            ..*self.suite
+        };
+        parallel(&mutants, self.workers, |&mutant| {
+            let again = result(self.found, mutant, self.first[mutant], &suite);
+            with_suggestion(self.suggester, again)
+        })
+    }
+}
+
+/// `result` with the test that would catch it, when there's one to find.
+fn with_suggestion(suggester: Option<&Suggester>, mut result: MutantResult) -> MutantResult {
+    if let Some(suggester) = suggester {
+        result.suggestion = suggester(&result);
+    }
+    result
+}
+
+/// The test whose code exits the process, found by running `names` again one at a time: `None`
+/// if, run that way, none does.
+fn exiting<E: Running>(
+    edition: &E,
+    run: &impl Fn(&[&str]) -> Outcome,
+    names: &[&str],
+) -> Option<String> {
+    let mut one_at_a_time = names.to_vec();
+    if !one_at_a_time.contains(&E::ONE_AT_A_TIME) {
+        one_at_a_time.push(E::ONE_AT_A_TIME);
+    }
+    let again = run(&one_at_a_time);
+    again.exited.and_then(|_| edition.running(&again.stdout))
+}
+
+/// `id` names no mutant of the project: one a digit or a swap away, if there is one, with the
+/// line corrected to it; else the command that lists them all, without running anything.
+pub fn not_a_mutant<X: crate::edition::Extension>(
+    id: &str,
+    package: &str,
+    dir: &str,
+    found: &Crate<X>,
+) -> Failure {
+    let ids = found.mutants.iter().map(|mutant| mutant.id.as_str());
+    match crate::similar::closest_within(id, ids, 1) {
+        Some(close) => Code::UnknownId
+            .with(format!(
+                "{id} isn't a mutant of {package}. There's one called {close}."
+            ))
+            .correcting(id, close),
+        None => Code::UnknownId.with(format!(
+            "{id} isn't a mutant of {package}. To see its mutants:\n  mutastic mutants {}",
+            mutastic_output::untrusted::shell_word(dir)
+        )),
+    }
+}
+
+/// Runs `work` on each item on `workers` threads, keeping the items' order in the results.
+/// A panic in `work` is the caller's: it's raised again here, never a shorter result.
+pub fn parallel<T: Sync, R: Send>(
+    items: &[T],
+    workers: usize,
+    work: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
+    parallel_on(items, workers, |_, item| work(item))
+}
+
+/// [`parallel`], telling `work` which worker, from 0, runs each item: for a line per worker.
+pub fn parallel_on<T: Sync, R: Send>(
+    items: &[T],
+    workers: usize,
+    work: impl Fn(usize, &T) -> R + Sync,
+) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let (next, work) = (&next, &work);
+    let mut results: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers.max(1))
+            .map(|worker| {
+                scope.spawn(move || {
+                    let mut done = Vec::new();
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(index) else {
+                            break;
+                        };
+                        done.push((index, work(worker, item)));
+                    }
+                    done
+                })
+            })
+            .collect();
+        // A worker that panicked takes its results with it: the run fails, rather than going on as
+        // if those items had never been, which a kept record would then compare against.
+        handles
+            .into_iter()
+            .flat_map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    });
+    results.sort_by_key(|(index, _)| *index);
+    results.into_iter().map(|(_, result)| result).collect()
+}

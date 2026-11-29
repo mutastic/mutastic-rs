@@ -17,7 +17,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use crate::engine::{MutantResult, Status};
+use crate::run::MutantResult;
+use crate::status::Status;
 
 /// What checking the catches found.
 #[derive(Debug, Default)]

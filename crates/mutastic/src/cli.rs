@@ -364,7 +364,7 @@ fn options(parsed: &Parsed, only: Vec<String>) -> Options {
         operators: parsed.operators.clone(),
         threshold: parsed.threshold,
         workers: parsed.workers,
-        unsafe_mode: parsed.own.unsafe_mode,
+        own: parsed.own.unsafe_mode,
         since: None,
         rules: parsed.rules.clone(),
         suggestions: false,

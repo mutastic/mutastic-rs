@@ -26,12 +26,12 @@ pub trait Edition {
 /// add gives `()`, as the core's own tests do.
 pub trait Extension {
     /// Of a function: the Rust edition's, how a test calls it with whole numbers alone.
-    type Function: Clone + std::fmt::Debug;
+    type Function: Clone + std::fmt::Debug + Send + Sync;
     /// Of the project: the Rust edition's, the package as Cargo has it.
-    type Project: Clone + std::fmt::Debug;
+    type Project: Clone + std::fmt::Debug + Send + Sync;
     /// Of a run: the Rust edition's, the compiler's version, the build's profile and how much
     /// unsafe code it mutated.
-    type Run: Clone + std::fmt::Debug;
+    type Run: Clone + std::fmt::Debug + Send + Sync;
 }
 
 impl Extension for () {

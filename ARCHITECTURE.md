@@ -85,11 +85,10 @@ All the code is in `crates/mutastic/src`:
 | `schema` | Writes every mutant into the copy behind a switch, and the switch's runtime |
 | `compile` | Builds the copy, blames compile errors on mutants, withdraws the unviable ones |
 | `wrapper` | mutastic as Cargo's `RUSTC_WORKSPACE_WRAPPER`, adding flags to the user's crate only |
-| `testrun` | Lists and runs libtest binaries' tests, with a time limit, and runs work side by side |
+| `testrun` | Lists and runs libtest binaries' tests, with a time limit |
 | `properties` | Property tests: the frameworks a package uses, the seed and settings each test process gets, the frameworks that can't be seeded, and the input a failing property names |
 | `flaky` | Flaky tests: how many reruns, what a test reaches that varies, and the words for a test that always fails |
-| `guard` | The false-catch guard: each catching test run again on its own after the mutants, and what a test that fails there reached run again without it |
-| `engine` | A run: finds, builds, records coverage, runs each mutant, and decides its status |
+| `engine` | A run, the core's, with what only Rust's knows (`Running for Rust`): Cargo's build and its `cfg`s, libtest's words for one test at a time, what a crash, an exit or a panic means, where a test is written, and the suggested tests |
 | `words` | What a card says: the gap, the change, the inputs seen and the help |
 | `suggest` | Suggested tests: candidate inputs, running the probes, and the test written out |
 | `report` | The formats and report files, the core's (`report`), with the Rust edition's words for them: its operators' docs and arid rules, Cargo's arguments, rstest's cases, where a test is written, the statement a change is in, the suggested tests, and rustc |
@@ -164,6 +163,21 @@ built with and the probes that compiled, and `testrun` lists and runs libtest's 
 (`TestRunner` for `Rust`), a live switch being `MUTASTIC_ACTIVE` with the property tests' settings
 for a mutant's run, and a recording one `MUTASTIC_COVERAGE`. What only Rust's run does besides,
 the suggested tests' probes and a property's shrinking, calls `testrun::run` itself.
+
+The run itself is the core's too (`engine`), so every edition finds, builds, covers and runs
+each mutant the same way, and judges a catch alike. `engine::run` picks the mutants a run asks for
+(`--only`, `--at`, `--since`, `--shard`, the audit's), skips what the project's ignores and rules
+say, builds them once, records what each test reaches and the whole numbers it passes, leaves out
+the flaky, runs each mutant against the tests that reach it on `--workers` threads, under the time
+limits (`limits`), with `--confirm-catches` and `--kill-matrix`, then checks every catch on the
+code as it is (`guard`) and leaves out the tests the run can't trust (`likely`). `engine::estimate`
+is `mutants --estimate`'s pass. What only an edition knows of a run is `engine::Running`, over its
+parts: its finder, its build and what that knows besides, its test runner's words for running tests
+one at a time and uncaptured, the order of its test artifacts, the test running when a process
+exited, what a crash and a catch mean in its language, how its tests are listed on a card, its
+compiler's version, what its build keeps of what it compiled, its words for tests that fail without
+a mutant or reach nothing, and the tests it suggests. The Rust edition's is in `engine`, which names
+the core's run with `Rust`; its probes and a property's shrinking still call `testrun::run` itself.
 
 The reports are the core's too (`report`): the formats, `full`, `concise`, `agent` and `jsonl`;
 `report/next.rs`, `mutastic next`'s queue, its order and `--top`, in each format; `report/files.rs`,
@@ -251,11 +265,11 @@ that has everything it uses.
 |---|---|---|
 | command | `cli`, `environment`, `gate`, `gate_budget`, `gate_count` | The commands, the variables that stand in for options, and `gate`, which holds an agent's task |
 | output | `report`, `progress`, `nextrun`, `help`, `operator_docs` | What a run prints and writes: the formats, the progress line, `next`'s queue, help and the operators' docs |
-| run | `engine`, `guard`, `likely`, `watch`, `suggest`, `baseline`, `cases`, `flaky`, `record`, `shares` | A run: coverage, the mutants side by side, the false-catch guard and the likely-flaky tests it leaves out, suggested tests, and what a run keeps and compares |
+| run | `engine`, `watch`, `suggest`, `baseline`, `cases`, `flaky`, `record`, `shares` | A run, with Rust's words for the core's: suggested tests, the flaky tests, and what a run keeps and compares |
 | build and tests | `compile`, `testrun`, `schema`, `wrapper`, `test_times`, `test_files`, `words`, `origin`, `at` | The one build, the test binaries and their times, and what a card says of a mutant |
 | project | `workspace`, `sites`, `arid`, `callrules`, `cfg`, `config`, `edition`, `locate`, `properties`, `java`, `swift`, `build_args`, `rust_model` | The package, its mutants, its settings and the frameworks it uses |
 | base | `failure`, `commands`, `mistyped`, `id`, `limits`, `since`, `rust_edition` | Errors, the commands' declarations, and text, ids and times as mutastic writes them, with the Rust edition's words for the core's |
-| core | `amounts`, `ignores`, `records`, `slept` | The editions' core's modules, from `crates/mutastic-core`, which `lib.rs` re-exports |
+| core | `amounts`, `guard`, `ignores`, `likely`, `records`, `slept` | The editions' core's modules, from `crates/mutastic-core`, which `lib.rs` re-exports |
 | kit | `similar`, `untrusted` | The output kit's modules, from `crates/mutastic-output`, which `lib.rs` re-exports |
 
 `commands` is in the base, not beside `cli`: every error that names an option, and the help, read

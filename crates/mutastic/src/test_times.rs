@@ -245,20 +245,8 @@ pub const NO_RECORD: &str =
     "no estimate: no run is recorded here yet; run once to get estimates, or add --estimate";
 
 /// `src/lib.rs:120-131`: where a mutant is, by its file and the bytes of its site, as the coverage
-/// pass measures it. Every mutant at one site shares it.
-pub fn site(mutant: &Mutant) -> String {
-    let file: Vec<String> = mutant
-        .file
-        .components()
-        .map(|part| part.as_os_str().to_string_lossy().into_owned())
-        .collect();
-    format!(
-        "{}:{}-{}",
-        file.join("/"),
-        mutant.site.start,
-        mutant.site.end
-    )
-}
+/// pass measures it: the core's.
+pub use mutastic_core::engine::site;
 
 /// The hash of the crate's source files, the code its mutants are made from, without building
 /// anything: what `mutants` can read to tell whether a record still holds. Test files outside
