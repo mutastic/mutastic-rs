@@ -3571,6 +3571,69 @@ fn a_flaky_test_is_left_out_and_one_that_always_fails_stops_the_run() {
     assert!(log.contains("fails every time"), "{log}");
 }
 
+/// A test that fails beside the others with no mutant in, whatever the order, but passes on its own,
+/// makes no catch (decision 36): the false-catch guard, which runs it on its own, never finds it.
+/// In the `beside-others` fixture each `b_…` test passes on its own, as the coverage pass runs it,
+/// and fails beside `a_…`: in `always`, run one test at a time, every time; in `sometimes`, the
+/// first time, then every other time, as a test that trips on another does when the test library
+/// runs them side by side in a different order each run. `<` becoming `<=` is equivalent in both,
+/// as no two names or scores are equal. Taken as they were, the `b_…` tests caught both: in
+/// `always` its run with no mutant in failed too but so did the full suite's, and its catch stood
+/// for a guard that passed it on its own; in `sometimes` one run with no mutant in passed. Now a
+/// selection runs with no mutant in until its test fails there, up to 3 times, and a test that
+/// fails there in the full suite too, but passes on its own, is no catch: both are missed, and
+/// neither test is named order-dependent.
+#[test]
+fn a_test_that_fails_only_beside_others_makes_no_catch() {
+    let dir = copy_of("beside-others", "beside-others");
+    let one_at_a_time = [("RUST_TEST_THREADS", "1")];
+    let (sorted_boundary, ranked_boundary) = ("m6b2a6788", "mea522bcd");
+
+    let only = format!("--only={sorted_boundary},{ranked_boundary}");
+    let (code, jsonl) = mutastic_in_env(
+        &dir,
+        &["run", &only, "--format=jsonl", "--report=none"],
+        &one_at_a_time,
+    );
+    assert_eq!(code, 1, "{jsonl}");
+    let found = events(&jsonl);
+    let validator = schema();
+    for event in &found {
+        assert!(validator.is_valid(event), "{event}");
+    }
+    for (id, tests) in [
+        (
+            sorted_boundary,
+            [
+                "always::a_names_sort",
+                "always::b_names_sort_in_a_process_of_their_own",
+            ],
+        ),
+        (
+            ranked_boundary,
+            [
+                "sometimes::a_scores_rank",
+                "sometimes::b_scores_rank_in_a_process_of_their_own",
+            ],
+        ),
+    ] {
+        let finished = found
+            .iter()
+            .find(|e| e["reason"] == "mutant-finished" && e["id"] == id)
+            .unwrap_or_else(|| panic!("no mutant-finished for {id}: {jsonl}"));
+        assert_eq!(finished["status"], "Survived", "{finished}");
+        assert_eq!(
+            finished["coveredBy"],
+            serde_json::json!(tests),
+            "{finished}"
+        );
+    }
+    let last = found.last().unwrap();
+    assert_eq!(last["reason"], "run-finished", "{last}");
+    assert!(last.get("orderDependent").is_none(), "{last}");
+    assert_eq!(last["flaky"], serde_json::json!([]), "{last}");
+}
+
 /// A test whose catches aren't the mutants' doing, found when each test that caught one runs again
 /// on its own after the mutants, as in the Java edition. In the `false-catches` fixture,
 /// `a_new_ledger_takes_an_amount_less_its_fee` keeps a file it never cleans up: it passes the first

@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -1553,9 +1553,26 @@ fn measured<X: crate::edition::Extension>(
 /// A selection of tests: their artifact, and the names its process ran, in order.
 type Selection = (usize, Vec<String>);
 
-/// The tests of a selection that failed with no mutant in, once its run has said: none when it
-/// said nothing of them.
-type Failing = Arc<OnceLock<Option<BTreeSet<String>>>>;
+/// A selection's runs with no mutant in, shared by the mutants that ask of it.
+type Failing = Arc<Mutex<Samples>>;
+
+/// How many times, at most, a selection runs with no mutant in before a test that failed with the
+/// mutant counts as passing there (decision 36). A test library that runs tests side by side runs
+/// them in a different order each time, so one clean run is a coin flip for a test that fails
+/// after another only sometimes.
+const CLEAN_RUNS: usize = 3;
+
+/// A selection's runs with no mutant in so far.
+#[derive(Default)]
+struct Samples {
+    runs: usize,
+    /// The tests that failed in any of them, by the name the test library runs each by.
+    failing: BTreeSet<String>,
+    /// Whether any run said which tests failed: one that ran out of time or died says nothing.
+    answered: bool,
+    /// Whether a run said nothing: the next would likely say nothing either.
+    stopped: bool,
+}
 
 /// A test named order-dependent: the tests before it where it first failed that way, and the
 /// mutants judged on the full suite because of it, by index.
@@ -1568,8 +1585,7 @@ type Named = (Vec<String>, BTreeSet<usize>);
 /// run that way once, and a selection checked already runs nothing more.
 #[derive(Default)]
 struct Clean {
-    /// By selection, the tests that failed with no mutant in, by the name the test library runs
-    /// each by; none when the run said nothing of them: it ran out of time or died.
+    /// By selection, its runs with no mutant in so far and the tests that failed in any of them.
     runs: Mutex<BTreeMap<Selection, Failing>>,
     /// By test, the tests listed before it where it first failed that way, and the mutants judged
     /// on the full suite because of it, by index.
@@ -1577,30 +1593,42 @@ struct Clean {
 }
 
 impl Clean {
-    /// The tests of `selection` that fail run together with no mutant in, as `run` runs them:
-    /// once for each selection, however many mutants ask, and side by side.
+    /// The tests of `selection` that fail run together with no mutant in, as `run` runs them: run
+    /// again, up to `most` times in all, until each of `asked` has failed there. The runs are kept
+    /// for the selection, however many mutants ask, so one already run that often runs no more.
+    /// None when no run said which tests failed.
     fn failing(
         &self,
         selection: Selection,
-        run: impl FnOnce() -> Outcome,
+        asked: &[&str],
+        most: usize,
+        run: impl Fn() -> Outcome,
     ) -> Option<BTreeSet<String>> {
-        let once = {
+        let samples = {
             let Ok(mut runs) = self.runs.lock() else {
                 return None;
             };
             Arc::clone(runs.entry(selection).or_default())
         };
-        once.get_or_init(|| {
+        let Ok(mut samples) = samples.lock() else {
+            return None;
+        };
+        while samples.runs < most
+            && !samples.stopped
+            && !asked.iter().all(|test| samples.failing.contains(*test))
+        {
             let outcome = run();
+            samples.runs += 1;
             if outcome.passed {
-                Some(BTreeSet::new())
+                samples.answered = true;
             } else if outcome.timed_out || outcome.failures.is_empty() {
-                None
+                samples.stopped = true;
             } else {
-                Some(outcome.failures.into_iter().collect())
+                samples.answered = true;
+                samples.failing.extend(outcome.failures);
             }
-        })
-        .clone()
+        }
+        samples.answered.then(|| samples.failing.clone())
     }
 
     /// Names `test` order-dependent, after `after`, for `mutant`, judged on the full suite.
@@ -1926,11 +1954,13 @@ enum Checked {
 
 /// Whether the catch by the first of `failed`, of the mutant at `index` in the group `group` of
 /// `artifact`, run by the names `names` within `timeout`, holds when they run with no mutant in
-/// (once for each selection). Of `failed`, those that fail there too are no catch, and are taken
-/// out. On the full suite (`whole`), that's all. Otherwise, when the test that caught it, or one
-/// listed before it, fails there too, and passes in the full suite with no mutant in, it's named
-/// order-dependent and the mutant is judged on the full suite instead. One that fails in the full
-/// suite too fails whatever the order: its catch stands, for the false-catch guard to judge.
+/// (up to [`CLEAN_RUNS`] times for each selection). Of `failed`, those that fail there too are no
+/// catch, and are taken out. On the full suite (`whole`), that's all. Otherwise, when the test that
+/// caught it, or one listed before it, fails there too, and passes in the full suite with no mutant
+/// in, it's named order-dependent and the mutant is judged on the full suite instead. One that
+/// fails in the full suite too fails whatever the order: if it fails on its own as well, its catch
+/// stands, for the false-catch guard to judge; if it passes on its own, it fails only beside the
+/// other tests, mutant or not, and is no catch.
 fn clean_check<E: Running>(
     suite: &Suite<E>,
     (index, artifact): (usize, usize),
@@ -1942,8 +1972,18 @@ fn clean_check<E: Running>(
     let Some(catcher) = failed.first().map(|test| test.name.clone()) else {
         return Checked::Stands;
     };
-    let Some(failing) = clean_failures(suite, artifact, names, timeout) else {
+    let asked: Vec<&str> = failed.iter().map(|test| test.name.as_str()).collect();
+    let Some(failing) = clean_failures(suite, artifact, names, &asked, timeout) else {
         return Checked::Stands;
+    };
+    // Of `failed`, the tests that fail with no mutant in too are no catch: the others decide.
+    let without = |failed: &mut Vec<&Test>| {
+        failed.retain(|test| !failing.contains(&test.name));
+        if failed.is_empty() {
+            Checked::NoCatch
+        } else {
+            Checked::Stands
+        }
     };
     if failing.is_empty() {
         return Checked::Stands;
@@ -1959,28 +1999,42 @@ fn clean_check<E: Running>(
         .filter(|&t| failing.contains(&tests[t].name))
         .collect();
     if whole || before.is_empty() {
-        failed.retain(|test| !failing.contains(&test.name));
-        return if failed.is_empty() {
-            Checked::NoCatch
-        } else {
-            Checked::Stands
-        };
+        return without(failed);
     }
+    let flags = || names.iter().filter(|name| name.starts_with("--"));
+    let one_at_a_time = names.contains(&E::ONE_AT_A_TIME);
     let full = full_suite(suite, artifact, group);
     let mut full_names: Vec<&str> = full.iter().map(|&t| tests[t].name.as_str()).collect();
-    full_names.extend(names.iter().filter(|name| name.starts_with("--")));
+    full_names.extend(flags());
     let own = full.iter().map(|&t| suite.reach[t].own());
-    let one_at_a_time = names.contains(&E::ONE_AT_A_TIME);
     let full_timeout = suite.limits.group(own, one_at_a_time);
-    let Some(failing_there) = clean_failures(suite, artifact, &full_names, full_timeout) else {
-        return Checked::Stands;
+    let before_names: Vec<&str> = before.iter().map(|&t| tests[t].name.as_str()).collect();
+    let failing_there = clean_failures(suite, artifact, &full_names, &before_names, full_timeout);
+    let dependent: Vec<usize> = match &failing_there {
+        Some(failing_there) => before
+            .into_iter()
+            .filter(|&t| !failing_there.contains(&tests[t].name))
+            .collect(),
+        None => Vec::new(),
     };
-    let dependent: Vec<usize> = before
-        .into_iter()
-        .filter(|&t| !failing_there.contains(&tests[t].name))
-        .collect();
     if dependent.is_empty() {
-        return Checked::Stands;
+        // It fails with no mutant in whatever the order: on its own as well, a test the
+        // false-catch guard finds; beside the others only, no catch.
+        let mut alone: Vec<&str> = vec![catcher.as_str()];
+        alone.extend(flags());
+        let own = group
+            .iter()
+            .filter(|&&t| tests[t].name == catcher)
+            .map(|&t| suite.reach[t].own());
+        let alone_timeout = suite.limits.group(own, true);
+        let fails_alone =
+            clean_failures(suite, artifact, &alone, &[catcher.as_str()], alone_timeout)
+                .is_none_or(|fails| fails.contains(&catcher));
+        return if fails_alone {
+            Checked::Stands
+        } else {
+            without(failed)
+        };
     }
     for &t in &dependent {
         suite
@@ -1991,18 +2045,20 @@ fn clean_check<E: Running>(
 }
 
 /// The tests of `names`, of `artifact`, that fail run together with no mutant in within
-/// `timeout`: run once for each selection ([`Clean::failing`]).
+/// `timeout`: run until each of `asked` has failed there, up to [`CLEAN_RUNS`] times for each
+/// selection ([`Clean::failing`]).
 fn clean_failures<E: Running>(
     suite: &Suite<E>,
     artifact: usize,
     names: &[&str],
+    asked: &[&str],
     timeout: Duration,
 ) -> Option<BTreeSet<String>> {
     let selection = (
         artifact,
         names.iter().map(|name| name.to_string()).collect(),
     );
-    suite.clean.failing(selection, || {
+    suite.clean.failing(selection, asked, CLEAN_RUNS, || {
         suite.edition.run(
             &suite.artifacts[artifact],
             suite.cwd,
@@ -2235,4 +2291,87 @@ pub fn parallel_on<T: Sync, R: Send>(
     });
     results.sort_by_key(|(index, _)| *index);
     results.into_iter().map(|(_, result)| result).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+
+    /// A run with no mutant in that fails `failures`, or passes with none.
+    fn outcome(failures: &[&str]) -> Outcome {
+        Outcome {
+            passed: failures.is_empty(),
+            failures: failures.iter().map(|name| name.to_string()).collect(),
+            ..Outcome::default()
+        }
+    }
+
+    /// Runs that go as `script` says, one after another, counted.
+    fn scripted<'a>(
+        script: &'a RefCell<Vec<Outcome>>,
+        runs: &'a Cell<usize>,
+    ) -> impl Fn() -> Outcome + 'a {
+        move || {
+            runs.set(runs.get() + 1);
+            script.borrow_mut().remove(0)
+        }
+    }
+
+    fn selection() -> Selection {
+        (0, vec!["a".to_string(), "b".to_string()])
+    }
+
+    /// A selection whose test fails with no mutant in every time is run once: its first run says.
+    #[test]
+    fn a_test_that_fails_there_every_time_is_found_in_one_run() {
+        let clean = Clean::default();
+        let script = RefCell::new(vec![outcome(&["b"])]);
+        let runs = Cell::new(0);
+        let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        assert_eq!(failing, Some(BTreeSet::from(["b".to_string()])));
+        assert_eq!(runs.get(), 1);
+    }
+
+    /// One that fails there only sometimes, as tests run side by side in a different order each
+    /// time do, is run again until it fails, up to [`CLEAN_RUNS`] times: one passing run isn't
+    /// enough to say it passes there.
+    #[test]
+    fn a_test_that_fails_there_only_sometimes_is_run_again_until_it_does() {
+        let clean = Clean::default();
+        let script = RefCell::new(vec![outcome(&[]), outcome(&[]), outcome(&["b"])]);
+        let runs = Cell::new(0);
+        let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        assert_eq!(failing, Some(BTreeSet::from(["b".to_string()])));
+        assert_eq!(runs.get(), 3);
+    }
+
+    /// A test that passes there every time is run [`CLEAN_RUNS`] times, and the runs are kept: a
+    /// mutant that asks the same of the same selection runs nothing more.
+    #[test]
+    fn a_selection_run_that_often_runs_no_more() {
+        let clean = Clean::default();
+        let script = RefCell::new(vec![outcome(&[]); CLEAN_RUNS]);
+        let runs = Cell::new(0);
+        let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        assert_eq!(failing, Some(BTreeSet::new()));
+        let again = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        assert_eq!(again, Some(BTreeSet::new()));
+        assert_eq!(runs.get(), CLEAN_RUNS);
+    }
+
+    /// A run that ran out of time says nothing of the tests, and nor would the next.
+    #[test]
+    fn a_run_that_runs_out_of_time_says_nothing() {
+        let clean = Clean::default();
+        let timed_out = Outcome {
+            timed_out: true,
+            ..Outcome::default()
+        };
+        let script = RefCell::new(vec![timed_out]);
+        let runs = Cell::new(0);
+        let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        assert_eq!(failing, None);
+        assert_eq!(runs.get(), 1);
+    }
 }
