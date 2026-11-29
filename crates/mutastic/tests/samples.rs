@@ -1749,6 +1749,11 @@ fn copy_of(name: &str, label: &str) -> std::path::PathBuf {
 }
 
 fn mutastic_in(dir: &Path, args: &[&str]) -> (i32, String) {
+    mutastic_in_env(dir, args, &[])
+}
+
+/// [`mutastic_in`], with `env` set for mutastic and the tests it runs.
+fn mutastic_in_env(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> (i32, String) {
     // Each run's own name, for the flaky fixture's test, which fails once in each run.
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -1767,6 +1772,7 @@ fn mutastic_in(dir: &Path, args: &[&str]) -> (i32, String) {
         // What these runs say is what they find: their progress is tested on its own.
         .env("MUTASTIC_PROGRESS", "none")
         .env("NO_COLOR", "1")
+        .envs(env.iter().copied())
         .output()
         .unwrap();
     (
@@ -1774,6 +1780,83 @@ fn mutastic_in(dir: &Path, args: &[&str]) -> (i32, String) {
         String::from_utf8_lossy(&output.stdout).into_owned()
             + &String::from_utf8_lossy(&output.stderr),
     )
+}
+
+/// A test that fails after another, run without the full suite, makes no catch (decision 36). In
+/// the `order-dependent` fixture, run one test at a time and so by name, `a_…` bootstraps logging,
+/// `b_…` puts it back, and `c_…` needs it as it was: the suite passes. `sorted()`'s `<` becoming
+/// `<=` is equivalent, its names never equal, and only `a_…` and `c_…` reach it, so its tests run
+/// as `a_…` then `c_…`, and `c_…` fails whatever the mutant does. Taken as it was, that was a catch
+/// and a score of 100%. Now the two run once more with no mutant in, `c_…` fails there too, and the
+/// mutant is judged on the full suite, which passes with it: missed. `c_…` is named
+/// order-dependent, and its catch of `sorted()`'s `a < b` always true holds on the full suite.
+#[test]
+fn a_test_that_fails_after_another_makes_no_catch() {
+    let dir = copy_of("order-dependent", "order-dependent");
+    let one_at_a_time = [("RUST_TEST_THREADS", "1")];
+    let (first, second) = (
+        "logging::a_bootstrap_sets_logging_up",
+        "logging::c_a_local_logger_starts_with_logging_unset",
+    );
+    let (boundary, always_true) = ("m0960bbcf", "mb76b619b");
+    let said = format!(
+        "order-dependent: {second} fails after {first} when run without the full suite, with no mutant in; 2 mutants it failed against that way were judged on the full suite instead, and its other catches count\n"
+    );
+
+    let (code, jsonl) = mutastic_in_env(
+        &dir,
+        &["run", "--format=jsonl", "--report=json"],
+        &one_at_a_time,
+    );
+    assert_eq!(code, 0, "{jsonl}");
+    let found = events(&jsonl);
+    let validator = schema();
+    for event in &found {
+        assert!(validator.is_valid(event), "{event}");
+    }
+    let finished = |id: &str| {
+        found
+            .iter()
+            .find(|e| e["reason"] == "mutant-finished" && e["id"] == id)
+            .unwrap_or_else(|| panic!("no mutant-finished for {id}: {jsonl}"))
+            .clone()
+    };
+    let missed = finished(boundary);
+    assert_eq!(missed["status"], "Survived", "{missed}");
+    assert_eq!(missed["coveredBy"], serde_json::json!([first, second]));
+    let caught = finished(always_true);
+    assert_eq!(caught["status"], "Killed", "{caught}");
+    assert_eq!(caught["caughtBy"], second, "{caught}");
+    let last = found.last().unwrap();
+    assert_eq!(last["reason"], "run-finished");
+    assert_eq!((&last["killed"], &last["survived"]), (&8.into(), &1.into()));
+    let named = serde_json::json!([{
+        "test": second,
+        "after": [first],
+        "mutants": [boundary, always_true],
+    }]);
+    assert_eq!(last["orderDependent"], named, "{last}");
+    // Not flaky: nothing is left out, watched or named likely flaky.
+    assert_eq!(last["flaky"], serde_json::json!([]), "{last}");
+    assert_eq!(last["likelyFlaky"], serde_json::json!([]), "{last}");
+    let report: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.join("target/mutastic/mutation.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(report["mutastic"]["orderDependent"], named);
+
+    let (_, agent) = mutastic_in_env(
+        &dir,
+        &["run", "--format=agent", "--report=none"],
+        &one_at_a_time,
+    );
+    assert!(agent.contains(&said), "{agent}");
+    let (_, full) = mutastic_in_env(
+        &dir,
+        &["run", "--format=full", "--report=none"],
+        &one_at_a_time,
+    );
+    assert!(full.contains(&format!(" ! {said}")), "{full}");
 }
 
 /// The agent format names the report files the run wrote right after the verdict, as the summary's

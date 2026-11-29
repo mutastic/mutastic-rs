@@ -574,6 +574,16 @@
         "released": { "const": true, "description": "It held for `needed` runs, so it's forgotten after this run. Only there when it was." }
       }
     },
+    "orderDependent": {
+      "type": "object",
+      "description": "A test that failed with no mutant in among the tests a mutant ran, in their order, where the full suite passes (decision 36): its failures there weren't catches, and those mutants were judged on the full suite instead. Not flaky: its other catches count.",
+      "required": ["test", "after", "mutants"],
+      "properties": {
+        "test": { "$ref": "#/$defs/test" },
+        "after": { "type": "array", "items": { "$ref": "#/$defs/test" }, "description": "The tests listed before it where it first failed that way; when it was listed first, the others there." },
+        "mutants": { "type": "array", "items": { "$ref": "#/$defs/mutantId" }, "description": "The mutants judged on the full suite because it failed without them, in the order found." }
+      }
+    },
     "unrelatedCatch": {
       "type": "object",
       "description": "A test that caught mutants in several unrelated methods, each time with the same exception thrown in its own code: it may be flaky, or just call a lot of code.",
@@ -747,6 +757,11 @@
           "type": "array",
           "items": { "$ref": "#/$defs/watched" },
           "description": "Tests named likely flaky in an earlier run, whose catches this run confirmed 3 more times each (decision 27). Only when there are any."
+        },
+        "orderDependent": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/orderDependent" },
+          "description": "Tests that fail with no mutant in when only a mutant's tests run, in their order, but pass in the full suite (decision 36). Only when there are any."
         },
         "unrelatedCatches": {
           "type": "array",

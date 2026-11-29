@@ -12,9 +12,10 @@
     reason = "the summary's time of day from date"
 )]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -27,7 +28,9 @@ use crate::parts::{Building, Built, Outcome, Switches, Test, TestRunner};
 use crate::progress::{Progressing, Step};
 use crate::project::Project;
 use crate::report::Reporting;
-use crate::run::{Catches, Flaky, LeftOut, MutantResult, Report, Scope, Suggestion};
+use crate::run::{
+    Catches, Flaky, LeftOut, MutantResult, OrderDependent, Report, Scope, Suggestion,
+};
 use crate::shares::Shard;
 use crate::since::ChangedLines;
 use crate::sites::{Crate, Function, Mutant};
@@ -255,6 +258,21 @@ pub trait Running:
 
     /// The tests that cover a mutant of `function`, in the order its card lists them.
     fn listed(&self, function: &Function<Self>, tests: &mut [String]);
+
+    /// The tests a mutant is judged on instead when its tests in `artifact`, `selection`, fail
+    /// with no mutant in, in the order they ran (decision 36), by the name the test library runs
+    /// each by: of `kept`, every test of the artifact the run kept, in the order listed. By
+    /// default all of them, the artifact's full suite; an edition whose runner works by target or
+    /// test class may give only the target or class `selection` is in. Those it names run in
+    /// `kept`'s order.
+    fn full_suite(
+        &self,
+        _artifact: &Self::Artifact,
+        kept: &[&Test],
+        _selection: &[&Test],
+    ) -> Vec<String> {
+        kept.iter().map(|test| test.name.clone()).collect()
+    }
 
     /// What suggests a test for a missed mutant, when the run looks for one.
     fn suggester<'a>(
@@ -582,7 +600,9 @@ fn run_from<E: Running>(
     let suggester = edition.suggester(project, &found, &built, options);
     let files = Files::new(&found, &order);
     let indexed: Vec<(usize, &Cost)> = order.iter().copied().zip(&costs).collect();
+    let clean = Clean::default();
     let suite = Suite {
+        clean: &clean,
         edition,
         artifacts: &built.artifacts,
         unviable: &built.unviable,
@@ -690,6 +710,7 @@ fn run_from<E: Running>(
         .sum::<usize>();
     // The suggester borrows the mutants the report takes.
     drop(suggester);
+    let order_dependent = clean.order_dependent(&found);
     let took = started.elapsed();
     let ext = edition.run_ext(toolchain, Some(&built.ext), &options.own);
     Ok(Report {
@@ -721,6 +742,7 @@ fn run_from<E: Running>(
         revised,
         likely_flaky,
         watched: Vec::new(),
+        order_dependent,
         share: None,
         operators: options.operators.clone(),
         comparison: None,
@@ -946,6 +968,7 @@ fn nothing_to_run<E: Running>(
         revised: BTreeMap::new(),
         likely_flaky: Vec::new(),
         watched: Vec::new(),
+        order_dependent: Vec::new(),
         share: None,
         operators: options.operators.clone(),
         comparison: None,
@@ -1527,9 +1550,97 @@ fn measured<X: crate::edition::Extension>(
     sites
 }
 
+/// A selection of tests: their artifact, and the names its process ran, in order.
+type Selection = (usize, Vec<String>);
+
+/// The tests of a selection that failed with no mutant in, once its run has said: none when it
+/// said nothing of them.
+type Failing = Arc<OnceLock<Option<BTreeSet<String>>>>;
+
+/// A test named order-dependent: the tests before it where it first failed that way, and the
+/// mutants judged on the full suite because of it, by index.
+type Named = (Vec<String>, BTreeSet<usize>);
+
+/// What the mutants' tests do with no mutant in, kept for the run by the selection (decision 36):
+/// the covering tests a run picks for a mutant can fail together where the full suite passes, as
+/// one leaves state behind that another trips on. A catch counts only if its test passes among
+/// the same tests, in the same order, with no mutant in; each selection that catches anything is
+/// run that way once, and a selection checked already runs nothing more.
+#[derive(Default)]
+struct Clean {
+    /// By selection, the tests that failed with no mutant in, by the name the test library runs
+    /// each by; none when the run said nothing of them: it ran out of time or died.
+    runs: Mutex<BTreeMap<Selection, Failing>>,
+    /// By test, the tests listed before it where it first failed that way, and the mutants judged
+    /// on the full suite because of it, by index.
+    named: Mutex<BTreeMap<String, Named>>,
+}
+
+impl Clean {
+    /// The tests of `selection` that fail run together with no mutant in, as `run` runs them:
+    /// once for each selection, however many mutants ask, and side by side.
+    fn failing(
+        &self,
+        selection: Selection,
+        run: impl FnOnce() -> Outcome,
+    ) -> Option<BTreeSet<String>> {
+        let once = {
+            let Ok(mut runs) = self.runs.lock() else {
+                return None;
+            };
+            Arc::clone(runs.entry(selection).or_default())
+        };
+        once.get_or_init(|| {
+            let outcome = run();
+            if outcome.passed {
+                Some(BTreeSet::new())
+            } else if outcome.timed_out || outcome.failures.is_empty() {
+                None
+            } else {
+                Some(outcome.failures.into_iter().collect())
+            }
+        })
+        .clone()
+    }
+
+    /// Names `test` order-dependent, after `after`, for `mutant`, judged on the full suite.
+    fn name(&self, test: &str, after: Vec<String>, mutant: usize) {
+        if let Ok(mut named) = self.named.lock() {
+            named
+                .entry(test.to_string())
+                .or_insert_with(|| (after, BTreeSet::new()))
+                .1
+                .insert(mutant);
+        }
+    }
+
+    /// Every test named order-dependent, by name, with its mutants' ids in the order found.
+    fn order_dependent<X: crate::edition::Extension>(
+        &self,
+        found: &Crate<X>,
+    ) -> Vec<OrderDependent> {
+        let Ok(named) = self.named.lock() else {
+            return Vec::new();
+        };
+        named
+            .iter()
+            .map(|(test, (after, mutants))| OrderDependent {
+                test: test.clone(),
+                after: after.clone(),
+                mutants: mutants
+                    .iter()
+                    .map(|&m| found.mutants[m].id.clone())
+                    .collect(),
+            })
+            .collect()
+    }
+}
+
 /// What a mutant runs against: the build, the tests the coverage pass kept with what each
 /// reaches, where they run, and how a catch is taken.
 struct Suite<'a, E: Running> {
+    /// What the mutants' tests do with no mutant in, by selection (decision 36).
+    clean: &'a Clean,
     edition: &'a E,
     artifacts: &'a [E::Artifact],
     unviable: &'a BTreeMap<usize, String>,
@@ -1566,6 +1677,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         watched,
         shrink,
         limits,
+        clean: _,
     } = *suite;
     let mutant = &found.mutants[index];
     let function = &found.functions[mutant.function];
@@ -1649,8 +1761,13 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         let left = limits.ceiling.saturating_sub(started.elapsed());
         (limit.min(left), left < limit)
     };
-    let mut groups = groups.into_iter();
-    for (limit, artifact, group) in groups.by_ref() {
+    // Each group with whether it's its artifact's full suite, which a mutant is judged on when
+    // its own tests there fail with no mutant in (decision 36).
+    let mut groups: VecDeque<(Duration, usize, Vec<usize>, bool)> = groups
+        .into_iter()
+        .map(|(limit, artifact, group)| (limit, artifact, group, false))
+        .collect();
+    while let Some((limit, artifact, group, whole)) = groups.pop_front() {
         let mut names = named(&group);
         let (timeout, ceilinged) = under_ceiling(limit);
         let run = |names: &[&str]| edition.run(&artifacts[artifact], cwd, names, live, timeout);
@@ -1710,7 +1827,18 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
             edition.crashed(&mut result, mutant.near_unsafe, &outcome, &again);
             break;
         }
-        let failed = failing(&group, &outcome.failures);
+        let mut failed = failing(&group, &outcome.failures);
+        let selection = (&group[..], &names[..], timeout);
+        match clean_check(suite, (index, artifact), selection, &mut failed, whole) {
+            Checked::Stands => {}
+            Checked::NoCatch => continue,
+            Checked::FullSuite(tests) => {
+                let own = tests.iter().map(|&t| reach[t].own());
+                let limit = limits.group(own, one_at_a_time);
+                groups.push_front((limit, artifact, tests, true));
+                continue;
+            }
+        }
         // The first that failed catches it; with catches confirmed, the first whose failure
         // repeats when it runs again on its own, and that run's output is its alone.
         let mut first = 0;
@@ -1769,7 +1897,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         if result.killed_by_all.is_empty() {
             result.killed_by_all.extend(result.killed_by.clone());
         }
-        for (limit, artifact, group) in groups {
+        for (limit, artifact, group, _) in groups {
             let (timeout, _) = under_ceiling(limit);
             let outcome = edition.run(&artifacts[artifact], cwd, &named(&group), live, timeout);
             let failed = failing(&group, &outcome.failures);
@@ -1783,6 +1911,134 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
     }
     result.took = started.elapsed();
     result
+}
+
+/// What the tests' run with no mutant in makes of a group's catch (decision 36).
+enum Checked {
+    /// Its test passes there: the catch counts, as do the other failures that pass there.
+    Stands,
+    /// On the full suite, every test that failed fails there too: no catch.
+    NoCatch,
+    /// The test that caught it, or one listed before it, fails there too: judged on these tests
+    /// instead, the artifact's full suite, by index.
+    FullSuite(Vec<usize>),
+}
+
+/// Whether the catch by the first of `failed`, of the mutant at `index` in the group `group` of
+/// `artifact`, run by the names `names` within `timeout`, holds when they run with no mutant in
+/// (once for each selection). Of `failed`, those that fail there too are no catch, and are taken
+/// out. On the full suite (`whole`), that's all. Otherwise, when the test that caught it, or one
+/// listed before it, fails there too, and passes in the full suite with no mutant in, it's named
+/// order-dependent and the mutant is judged on the full suite instead. One that fails in the full
+/// suite too fails whatever the order: its catch stands, for the false-catch guard to judge.
+fn clean_check<E: Running>(
+    suite: &Suite<E>,
+    (index, artifact): (usize, usize),
+    (group, names, timeout): (&[usize], &[&str], Duration),
+    failed: &mut Vec<&Test>,
+    whole: bool,
+) -> Checked {
+    let tests = suite.tests;
+    let Some(catcher) = failed.first().map(|test| test.name.clone()) else {
+        return Checked::Stands;
+    };
+    let Some(failing) = clean_failures(suite, artifact, names, timeout) else {
+        return Checked::Stands;
+    };
+    if failing.is_empty() {
+        return Checked::Stands;
+    }
+    let caught_at = group
+        .iter()
+        .position(|&t| tests[t].name == catcher)
+        .unwrap_or(group.len());
+    let before: Vec<usize> = group
+        .iter()
+        .take(caught_at + 1)
+        .copied()
+        .filter(|&t| failing.contains(&tests[t].name))
+        .collect();
+    if whole || before.is_empty() {
+        failed.retain(|test| !failing.contains(&test.name));
+        return if failed.is_empty() {
+            Checked::NoCatch
+        } else {
+            Checked::Stands
+        };
+    }
+    let full = full_suite(suite, artifact, group);
+    let mut full_names: Vec<&str> = full.iter().map(|&t| tests[t].name.as_str()).collect();
+    full_names.extend(names.iter().filter(|name| name.starts_with("--")));
+    let own = full.iter().map(|&t| suite.reach[t].own());
+    let one_at_a_time = names.contains(&E::ONE_AT_A_TIME);
+    let full_timeout = suite.limits.group(own, one_at_a_time);
+    let Some(failing_there) = clean_failures(suite, artifact, &full_names, full_timeout) else {
+        return Checked::Stands;
+    };
+    let dependent: Vec<usize> = before
+        .into_iter()
+        .filter(|&t| !failing_there.contains(&tests[t].name))
+        .collect();
+    if dependent.is_empty() {
+        return Checked::Stands;
+    }
+    for &t in &dependent {
+        suite
+            .clean
+            .name(&tests[t].display, after(tests, group, t), index);
+    }
+    Checked::FullSuite(full)
+}
+
+/// The tests of `names`, of `artifact`, that fail run together with no mutant in within
+/// `timeout`: run once for each selection ([`Clean::failing`]).
+fn clean_failures<E: Running>(
+    suite: &Suite<E>,
+    artifact: usize,
+    names: &[&str],
+    timeout: Duration,
+) -> Option<BTreeSet<String>> {
+    let selection = (
+        artifact,
+        names.iter().map(|name| name.to_string()).collect(),
+    );
+    suite.clean.failing(selection, || {
+        suite.edition.run(
+            &suite.artifacts[artifact],
+            suite.cwd,
+            names,
+            Switches::Off,
+            timeout,
+        )
+    })
+}
+
+/// The full suite a mutant whose tests in `group` failed without it is judged on instead, by
+/// index: of `artifact`'s tests, those [`Running::full_suite`] names, in the order listed.
+fn full_suite<E: Running>(suite: &Suite<E>, artifact: usize, group: &[usize]) -> Vec<usize> {
+    let tests = suite.tests;
+    let kept: Vec<&Test> = tests
+        .iter()
+        .filter(|test| test.artifact == artifact)
+        .collect();
+    let selected: Vec<&Test> = group.iter().map(|&t| &tests[t]).collect();
+    let full = suite
+        .edition
+        .full_suite(&suite.artifacts[artifact], &kept, &selected);
+    (0..tests.len())
+        .filter(|&t| tests[t].artifact == artifact && full.contains(&tests[t].name))
+        .collect()
+}
+
+/// The tests listed before `t` in `group`, by the name a run shows; when it's listed first, the
+/// others in it.
+fn after(tests: &[Test], group: &[usize], t: usize) -> Vec<String> {
+    let at = group.iter().position(|&other| other == t).unwrap_or(0);
+    let before = if at == 0 { &group[1..] } else { &group[..at] };
+    before
+        .iter()
+        .map(|&other| tests[other].display.clone())
+        .collect()
 }
 
 /// The first of `failed` whose failure repeats each time it runs again on its own against the

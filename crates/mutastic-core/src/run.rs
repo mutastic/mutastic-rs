@@ -123,6 +123,9 @@ pub struct Report<X: Extension = ()> {
     /// The tests an earlier run named, whose catches this run confirmed
     /// [`crate::watch::CONFIRMATIONS`] more times each.
     pub watched: Vec<crate::watch::Watched>,
+    /// The tests that failed with no mutant in among a mutant's tests, in their order, so the
+    /// mutant was judged on the full suite (decision 36).
+    pub order_dependent: Vec<OrderDependent>,
     /// Which share of a split run this is (`--shard`), and what it ran on.
     pub share: Option<Tag>,
     /// The operators the run used, by id: a score is a share of what they make.
@@ -328,6 +331,21 @@ impl Reason {
             .into_iter()
             .find(|reason| reason.name() == name)
     }
+}
+
+/// A test that failed with no mutant in among the tests a mutant ran, in their order, where the
+/// full suite passes (decision 36): one that trips on what a test before it left behind. Its
+/// failures there weren't catches, and those mutants were judged on the full suite instead. Not
+/// flaky: its other catches count.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OrderDependent {
+    pub test: String,
+    /// The tests listed before it where it first failed that way; when it was listed first, the
+    /// others there.
+    pub after: Vec<String>,
+    /// The mutants judged on the full suite because it failed without them, by id, in the order
+    /// found.
+    pub mutants: Vec<String>,
 }
 
 /// A test the run named likely flaky, and what came of it.
