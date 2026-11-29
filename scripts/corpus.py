@@ -104,9 +104,22 @@ def agent_shape(path, status, finished):
     if not re.match(r"mutastic: (PASS|FAIL)\b", lines[0]):
         return "line 1 isn't the verdict: " + lines[0][:80]
     rules = next((at for at, line in enumerate(lines) if line.startswith("rules: ")), None)
-    if rules is None:
-        return "no rules: line"
     head = ("reports: ", "vs last run: ", "likely flaky: ", "note: ")
+    missed = (finished.get("survived") or 0) + (finished.get("noCoverage") or 0)
+    if rules is None:
+        # At full marks there's nothing to write a test for, so no rules: or decline: (decision
+        # 35): the head's lines, then perhaps tasks: and the unsafe line, and no fence.
+        if missed:
+            return "no rules: line"
+        rest = lines[1:]
+        while rest and rest[0].startswith(head):
+            rest = rest[1:]
+        if not any(line.startswith("reports: ") for line in lines[1:]):
+            return "no reports: line"
+        for label in ("tasks: ", "not mutated: "):
+            if rest and rest[0].startswith(label):
+                rest = rest[1:]
+        return "after the head at full marks: " + rest[0][:80] if rest else "ok"
     for line in lines[1:rules]:
         if not line.startswith(head):
             return "before rules:, a line that isn't the head's: " + line[:80]
@@ -118,7 +131,6 @@ def agent_shape(path, status, finished):
     for label in ("tasks: ", "not mutated: "):
         if rest and rest[0].startswith(label):
             rest = rest[1:]
-    missed = (finished.get("survived") or 0) + (finished.get("noCoverage") or 0)
     if not rest:
         return "no fence, with mutants missed" if missed else "ok"
     opening = re.match(r"<<mutastic-data (?P<token>[0-9a-f]{8})>> ", rest[0])
