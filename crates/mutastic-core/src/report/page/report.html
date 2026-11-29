@@ -475,13 +475,29 @@ function fmt(s){ return s == null ? 'n/a' : s.toFixed(1) + '%'; }
 function shown(m){ var f = state.filter; return (f.all || f[m.status]) && (!state.mutator || m.mutator === state.mutator); }
 function navSet(){ return ALL.filter(shown); }
 function linesOf(f){ return f.lines || (f.lines = f.source.split('\n')); }
-function testName(t){ var h = t.indexOf('#'); if (h > 0){ var c = t.slice(0, h); return c.slice(c.lastIndexOf('.') + 1) + t.slice(h); } return t; }
-function testShort(t){ var i = Math.max(t.lastIndexOf('#'), t.lastIndexOf('::'), t.lastIndexOf('.')); return i >= 0 ? t.slice(i + (t.charAt(i) === ':' ? 2 : 1)) : t; }
+// A test id in its parts: what names the test, and the parameter list after it, if any, with a
+// case's `[1]`. The list is the last `(...)`, so a `.` in `(java.nio.file.Path)`, or a `(` in a
+// Kotlin name, isn't read as part of the name.
+function testParts(t){ var m = /^([\s\S]*?)(\([^()]*\)(?:\[\d+\])?)?$/.exec(t); return { head: m[1], params: m[2] || '' }; }
+// Parameter types by their simple names, as JUnit shows them: `(java.nio.file.Path, int[])` is
+// `(Path, int[])`, `java.util.Map$Entry` is `Entry`, `java.util.List<java.lang.String>` is `List<String>`.
+function simpleParams(p){ return p.replace(/[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g, function(n){ var i = Math.max(n.lastIndexOf('.'), n.lastIndexOf('$')); return i >= 0 && i < n.length - 1 ? n.slice(i + 1) : n; }); }
+// Where the test's own name starts: after JUnit's first `#`, else after the last `::` (Rust), `/`
+// (XCTest's `Module.Class/testMethod`) or `.` (Swift Testing's `PricingTests.bigOrders`).
+function nameStart(head){ var h = head.indexOf('#'); if (h >= 0) return h + 1; var c = head.lastIndexOf('::'), i = Math.max(c, head.lastIndexOf('/'), head.lastIndexOf('.')); return i < 0 ? 0 : i + (i === c ? 2 : 1); }
+// `PricingTest#bigOrders(Path)`: the class without its package, the test, its parameters simply.
+function testName(t){ var p = testParts(t), h = p.head.indexOf('#'); if (h > 0){ var c = p.head.slice(0, h); return c.slice(c.lastIndexOf('.') + 1) + p.head.slice(h) + simpleParams(p.params); } return t; }
+// `bigOrders(Path)`, `big_orders`, `bigOrders()`, `testMethod`: the test alone.
+function testShort(t){ var p = testParts(t); return p.head.slice(nameStart(p.head)) + simpleParams(p.params); }
+// `bigOrders`: the test as its declaration names it, without its parameters.
+function testBare(t){ var p = testParts(t); return p.head.slice(nameStart(p.head)); }
 // "Tests to write" holds what the tests let through: changes they ran and still passed (missed), and
 // changes no test reaches (not covered). Both count against the score.
 function toWrite(m){ return m.status === 'Survived' || m.status === 'NoCoverage'; }
 // `discount()`, from the method the report names: `Pricing.discount()`, `Pricing::discount()`.
-function methodName(m){ var s = str(m.x.method), i = Math.max(s.lastIndexOf('.'), s.lastIndexOf('::')); return i >= 0 ? s.slice(i + (s.charAt(i) === ':' ? 2 : 1)) : s; }
+// Only the part before the first `(` is searched, so a `.` after it, in a parameter type or a
+// note such as `(a lambda in a.b)`, isn't taken for the separator.
+function methodName(m){ var s = str(m.x.method), o = s.indexOf('('), head = o < 0 ? s : s.slice(0, o), c = head.lastIndexOf('::'), i = Math.max(c, head.lastIndexOf('.')); return i >= 0 ? s.slice(i + (i === c ? 2 : 1)) : s; }
 // Whether a test reached the function a not-covered mutant is in: another mutant in the same
 // method ran (caught, missed, timed out or crashed). Then it's the line no test reaches, not the
 // function. Read from results only, never from comments.
@@ -901,7 +917,7 @@ function renderMutants(){
 // Where a test starts in its file: its location, or a declaration found by its name.
 function testLine(t){
   if (t.loc) return { line: int(t.loc.start.line, 1), guessed: false };
-  var src = str(obj(obj(R.testFiles)[t.file]).source).replace(/\r\n?/g, '\n'), name = testShort(t.name);
+  var src = str(obj(obj(R.testFiles)[t.file]).source).replace(/\r\n?/g, '\n'), name = testBare(t.name);
   if (!src || !name) return null;
   var re = new RegExp('\\b(void|fun|fn)\\s+`?' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '`?\\s*[(<]');
   var ls = src.split('\n');
