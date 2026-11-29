@@ -652,6 +652,7 @@ fn run_from<E: Running>(
         limits,
         suspects: &suspects,
         alone: &alone,
+        clean_runs: clean_runs(&suspects, flaky.len(), &options.history.watched),
     };
     let ran = parallel_on(&indexed, workers, |worker, &(mutant, cost)| {
         if cost.expected > Duration::ZERO {
@@ -1611,11 +1612,22 @@ type Selection = (usize, Vec<String>);
 /// A selection's runs with no mutant in, shared by the mutants that ask of it.
 type Failing = Arc<Mutex<Samples>>;
 
-/// How many times, at most, a selection runs with no mutant in before a test that failed with the
-/// mutant counts as passing there (decision 39). A test library that runs tests side by side runs
-/// them in a different order each time, so one clean run is a coin flip for a test that fails
-/// after another only sometimes.
+/// The most times a selection runs with no mutant in, until its catching tests fail there, in a run
+/// whose order can change a result (decision 39): one that's order-sensitive (decision 40), or has
+/// a likely-flaky test. Any other runs it once: a deterministic order shows a test that fails beside
+/// another the first time, and three runs for every selection that caught anything took base64's
+/// share from 137 s to 345 s with no result changed.
 const CLEAN_RUNS: usize = 3;
+
+/// How many times a run's selections run with no mutant in, at most: [`CLEAN_RUNS`] when its order
+/// can change a result, else once.
+fn clean_runs(suspects: &BTreeSet<String>, flaky: usize, watched: &BTreeSet<String>) -> usize {
+    if suspects.is_empty() && flaky == 0 && watched.is_empty() {
+        1
+    } else {
+        CLEAN_RUNS
+    }
+}
 
 /// A selection's runs with no mutant in so far.
 #[derive(Default)]
@@ -1743,6 +1755,8 @@ struct Suite<'a, E: Running> {
     suspects: &'a BTreeSet<String>,
     /// Whether each suspect fails alone with a mutant in, run once for each.
     alone: &'a crate::order::Alone,
+    /// How many times a selection runs with no mutant in, at most ([`clean_runs`]).
+    clean_runs: usize,
 }
 
 impl<E: Running> Clone for Suite<'_, E> {
@@ -1768,6 +1782,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         clean: _,
         suspects,
         alone: _,
+        clean_runs: _,
     } = *suite;
     let mutant = &found.mutants[index];
     let function = &found.functions[mutant.function];
@@ -2177,7 +2192,7 @@ fn clean_failures<E: Running>(
         artifact,
         names.iter().map(|name| name.to_string()).collect(),
     );
-    suite.clean.failing(selection, asked, CLEAN_RUNS, || {
+    suite.clean.failing(selection, asked, suite.clean_runs, || {
         suite.edition.run(
             &suite.artifacts[artifact],
             suite.cwd,
@@ -2463,6 +2478,18 @@ mod tests {
         let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
         assert_eq!(failing, Some(BTreeSet::from(["b".to_string()])));
         assert_eq!(runs.get(), 3);
+    }
+
+    /// A run whose order can change a result checks each selection up to [`CLEAN_RUNS`] times: one
+    /// with tests that depend on their order, a flaky test, or a watched one. Any other, once.
+    #[test]
+    fn a_selection_runs_once_unless_order_can_change_a_result() {
+        let none = BTreeSet::new();
+        let one = BTreeSet::from(["t".to_owned()]);
+        assert_eq!(clean_runs(&none, 0, &none), 1);
+        assert_eq!(clean_runs(&one, 0, &none), CLEAN_RUNS);
+        assert_eq!(clean_runs(&none, 1, &none), CLEAN_RUNS);
+        assert_eq!(clean_runs(&none, 0, &one), CLEAN_RUNS);
     }
 
     /// A test that passes there every time is run [`CLEAN_RUNS`] times, and the runs are kept: a
