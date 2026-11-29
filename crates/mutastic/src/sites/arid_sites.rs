@@ -9,6 +9,7 @@
 //! order.expect("an order to ship")                       // only a failed check's message
 //! impl fmt::Debug for Order { .. }                       // a debug representation
 //! impl Hash for Order { .. }                             // any hash consistent with `Eq`
+//! impl Visitor for OrderVisitor { fn expecting(..) }     // only an error's message
 //! ```
 //!
 //! A time that goes anywhere but a sleep (a timeout, a deadline, a backoff kept in a variable)
@@ -72,7 +73,8 @@ pub(super) fn reason(operator: &str, node: &SyntaxNode) -> Option<String> {
         .map(str::to_string)
 }
 
-/// Inside `impl Debug for T`'s `fmt`, or `impl Hash for T`'s `hash`.
+/// Inside `impl Debug for T`'s `fmt`, or `impl Hash for T`'s `hash`; or serde's `Visitor::expecting`
+/// or `Expected::fmt`, which only say what a failed deserialization expected, in its error.
 fn representation(node: &SyntaxNode) -> Option<&'static str> {
     let function = node.ancestors().find_map(ast::Fn::cast)?;
     let name = function.name()?.text().to_string();
@@ -81,6 +83,7 @@ fn representation(node: &SyntaxNode) -> Option<&'static str> {
     match (last_segment(&tr), name.as_str()) {
         ("Debug", "fmt") => Some(DEBUG),
         ("Hash", "hash") => Some(HASH),
+        ("Visitor", "expecting") | ("Expected", "fmt") => Some(ERROR_MESSAGE),
         _ => None,
     }
 }
@@ -360,6 +363,71 @@ pub fn checked(order: Option<u32>, amount: i64) -> Result<u32, String> {
         for counted in ["0 -> 1", "2 -> 3", "\"an order\" -> \"\""] {
             assert!(
                 checked.iter().any(|m| m == counted),
+                "{counted}: {found:#?}"
+            );
+        }
+    }
+
+    /// serde's `Visitor::expecting` and `Expected::fmt` only write what a failed deserialization
+    /// expected into its error; the visitor's `visit_…` methods, and an `expecting` of a type's own,
+    /// stay counted.
+    #[test]
+    fn what_a_deserializer_expected_is_only_an_errors_message() {
+        let found = mutants(
+            r#"
+use std::fmt;
+use serde::de::{self, Expected, Visitor};
+
+pub struct Ids;
+
+impl<'de> Visitor<'de> for Ids {
+    type Value = u32;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        if true { formatter.write_str("an id") } else { formatter.write_str("a number") }
+    }
+
+    fn visit_u64<E: de::Error>(self, value: u64) -> Result<u32, E> {
+        if value > 10 { Ok(1) } else { Ok(0) }
+    }
+}
+
+pub struct Length(usize);
+
+impl Expected for Length {
+    fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        if self.0 == 1 { formatter.write_str("1 element") } else { formatter.write_str("elements") }
+    }
+}
+
+pub struct Form;
+
+impl Form {
+    pub fn expecting(&self, size: usize) -> bool {
+        size > 2
+    }
+}
+"#,
+        );
+        for arid in [
+            "<Ids as Visitor<'de>>::expecting",
+            "<Length as Expected>::fmt",
+        ] {
+            let mutants = of(&found, arid);
+            assert!(!mutants.is_empty(), "{arid}: {found:#?}");
+            assert!(
+                mutants
+                    .iter()
+                    .all(|m| m.ends_with("(arid: only an error's message)")
+                        || m.contains("(equivalent: ")),
+                "{arid}: {found:#?}"
+            );
+        }
+        for counted in ["<Ids as Visitor<'de>>::visit_u64", "Form::expecting"] {
+            let mutants = of(&found, counted);
+            assert!(!mutants.is_empty(), "{counted}: {found:#?}");
+            assert!(
+                mutants.iter().all(|m| !m.contains("arid")),
                 "{counted}: {found:#?}"
             );
         }
