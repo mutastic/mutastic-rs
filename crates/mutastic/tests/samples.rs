@@ -1821,6 +1821,25 @@ fn tests_that_write_where_they_run_run_their_mutants_one_at_a_time() {
     );
 }
 
+/// Tests that fail one at a time in name order but pass side by side depend on their order, and the
+/// run says so (decision 40): in the `order-sensitive` fixture, `a_…` sets a global up after a
+/// moment and `b_…` needs it unset, so run one at a time `b_…` fails. Its catches still count where
+/// it fails alone with the mutant in, as each here does.
+#[test]
+fn tests_that_depend_on_their_order_are_named_and_their_real_catches_count() {
+    let dir = copy_of("order-sensitive", "order-sensitive");
+    let lines = [("MUTASTIC_PROGRESS", "counter")];
+    let (code, said) = mutastic_in_env(&dir, &["run", "--format=concise"], &lines);
+    assert_eq!(code, 0, "{said}");
+    assert!(
+        said.contains(
+            "note      tests depend on order: 1 fails when run one at a time in declaration order (settings::b_a_fresh_total_starts_unset), so a catch by one of them counts only if it fails alone with the mutant too\n"
+        ),
+        "{said}"
+    );
+    assert!(said.contains("Every mutant was caught"), "{said}");
+}
+
 /// A test that fails after another, run without the full suite, makes no catch (decision 39). In
 /// the `order-dependent` fixture, run one test at a time and so by name, `a_…` bootstraps logging,
 /// `b_…` puts it back, and `c_…` needs it as it was: the suite passes. `sorted()`'s `<` becoming

@@ -591,6 +591,22 @@ fn run_from<E: Running>(
         options.workers.min(order.len().max(1))
     };
     let limits = limits_for(edition, workers, options, &reach);
+    // The tests that fail run one at a time with no mutant in: a mutant's failure by one counts only
+    // if it fails alone with the mutant too (decision 40).
+    let suspects =
+        crate::order::suspects(edition, &built.artifacts, &cwd, (&tests, &reach), &limits);
+    let notes: Vec<String> = shared_note
+        .iter()
+        .cloned()
+        .chain((!suspects.is_empty()).then(|| {
+            let shown: Vec<String> = tests
+                .iter()
+                .filter(|test| suspects.contains(&test.name))
+                .map(|test| test.display.clone())
+                .collect();
+            crate::order::note(&shown)
+        }))
+        .collect();
     let first = first_at_site(&found, &built_set, &built.unviable);
     let sites_measured = measured(&found, &built_set, &built.unviable, &tests, &reach, false);
     let costs: Vec<Cost> = order
@@ -613,7 +629,7 @@ fn run_from<E: Running>(
         mutants: selected.len(),
         flaky: flaky.len(),
         cost: costs.iter().map(|cost| cost.expected).sum(),
-        note: shared_note.as_deref(),
+        notes: &notes,
     });
 
     let mutants_started = Instant::now();
@@ -621,6 +637,7 @@ fn run_from<E: Running>(
     let files = Files::new(&found, &order);
     let indexed: Vec<(usize, &Cost)> = order.iter().copied().zip(&costs).collect();
     let clean = Clean::default();
+    let alone = crate::order::Alone::default();
     let suite = Suite {
         clean: &clean,
         edition,
@@ -633,6 +650,8 @@ fn run_from<E: Running>(
         watched: &options.history.watched,
         shrink: !options.only.is_empty(),
         limits,
+        suspects: &suspects,
+        alone: &alone,
     };
     let ran = parallel_on(&indexed, workers, |worker, &(mutant, cost)| {
         if cost.expected > Duration::ZERO {
@@ -900,7 +919,7 @@ fn estimate_from<E: Running>(
             })
             .sum(),
         // The estimate runs no mutants, so there's none to run one at a time.
-        note: None,
+        notes: &[],
     });
     Ok(sites)
 }
@@ -1719,6 +1738,11 @@ struct Suite<'a, E: Running> {
     /// more with shrinking on: in a run of mutants named by id, whose cards are read one by one.
     shrink: bool,
     limits: Limits,
+    /// The tests that fail run one at a time with no mutant in (decision 40): a mutant's failure by
+    /// one counts only if it fails alone with the mutant too.
+    suspects: &'a BTreeSet<String>,
+    /// Whether each suspect fails alone with a mutant in, run once for each.
+    alone: &'a crate::order::Alone,
 }
 
 impl<E: Running> Clone for Suite<'_, E> {
@@ -1742,6 +1766,8 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         shrink,
         limits,
         clean: _,
+        suspects,
+        alone: _,
     } = *suite;
     let mutant = &found.mutants[index];
     let function = &found.functions[mutant.function];
@@ -1855,6 +1881,9 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
             edition.run_each(&artifacts[artifact], cwd, names, live, timeout, &each)
         };
         let mut outcome: Outcome = run(&names);
+        crate::order::without_order(&mut outcome, suspects, &|test| {
+            fails_alone_with(suite, artifact, test, live)
+        });
         // Each of the group's tests started in the coverage pass: a run that started none
         // judged nothing, so the mutant is neither caught nor missed.
         if outcome.none_started(group.len()) {
@@ -2110,6 +2139,33 @@ fn clean_check<E: Running>(
 /// The tests of `names`, of `artifact`, that fail run together with no mutant in within
 /// `timeout`: run until each of `asked` has failed there, up to [`CLEAN_RUNS`] times for each
 /// selection ([`Clean::failing`]).
+/// Whether `test`, of `artifact`, fails run alone with the mutant `live` in, within its own
+/// limit (decision 40): once for each test and mutant, kept for the run.
+fn fails_alone_with<E: Running>(
+    suite: &Suite<E>,
+    artifact: usize,
+    test: &str,
+    live: Switches,
+) -> bool {
+    let Switches::Live(ordinal) = live else {
+        return true;
+    };
+    suite.alone.fails(test, ordinal, || {
+        let own = suite
+            .tests
+            .iter()
+            .zip(suite.reach)
+            .filter(|(listed, _)| listed.artifact == artifact && listed.name == test)
+            .map(|(_, reach)| reach.own());
+        let timeout = suite.limits.group(own, true);
+        let names = [test, E::ONE_AT_A_TIME];
+        let ran = suite
+            .edition
+            .run(&suite.artifacts[artifact], suite.cwd, &names, live, timeout);
+        !ran.passed
+    })
+}
+
 fn clean_failures<E: Running>(
     suite: &Suite<E>,
     artifact: usize,
