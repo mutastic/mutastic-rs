@@ -1185,7 +1185,7 @@ fn run(parsed: &Parsed) -> Result<ExitCode, Failure> {
     options.history = history(parsed, &project, &options, &records)?;
     if format == Format::Jsonl {
         progress.stream(crate::progress::Events {
-            unsafe_mode: parsed.unsafe_mode,
+            started: parsed.unsafe_mode,
             share: share.as_ref().map(crate::shares::Tag::json),
             at: at.iter().map(crate::at::Lines::typed).collect(),
         });
@@ -1195,7 +1195,7 @@ fn run(parsed: &Parsed) -> Result<ExitCode, Failure> {
         progress.keep_live(
             &folder.join(EVENTS),
             crate::progress::Events {
-                unsafe_mode: parsed.unsafe_mode,
+                started: parsed.unsafe_mode,
                 share: Some(tag.json()),
                 at: at.iter().map(crate::at::Lines::typed).collect(),
             },
@@ -1345,9 +1345,13 @@ fn from_shards(parsed: &Parsed, shares: &str) -> Result<ExitCode, Failure> {
     let project = workspace::read(dir)?;
     progress.package(&project.package);
     let code = crate::shares::share_code(&project)?;
-    let report = shares.whole(&project, &code, &options(parsed, Vec::new()), &|step| {
-        progress.step(step)
-    })?;
+    let report = crate::shares::whole_run(
+        &shares,
+        &project,
+        &code,
+        &options(parsed, Vec::new()),
+        &|step| progress.step(step),
+    )?;
     progress.finished();
     finish(parsed, report, format, None)
 }
@@ -1814,30 +1818,8 @@ fn verify(parsed: &Parsed) -> Result<ExitCode, Failure> {
     watching(&mut options, &project);
     let report = engine::run(&project, &options, &|step| progress.step(step))?;
     progress.finished();
-    let mut settled = true;
-    let result_of = |id: &str| {
-        report
-            .results
-            .iter()
-            .find(|result| report.found.mutants[result.mutant].id == id)
-    };
-    for result in &report.results {
-        let mutant = &report.found.mutants[result.mutant];
-        // A twin is said with the result of the mutant it's the same as, which ran for it and
-        // decides; that one's own line comes only when it was named too.
-        if let Some(runs) = crate::sites::twins::partner_of(mutant).and_then(result_of) {
-            settled &= runs.status.settled();
-            stdout_line!(
-                "mutastic: {} is the same as {}, which {}",
-                mutant.id,
-                report.found.mutants[runs.mutant].id,
-                fate(runs, &report)
-            );
-        } else if only.contains(&mutant.id) {
-            settled &= result.status.settled();
-            stdout_line!("mutastic: {} {}", mutant.id, fate(result, &report));
-        }
-    }
+    let (said, settled) = mutastic_core::verify::verified(&report, &only);
+    stdout_text!("{said}");
     stdout_text!("{}", report::unmatched_lines(&report));
     if !report.failing_alone().is_empty() {
         stdout_text!("{}", report::failing_alone(&report));
@@ -1850,34 +1832,6 @@ fn verify(parsed: &Parsed) -> Result<ExitCode, Failure> {
     })
 }
 
-/// What `verify` says of a mutant after its id: caught, missed, or what became of it instead.
-fn fate(result: &engine::MutantResult, report: &engine::Report) -> String {
-    let project = &report.project;
-    let id = &report.found.mutants[result.mutant].id;
-    let likely_flaky = &report.likely_flaky;
-    match result.status {
-            Status::Killed => caught(result, project),
-            Status::Timeout => match crate::limits::at_ceiling(result.reason.as_deref()) {
-                Some(note) => format!("is caught by a timeout: its tests {note}"),
-                None => "is caught by a timeout".to_string(),
-            },
-            Status::Survived => "is still missed".to_string(),
-            Status::NoCoverage => match report::only_flaky(likely_flaky, id, result) {
-                Some(said) => format!("isn't covered: {said}"),
-                None => "isn't reached by any test".to_string(),
-            },
-            Status::Ignored => format!(
-                "is skipped ({}), so it isn't run and needs no test",
-                untrusted::value(result.reason.as_deref().unwrap_or("skipped"))
-            ),
-            Status::RuntimeError => format!(
-                "crashes, and no test can be said to catch it ({}): it's left out of the score; check the unsafe code it reaches with Miri",
-                untrusted::value(result.reason.as_deref().unwrap_or("crash"))
-            ),
-    }
-}
-
-/// "is caught by tests::big_orders", and how, when it wasn't by a test's own check.
 /// `explain <id>`: runs the mutant, then shows its card, or what became of it, and what's known of
 /// it, with how the last full run went. It explains; it doesn't judge, so it exits 0.
 fn explain(parsed: &Parsed) -> Result<ExitCode, Failure> {
@@ -2411,7 +2365,7 @@ fn gate_open(
         ignored: ignored_ids(here)?,
         baselined: Some(baseline::ids(here)),
         excluded: Some(configured_names(parsed)),
-        shape: gate::Shape::of(here),
+        shape: gate::shape_of(here),
         uncounted: if counting.is_empty() {
             "the count couldn't start".into()
         } else {
@@ -2714,7 +2668,7 @@ fn gate_verdict(
     }
     let now = match &names {
         Some(names) if state.shape.listed => gate::Shape::listed(names),
-        _ => gate::Shape::of(here),
+        _ => gate::shape_of(here),
     };
     let before = state.shape;
     if now.fewer_than(&before) {
@@ -2950,31 +2904,6 @@ fn ids_shown(ids: &[String]) -> String {
         .map(|id| untrusted::value(id))
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-fn caught(result: &engine::MutantResult, project: &workspace::Project) -> String {
-    let how = result.killed_with.as_deref().unwrap_or("panic");
-    if let Some(crash) = how.strip_prefix("crash: ") {
-        return format!(
-            "is caught only because the test process crashed ({}): no test's check caught it",
-            untrusted::value(crash)
-        );
-    }
-    let test = format!(
-        "{}{}",
-        untrusted::value(result.killed_by.as_deref().unwrap_or("a test")),
-        crate::cases::caught(project, result)
-            .map(|case| case.said())
-            .unwrap_or_default()
-            + &crate::properties::said(result.killed_input.as_deref())
-    );
-    match how.strip_prefix("panic: ") {
-        Some(message) => format!(
-            "is caught by {test}, through a panic: {}",
-            untrusted::value(message)
-        ),
-        None => format!("is caught by {test}"),
-    }
 }
 
 fn mutants(parsed: &Parsed) -> Result<ExitCode, Failure> {

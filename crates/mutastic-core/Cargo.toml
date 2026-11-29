@@ -1,6 +1,6 @@
 [package]
 name = "mutastic-core"
-description = "What every edition of mutastic shares and no language's: errors and their codes, ids, ignores, the lines a change touched, the run records, baseline, flaky watch and next's queue, the formats and report files, and amounts and times as mutastic writes them"
+description = "What every edition of mutastic shares and no language's: errors and their codes, ids, ignores, the lines a change touched, the run records, baseline, flaky watch and next's queue, the formats and report files, the progress, split runs, the gate and verify's words, and amounts and times as mutastic writes them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

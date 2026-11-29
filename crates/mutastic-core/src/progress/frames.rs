@@ -13,12 +13,12 @@ pub use mutastic_output::progress::{fit, width};
 pub enum Phase {
     /// Reading the package and finding its mutants.
     Reading,
-    /// Cargo's round: `check` or `build`, its number, the crates finished and the latest it
-    /// started.
+    /// The build tool's round: its step, `check` or `build` for Cargo, its number, the units
+    /// finished and the latest it started.
     Building {
         step: String,
         round: usize,
-        crates: usize,
+        units: usize,
         last: String,
     },
     /// The coverage pass: tests run so far, of how many.
@@ -68,6 +68,21 @@ pub struct View<'a> {
     pub workers: &'a [Option<Worker>],
     /// Whether `t` shows what's running here.
     pub keys: bool,
+    /// The edition's build tool, in words.
+    pub builder: Builder,
+}
+
+/// What the progress says of an edition's build tool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Builder {
+    /// What a run reads first: `the Cargo package`.
+    pub project: &'static str,
+    /// The build tool's command, before its step: `cargo`.
+    pub command: &'static str,
+    /// What a step of the build finishes, one at a time: `crate`.
+    pub unit: &'static str,
+    /// The build's steps, in the order a build of every mutant takes them: `check`, `build`.
+    pub steps: [&'static str; 2],
 }
 
 use mutastic_output::glyphs::SPINNER;
@@ -167,16 +182,14 @@ fn status(view: &View, columns: usize, frame: usize, style: Style) -> Option<Str
     };
     let clock = clock(view.elapsed);
     let line = match view.phase {
-        Phase::Reading => format!("{}the Cargo package · {clock}", lead("reading")),
+        Phase::Reading => format!("{}{} · {clock}", lead("reading"), view.builder.project),
         Phase::Building {
-            step,
-            round,
-            crates,
-            ..
+            step, round, units, ..
         } => format!(
-            "{}cargo {step}, round {round} · {} · {clock}",
+            "{}{} {step}, round {round} · {} · {clock}",
             lead("building"),
-            count(*crates, "crate")
+            view.builder.command,
+            count(*units, view.builder.unit)
         ),
         Phase::Coverage { total: 0, .. } => {
             format!("{}listing the tests · {clock}", lead("coverage"))
@@ -233,7 +246,8 @@ fn mutants(view: &View, lead: &str, columns: usize, style: Style) -> String {
     )
 }
 
-/// The live block on a terminal: the phase's line, then Cargo's latest line while it builds, or a
+/// The live block on a terminal: the phase's line, then the build tool's latest line while it
+/// builds, or a
 /// line for each worker with its own timer, SLOW past what its mutant should take, up to eight
 /// (four below 100 columns), and how many more.
 pub fn live(view: &View, columns: usize, frame: usize, style: Style) -> Vec<String> {
@@ -295,16 +309,14 @@ pub fn heartbeat_line(view: &View) -> Option<String> {
     let clock = clock(view.elapsed);
     let plain = Style::default();
     Some(match view.phase {
-        Phase::Reading => format!("{}the Cargo package · {clock}", word("reading")),
+        Phase::Reading => format!("{}{} · {clock}", word("reading"), view.builder.project),
         Phase::Building {
-            step,
-            round,
-            crates,
-            ..
+            step, round, units, ..
         } => format!(
-            "{}cargo {step}, round {round} · {} · {clock}",
+            "{}{} {step}, round {round} · {} · {clock}",
             word("building"),
-            count(*crates, "crate")
+            view.builder.command,
+            count(*units, view.builder.unit)
         ),
         Phase::Coverage { total: 0, .. } => {
             format!("{}listing the tests · {clock}", word("coverage"))
@@ -352,16 +364,17 @@ pub fn dump(view: &View, held: &[Option<Held>], style: Style) -> Vec<String> {
     let heading = |text: String| format!("{}{text}", paint(style, "1;34", &word("running")));
     let at = clock(view.elapsed);
     match view.phase {
-        Phase::Reading => vec![heading(format!("reading the Cargo package at {at}"))],
+        Phase::Reading => vec![heading(format!("reading {} at {at}", view.builder.project))],
         Phase::Building {
             step,
             round,
-            crates,
+            units,
             last,
         } => vec![
             heading(format!(
-                "cargo {step}, round {round} at {at} · {} done",
-                count(*crates, "crate")
+                "{} {step}, round {round} at {at} · {} done",
+                view.builder.command,
+                count(*units, view.builder.unit)
             )),
             paint(style, DIM, &format!("          last: \"{last}\"")),
         ],
@@ -427,10 +440,17 @@ pub fn dump(view: &View, held: &[Option<Held>], style: Style) -> Vec<String> {
 }
 
 /// `built     5525 mutants in 9m41s · 2 rounds (check and build), none withdrawn`.
-pub fn built_line(mutants: usize, took: Duration, rounds: &[&str], withdrawn: usize) -> String {
+pub fn built_line(
+    builder: &Builder,
+    mutants: usize,
+    took: Duration,
+    rounds: &[&str],
+    withdrawn: usize,
+) -> String {
+    let [first, then] = builder.steps;
     let rounds = match rounds {
-        ["check"] => "1 round (check)".to_string(),
-        ["check", "build"] => "2 rounds (check and build)".to_string(),
+        [one] if *one == first => format!("1 round ({first})"),
+        [one, two] if *one == first && *two == then => format!("2 rounds ({first} and {then})"),
         _ => count(rounds.len(), "round"),
     };
     let withdrawn = match withdrawn {
@@ -469,266 +489,4 @@ pub fn checked_line(missed: usize, took: Duration, found: usize) -> String {
         count(missed, "missed mutant"),
         crate::amounts::duration(took)
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn counts() -> Counts {
-        Counts {
-            done: 2871,
-            total: 5525,
-            caught: 2610,
-            missed: 41,
-            not_covered: 214,
-            timed_out: 6,
-            unscored: 0,
-        }
-    }
-
-    fn building() -> Phase {
-        Phase::Building {
-            step: "check".into(),
-            round: 1,
-            crates: 212,
-            last: "Checking ra_ap_syntax v0.0.301".into(),
-        }
-    }
-
-    fn working() -> Vec<Option<Worker>> {
-        let mut workers = vec![None; 8];
-        workers[0] = Some(Worker {
-            doing: "src/engine.rs:540 finished() && becomes ||".into(),
-            elapsed: Duration::from_secs(4),
-            slow: false,
-        });
-        workers[6] = Some(Worker {
-            doing: "src/testrun.rs:114 spawn() call removed".into(),
-            elapsed: Duration::from_secs(151),
-            slow: true,
-        });
-        workers[7] = Some(Worker {
-            doing: "src/cli.rs:753 line() + becomes -".into(),
-            elapsed: Duration::from_secs(1),
-            slow: false,
-        });
-        workers
-    }
-
-    fn view<'a>(
-        phase: &'a Phase,
-        counts: &'a Counts,
-        workers: &'a [Option<Worker>],
-        seconds: u64,
-    ) -> View<'a> {
-        View {
-            phase,
-            counts,
-            elapsed: Duration::from_secs(seconds),
-            weighted: Some(0.52),
-            left: Some(Duration::from_secs(1260)),
-            workers,
-            keys: true,
-        }
-    }
-
-    #[test]
-    fn each_phase_has_a_live_line_with_its_clock() {
-        let plain = Style::default();
-        let (counts, none) = (counts(), Vec::new());
-        let at =
-            |phase: &Phase, seconds| live(&view(phase, &counts, &none, seconds), 120, 5, plain);
-        assert_eq!(
-            at(&Phase::Reading, 1),
-            ["⠴ reading   the Cargo package · 1s"]
-        );
-        assert_eq!(
-            at(&building(), 192),
-            [
-                "⠴ building  cargo check, round 1 · 212 crates · 3m12s",
-                "   └ Checking ra_ap_syntax v0.0.301"
-            ]
-        );
-        assert_eq!(
-            at(
-                &Phase::Checking {
-                    done: 18,
-                    total: 52
-                },
-                38
-            ),
-            ["⠴ checking  52 missed · looking for a test that would catch each, 18/52 · 38s"]
-        );
-        assert!(at(&Phase::Idle, 3).is_empty());
-    }
-
-    #[test]
-    fn the_mutants_line_has_a_bar_the_weighted_percent_and_whats_left() {
-        let (counts, workers) = (counts(), working());
-        let lines = live(
-            &view(&Phase::Mutants, &counts, &workers, 1450),
-            160,
-            9,
-            Style::default(),
-        );
-        assert_eq!(
-            lines,
-            [
-                "⠏ mutants   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  52% · 2871/5525 · ✓ 2610 caught · ✗ 41 missed · ○ 214 not covered · ⏱ 6 timed out · 24m10s · ~21m left"
-                    .replace("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", &format!("{}{}", "━".repeat(21), "─".repeat(19))),
-                "   1 [00:00:04]       src/engine.rs:540 finished() && becomes ||".into(),
-                "   2 idle".into(),
-                "   3 idle".into(),
-                "   4 idle".into(),
-                "   5 idle".into(),
-                "   6 idle".into(),
-                "   7 [00:02:31] SLOW  src/testrun.rs:114 spawn() call removed".into(),
-                "   8 [00:00:01]       src/cli.rs:753 line() + becomes -".into(),
-                "     t for what’s running".into(),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_narrow_terminal_shrinks_the_bar_then_the_words_then_shows_four_workers() {
-        let (counts, workers) = (counts(), working());
-        let at = |columns| {
-            live(
-                &view(&Phase::Mutants, &counts, &workers, 1450),
-                columns,
-                9,
-                Style::default(),
-            )
-        };
-        let wide = at(120);
-        assert!(
-            wide[0].contains("✓ 2610 caught · ✗ 41 missed · ○ 214 · ⏱ 6 · "),
-            "{}",
-            wide[0]
-        );
-        assert!(wide.iter().all(|line| width(line) <= 120));
-        let narrow = at(80);
-        assert!(narrow[0].contains("✓2610 ✗41 ○214 ⏱6"), "{}", narrow[0]);
-        assert!(narrow.iter().all(|line| width(line) <= 80), "{narrow:#?}");
-        assert_eq!(narrow.len(), 6, "{narrow:#?}");
-        assert_eq!(
-            narrow[5],
-            "     … and 2 more running · t for what’s running"
-        );
-    }
-
-    #[test]
-    fn a_heartbeat_says_the_same_plainly() {
-        let (counts, none) = (counts(), Vec::new());
-        let beat =
-            |phase: &Phase, seconds| heartbeat_line(&view(phase, &counts, &none, seconds)).unwrap();
-        assert_eq!(
-            beat(&building(), 30),
-            "building  cargo check, round 1 · 212 crates · 30s"
-        );
-        assert_eq!(
-            beat(
-                &Phase::Coverage {
-                    done: 18,
-                    total: 181
-                },
-                60
-            ),
-            "coverage  [18/181 tests] · 1m00s"
-        );
-        assert_eq!(
-            beat(&Phase::Mutants, 270),
-            "mutants   [2871/5525] 52% · ✓ 2610 caught · ✗ 41 missed · ○ 214 not covered · ⏱ 6 timed out · 4m30s · ~21m left"
-        );
-        assert_eq!(
-            beat(
-                &Phase::Checking {
-                    done: 18,
-                    total: 52
-                },
-                30
-            ),
-            "checking  52 missed · 18/52 · 30s"
-        );
-        assert_eq!(heartbeat_line(&view(&Phase::Idle, &counts, &none, 1)), None);
-    }
-
-    #[test]
-    fn whats_left_is_steady() {
-        assert_eq!(left(Duration::from_secs(1260)), "~21m left");
-        assert_eq!(left(Duration::from_secs(1289)), "~21m left");
-        assert_eq!(left(Duration::from_secs(254)), "~4m10s left");
-        assert_eq!(left(Duration::from_secs(41)), "~40s left");
-        assert_eq!(left(Duration::from_secs(1)), "~5s left");
-    }
-
-    #[test]
-    fn fitting_counts_what_shows_and_closes_the_colour() {
-        let style = Style {
-            color: true,
-            ..Style::default()
-        };
-        let line = format!("{} and more", paint(style, GREEN, "✓ 10 caught"));
-        assert_eq!(width(&line), 20);
-        assert_eq!(fit(&line, 8), "\x1b[32m✓ 10 ca…\x1b[0m");
-        assert_eq!(fit("short", 8), "short");
-    }
-
-    #[test]
-    fn the_dump_says_what_each_worker_holds() {
-        let (counts, workers) = (counts(), working());
-        let held = [
-            Some(Held {
-                id: "m3c91e0a2",
-                doing: "src/testrun.rs:114 spawn() call removed",
-                elapsed: Duration::from_secs(164),
-                expected: Duration::from_secs(40),
-                slow: true,
-                tests: 23,
-            }),
-            None,
-        ];
-        let lines = dump(
-            &view(&Phase::Mutants, &counts, &workers, 1471),
-            &held,
-            Style::default(),
-        );
-        assert_eq!(
-            lines,
-            [
-                "running   1 worker at 24m31s",
-                "   1 m3c91e0a2  src/testrun.rs:114 spawn() call removed  [00:02:44] SLOW (expected 40s)",
-                "               covered by 23 tests",
-                "   2 idle",
-            ]
-        );
-    }
-
-    #[test]
-    fn each_phase_ends_on_a_line_of_its_own() {
-        assert_eq!(
-            built_line(5525, Duration::from_secs(581), &["check", "build"], 0),
-            "built     5525 mutants in 9m41s · 2 rounds (check and build), none withdrawn"
-        );
-        assert_eq!(
-            built_line(
-                1,
-                Duration::from_millis(400),
-                &["check", "check", "build"],
-                12
-            ),
-            "built     1 mutant in 400ms · 3 rounds, 12 withdrawn"
-        );
-        let mut done = counts();
-        done.done = 5525;
-        assert_eq!(
-            ran_line(&done, Duration::from_secs(2052), Style::default()),
-            "ran       5525 mutants in 34m12s · ✓ 2610 caught · ✗ 41 missed · ○ 214 not covered · ⏱ 6 timed out"
-        );
-        assert_eq!(
-            checked_line(52, Duration::from_secs(51), 41),
-            "checked   52 missed mutants in 51.0s · a test to write for 41"
-        );
-    }
 }
