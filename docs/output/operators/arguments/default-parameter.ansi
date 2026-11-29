@@ -20,6 +20,7 @@
               [32m+ [0m        format!("Hi {name}")
               [32m+ [0m    }
               [32m+ [0m…
+    [2m=[0m operator  mutastic/default-parameter · https://docs.mutastic.io/rust/operators/arguments/#default-parameter
     [2m=[0m [1;34m[1mnote[0m[0m: covered by arguments::tests::a_calm_greeting (its 1 covering test still passes)
     [2m=[0m [32m[1mhelp[0m[0m: add a test where the [1mexcited[0m given changes what [1mgreet()[0m does, and assert it
 

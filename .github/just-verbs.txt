@@ -13,7 +13,6 @@ fmt
 fuzz
 ids
 install
-intro
 justfile-check
 lint
 merge
@@ -32,4 +31,5 @@ self-merge
 self-shard
 self-terminal
 setup
+start-here
 test

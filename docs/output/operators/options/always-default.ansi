@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mconfigured.unwrap_or(8080)
               [32m+ [0m8080
+    [2m=[0m operator  optional/always-default · https://docs.mutastic.io/rust/operators/options/#always-default
     [2m=[0m also    [1;31m✗[0m tests pass even when [1mconfigured.unwrap_or(8080)[0m becomes [1mconfigured.unwrap()[0m in [1mport()[0m [2m· ma9fa63c7[0m
               [32m+ [0mconfigured.unwrap()
     [2m=[0m [1;34m[1mnote[0m[0m: covered by options::tests::the_configured_port (its 1 covering test still passes)

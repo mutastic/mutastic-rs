@@ -378,10 +378,11 @@ agent is detected.
 `mutastic explain ID [DIR]` runs that one mutant and shows its card when it's missed, or what
 became of it otherwise, then what it is: the change, its operator, how its id is made, where it is,
 and how the last run of every mutant went for it, from that run's `mutation.json`, which a full
-`mutastic run` writes, and `mutastic next` when it runs every mutant. Under the operator, `docs:`
-links to its section in these docs, with what it changes and the test that catches it; a rules
-file's operator has none. On a terminal with links on, the card's `^^ changed to` mark opens the
-same section. On the pricing fixture, after a run:
+`mutastic run` writes, and `mutastic next` when it runs every mutant. Every card's `= operator`
+line, under `= mutant`, names the operator and links to its section in these docs, with what it
+changes and the test that catches it; a rules file's operator has none, so the line gives only its
+name. An agent entry says `operator:` after its `-` and `+` lines. On a terminal with links on, the
+card's `^^ changed to` mark opens the same section. On the pricing fixture, after a run:
 
 ```sh
 mutastic explain mb2f8ae57 fixtures/pricing

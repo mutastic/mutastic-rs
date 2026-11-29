@@ -13,6 +13,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mif total >= 30 {
               [32m+ [0mif total > 30 {
+    [2m=[0m operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     [2m=[0m also    [1;31m✗[0m no test needs [1mtotal >= 30[0m to be false in [1mloyalty_credit()[0m [2m· m076d6006[0m
               [32m+ [0mif true {
     [2m=[0m [1;34m[1mnote[0m[0m: every test calls [1mloyalty_credit()[0m away from the boundary
@@ -52,8 +53,8 @@
  [2m Worst at[0m  Pricing::loyalty_credit() 2 ✗
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  4[2m (16 without coverage selection)[0m
- [2m Start at[0m  17:14:38
- [2m Duration[0m  2.4s [2m(setup 896ms, build 1.4s, coverage 9ms, mutants 39ms, checking 4ms, reports 4ms)[0m
+ [2m Start at[0m  09:44:02
+ [2m Duration[0m  4.2s [2m(setup 740ms, build 3.3s, coverage 14ms, mutants 73ms, checking 6ms, reports 2ms)[0m
  [2m    Tests[0m  4 on rustc 1.100.0 · 4 workers
  [2m  Reports[0m  fixtures/pricing/target/mutastic/mutation.json[2m · [0mfixtures/pricing/target/mutastic/mutation.html
  [2m    Score[0m  [1;31m[1m40.0%[0m[0m  [41;30;1m FAIL [0m [1;31mBelow the threshold of 80: 2 missed, 1 not covered.[0m[2m  · 50.0% where tests reach[0m

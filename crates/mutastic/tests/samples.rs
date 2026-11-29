@@ -174,6 +174,7 @@ fn pricing_misses_only_the_edge_of_the_discount() {
     │
     = mutant  - if total >= 100 {{
               + if total > 100 {{
+    = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     = note: every test calls discount() away from the boundary
             inputs seen: 50, 250 (none is 100)
             covered by tests::small_orders_pay_full_price, pricing::big_orders_get_ten_percent_off (all 2 covering tests still pass)

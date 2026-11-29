@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mlargest(&[a, b, c])
               [32m+ [0mlargest(&[a, b])
+    [2m=[0m operator  mutastic/drop-vararg · https://docs.mutastic.io/rust/operators/arguments/#drop-vararg
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: a = 9; b = 2; c = 1
             [2mcovered by arguments::tests::the_best_comes_first (its 1 covering test still passes)[0m
     [2m=[0m [32m[1mhelp[0m[0m: use inputs that [1mc[0m makes a difference to, and assert what [1mbest_of_three()[0m does

@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mtotal - off
               [32m+ [0m0
+    [2m=[0m operator  mutastic/return-value · https://docs.mutastic.io/rust/operators/returns/#return-value
     [2m=[0m [1;34m[1mnote[0m[0m: tests reach this return, but none fails when it returns [1m0[0m
             [2minputs seen: price = 50, 250; quantity = 1[0m
             [2mcovered by checkout::big_orders_get_a_discount, checkout::small_orders_pay_full_price (all 2 covering tests still pass)[0m

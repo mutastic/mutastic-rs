@@ -8,6 +8,7 @@
    [2m│[0m
    [2m=[0m mutant  [1;31m- [0mif digits.len() > 9 {
              [32m+ [0mif digits.len() >= 9 {
+   [2m=[0m operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    [2m=[0m also    [1;31m✗[0m no test needs [1mdigits.len() > 9[0m to be false in [1mread()[0m [2m· m323add87[0m
              [32m+ [0mif true {
    [2m=[0m [1;34m[1mnote[0m[0m: covered by tests::reads_a_few_digits, tests::reads_more_than_a_u32_holds, tests::reads_nine_digits and 1 more (all 4 covering tests still pass)

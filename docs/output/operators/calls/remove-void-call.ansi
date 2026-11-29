@@ -7,6 +7,7 @@
  [2m15[0m [2m│[0m     }
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mself.history.push(format!("added {item}"));
+    [2m=[0m operator  mutastic/remove-void-call · https://docs.mutastic.io/rust/operators/calls/#remove-void-call
     [2m=[0m [1;34m[1mnote[0m[0m: covered by calls::tests::adding_an_item_counts_it (its 1 covering test still passes)
     [2m=[0m [32m[1mhelp[0m[0m: assert what [1mself.history.push(format!("added {item}"));[0m changes, in a test of [1madd()[0m
 

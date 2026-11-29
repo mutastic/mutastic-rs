@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mstock < low
               [32m+ [0mstock != low
+    [2m=[0m operator  mutastic/comparison · https://docs.mutastic.io/rust/operators/conditions/#comparison
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: low = 5; stock = 2, 5
             [2mcovered by conditions::tests::restock_when_low (its 1 covering test still passes)[0m
     [2m=[0m [32m[1mhelp[0m[0m: add a test where [1mstock > low[0m, and assert what [1mneeds_restock()[0m does then

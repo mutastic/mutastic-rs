@@ -80,7 +80,7 @@ jobs:
   # ci.yml.
   #
   # And the justfile, whose recipes CI runs: formatted as `just --fmt` writes it, and with the
-  # verbs .github/just-verbs.txt lists, so none goes or comes unseen; and what `just intro` and
+  # verbs .github/just-verbs.txt lists, so none goes or comes unseen; and what `just start-here` and
   # `just run` do, as scripts/test-just.sh checks them.
   changelog:
     runs-on: ubuntu-latest

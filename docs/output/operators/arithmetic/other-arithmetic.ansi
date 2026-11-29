@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mbill / people
               [32m+ [0mbill - people
+    [2m=[0m operator  mutastic/other-arithmetic · https://docs.mutastic.io/rust/operators/arithmetic/#other-arithmetic
     [2m=[0m also    [1;31m✗[0m tests pass even when [1mbill / people[0m becomes [1mpeople[0m in [1mper_person()[0m [2m· m82fdb48b[0m
               [32m+ [0mpeople
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: bill = 4; people = 2
