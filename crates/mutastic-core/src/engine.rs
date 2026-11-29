@@ -2305,6 +2305,18 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
         !outcome.passed && !outcome.timed_out && ran
     }
 
+    /// Each on its own, on the run's workers: an edition whose every run is a process of its own
+    /// (Xcode's) took minutes to run a few dozen catching tests one after another.
+    fn failing_alone(&self, tests: &[String]) -> BTreeSet<String> {
+        let failing = parallel(tests, self.workers, |test| self.fails_alone(test));
+        tests
+            .iter()
+            .zip(failing)
+            .filter(|(_, failed)| *failed)
+            .map(|(test, _)| test.clone())
+            .collect()
+    }
+
     fn run_again(
         &self,
         results: &[MutantResult],
