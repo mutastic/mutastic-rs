@@ -285,6 +285,27 @@ pub fn find(workspace: &Path, crate_name: &str, roots: &[PathBuf], operators: &[
     )
 }
 
+/// The Rust edition's site finder, as the core's run takes it: every mutant in the package's
+/// targets, with unsafe code treated as `unsafe_mode` says, and code under a `cfg` the build
+/// doesn't compile counted, not mutated.
+pub struct Sites {
+    pub unsafe_mode: UnsafeMode,
+}
+
+impl mutastic_core::parts::SiteFinder<Rust> for Sites {
+    fn find(&self, project: &crate::workspace::Project, operators: &[&str]) -> Crate {
+        use crate::workspace::CargoProject as _;
+        find_with(
+            &project.workspace,
+            &project.ext.crate_name,
+            &project.roots,
+            operators,
+            self.unsafe_mode,
+            &Cfg::of(&project.cfg_record(), project.ext.features.clone()),
+        )
+    }
+}
+
 /// A source file, parsed.
 struct Parsed {
     file: PathBuf,

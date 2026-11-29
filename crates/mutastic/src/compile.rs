@@ -17,11 +17,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::Value;
 
 use crate::failure::{Code, Failure};
+use crate::rust_edition::Rust;
 use crate::schema::{self, Emitted};
 use crate::sites::Crate;
 use crate::workspace::{self, CargoProject as _, Overrides, Project};
@@ -34,16 +35,7 @@ pub const MAX_ROUNDS: usize = 100;
 /// (`units`), and its latest `Checking`/`Compiling` line.
 pub use mutastic_core::parts::Building as Compiling;
 
-#[derive(Clone, Debug)]
-pub struct Round {
-    /// `check` or `build`.
-    pub phase: &'static str,
-    pub took: Duration,
-    /// Mutants this round withdrew.
-    pub withdrawn: usize,
-    /// Errors blamed only on their whole function.
-    pub by_function: usize,
-}
+pub use mutastic_core::parts::Round;
 
 #[derive(Clone, Debug)]
 pub struct Binary {
@@ -54,18 +46,39 @@ pub struct Binary {
     pub path: PathBuf,
 }
 
-#[derive(Debug)]
-pub struct Built {
-    pub binaries: Vec<Binary>,
-    pub rounds: Vec<Round>,
-    /// Mutants that didn't compile, with the error that said so.
-    pub unviable: BTreeMap<usize, String>,
+/// What Cargo's build knows besides its binaries, rounds and unviable mutants.
+#[derive(Clone, Debug)]
+pub struct Cargo {
     /// The profile Cargo built the package with, from its own report: `opt_level`,
     /// `debug_assertions`, `overflow_checks`.
     pub profile: Value,
     /// The functions whose probe was built: a probe that didn't compile is left out, not blamed
     /// on a mutant.
     pub probes: BTreeSet<usize>,
+}
+
+/// What the build made: the test binaries, the rounds, the unviable mutants, and Cargo's own.
+pub type Built = mutastic_core::parts::Built<Binary, Cargo>;
+
+/// The one build, as the core's run takes it: with a recorder and a probe for each function in
+/// `recorders` (a probe only where a test could call it).
+pub struct Build<'a> {
+    pub recorders: &'a BTreeSet<usize>,
+}
+
+impl mutastic_core::parts::Build<Rust> for Build<'_> {
+    type Artifact = Binary;
+    type Ext = Cargo;
+
+    fn build(
+        &self,
+        project: &Project,
+        found: &Crate,
+        live: &BTreeSet<usize>,
+        progress: &(dyn Fn(Compiling) + Sync),
+    ) -> Result<Built, Failure> {
+        build(project, found, live, self.recorders, progress)
+    }
 }
 
 /// Builds the copy with the `live` mutants, withdrawing those that don't compile, and a recorder
@@ -120,11 +133,13 @@ pub fn build(
             });
             if phase == "build" {
                 return Ok(Built {
-                    binaries: binaries(&stdout, project),
+                    artifacts: binaries(&stdout, project),
                     rounds,
                     unviable,
-                    profile: profile(&stdout, project),
-                    probes,
+                    ext: Cargo {
+                        profile: profile(&stdout, project),
+                        probes,
+                    },
                 });
             }
         }

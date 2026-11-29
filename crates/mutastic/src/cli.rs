@@ -9,12 +9,15 @@ use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::process::ExitCode;
 
+use mutastic_core::parts::{Build as _, ProjectReader as _};
+
 use crate::edition::{self, Edition, Route};
 use crate::engine::{self, Options, Status};
 use crate::failure::{Code, Failure};
 use crate::progress::{Progress, Shown};
 use crate::report::files::Kind;
 use crate::report::{self, Format, Style};
+use crate::rust_edition::Rust;
 use crate::shares::EVENTS;
 use crate::sites::UnsafeMode;
 use crate::test_times::{self, TestTimes};
@@ -951,7 +954,8 @@ fn locate(command: &str, args: &[String], parsed: &mut Parsed) -> Result<(), Fai
 /// command says so itself, and the search starts at `given`.
 fn configured_dir(given: &str) -> Option<std::path::PathBuf> {
     let run = std::fs::canonicalize(given).ok()?;
-    let package = workspace::read(given)
+    let package = Rust
+        .read(given)
         .map(|project| project.workspace.join(&project.package_dir))
         .unwrap_or_else(|_| run.clone());
     let found = crate::config::nearest(&package, &run)?;
@@ -1154,7 +1158,7 @@ fn run(parsed: &Parsed) -> Result<ExitCode, Failure> {
     let dir = parsed.positional.first().map_or(".", String::as_str);
     let format = format(parsed);
     let progress = start(parsed, true);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     progress.package(&project.package);
     // A share's events and report files go in a folder of its own: its report is only its share's,
     // so `explain` and the next whole run never take it for the whole run's.
@@ -1342,7 +1346,7 @@ fn from_shards(parsed: &Parsed, shares: &str) -> Result<ExitCode, Failure> {
     let dir = parsed.positional.first().map_or(".", String::as_str);
     let format = format(parsed);
     let progress = start(parsed, true);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     progress.package(&project.package);
     let code = crate::shares::share_code(&project)?;
     let report = crate::shares::whole_run(
@@ -1586,7 +1590,7 @@ fn baseline_command(parsed: &Parsed) -> Result<ExitCode, Failure> {
         under_the_baselines_operators(here, &parsed.operators_chosen)?;
     }
     let progress = start(parsed, false);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     progress.package(&project.package);
     let mut options = options(parsed, Vec::new());
     watching(&mut options, &project);
@@ -1626,7 +1630,7 @@ fn next(parsed: &Parsed) -> Result<ExitCode, Failure> {
     let dir = parsed.positional.first().map_or(".", String::as_str);
     let format = format(parsed);
     let progress = start(parsed, false);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     progress.package(&project.package);
     let folder = project.mutastic_dir();
     let found = engine::find_with(&project, &parsed.operators, parsed.unsafe_mode);
@@ -1811,7 +1815,7 @@ fn verify(parsed: &Parsed) -> Result<ExitCode, Failure> {
     }
     let dir = parsed.positional.get(taken).map_or(".", String::as_str);
     let progress = start(parsed, false);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     progress.package(&project.package);
     let mut options = options(parsed, only.clone());
     // A watched test's catches are confirmed here too, so `verify` never passes on a lucky one.
@@ -1849,7 +1853,7 @@ fn explain(parsed: &Parsed) -> Result<ExitCode, Failure> {
     }
     let dir = parsed.positional.get(1).map_or(".", String::as_str);
     let progress = start(parsed, false);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     progress.package(&project.package);
     let mut options = options(parsed, vec![id.clone()]);
     options.suggestions = !parsed.no_suggestions;
@@ -1951,7 +1955,7 @@ fn ignore(parsed: &Parsed) -> Result<ExitCode, Failure> {
     if parsed.propose {
         argued(&reason, &parsed.kind)?;
     }
-    let project = workspace::read(&dir)?;
+    let project = Rust.read(&dir)?;
     let found = engine::find_all(&project);
     let Some(index) = found.mutants.iter().position(|m| m.id == id) else {
         return Err(engine::not_a_mutant(&id, &project.package, &dir, &found));
@@ -2152,7 +2156,7 @@ fn from_here(dir: &std::path::Path, file: &str) -> String {
 /// `ignore --prune`: takes away every ignore whose line has changed since it was made.
 fn prune(dir: &str) -> Result<ExitCode, Failure> {
     let here = std::path::Path::new(dir);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     let found = engine::find_all(&project);
     let entries = ignores::read(here)?;
     let holds = |entry: &ignores::Entry| {
@@ -2206,7 +2210,7 @@ fn gate_command(parsed: &Parsed) -> Result<ExitCode, Failure> {
     let hooked = !parsed.hook.is_empty();
     // A hook runs in whatever project the agent is in: where mutastic reads no Cargo package,
     // there's nothing to gate, and it says nothing.
-    let project = match workspace::read(dir) {
+    let project = match Rust.read(dir) {
         Ok(project) => project,
         Err(_) if hooked => return Ok(ExitCode::SUCCESS),
         Err(error) => return Err(error),
@@ -2908,7 +2912,7 @@ fn ids_shown(ids: &[String]) -> String {
 
 fn mutants(parsed: &Parsed) -> Result<ExitCode, Failure> {
     let dir = parsed.positional.first().map_or(".", String::as_str);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     let estimates = if parsed.estimate {
         measured_estimates(parsed, &project)?
     } else if parsed.operators_given.is_some() {
@@ -3046,7 +3050,7 @@ fn measured_estimates(
 /// site's mutants together, spread evenly), builds it with rollback, and prints a JSON summary.
 fn build(parsed: &Parsed) -> Result<ExitCode, Failure> {
     let dir = parsed.positional.first().map_or(".", String::as_str);
-    let project = workspace::read(dir)?;
+    let project = Rust.read(dir)?;
     let found = engine::find_with(&project, &parsed.operators, parsed.unsafe_mode);
     let mut sites: Vec<(std::path::PathBuf, usize, usize)> = found
         .mutants
@@ -3067,7 +3071,10 @@ fn build(parsed: &Parsed) -> Result<ExitCode, Failure> {
         .map(|(index, _)| index)
         .collect();
     let started = std::time::Instant::now();
-    let built = crate::compile::build(&project, &found, &live, &Default::default(), &|_| {})?;
+    let built = crate::compile::Build {
+        recorders: &Default::default(),
+    }
+    .build(&project, &found, &live, &|_| {})?;
     let rounds: Vec<serde_json::Value> = built
         .rounds
         .iter()
@@ -3081,7 +3088,7 @@ fn build(parsed: &Parsed) -> Result<ExitCode, Failure> {
         })
         .collect();
     let binaries: Vec<serde_json::Value> = built
-        .binaries
+        .artifacts
         .iter()
         .map(|binary| {
             serde_json::json!({

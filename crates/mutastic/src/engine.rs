@@ -10,11 +10,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use mutastic_core::parts::{Build as _, SiteFinder as _, TestRunner as _};
+
 use crate::compile::{self, Binary};
 use crate::failure::{Code, Failure};
 use crate::limits::Limits;
+use crate::rust_edition::Rust;
 use crate::sites::{self, Crate, UnsafeMode};
-use crate::testrun::{self, Outcome, Test};
+use crate::testrun::{self, Outcome, Switches, Test};
 use crate::workspace::{CargoProject as _, Project};
 
 /// A mutant's fate, as every edition names it: `mutastic-core`'s.
@@ -155,14 +158,7 @@ pub fn find(project: &Project, operators: &[&str]) -> Crate {
 }
 
 pub fn find_with(project: &Project, operators: &[&str], mode: UnsafeMode) -> Crate {
-    sites::find_with(
-        &project.workspace,
-        &project.ext.crate_name,
-        &project.roots,
-        operators,
-        mode,
-        &crate::cfg::Cfg::of(&project.cfg_record(), project.ext.features.clone()),
-    )
+    sites::Sites { unsafe_mode: mode }.find(project, operators)
 }
 
 /// Every mutant, under every operator mutastic has, unsafe code included: what an id can name.
@@ -293,13 +289,10 @@ fn run_from(
     });
     let building = Instant::now();
     let build = || {
-        compile::build(
-            project,
-            &found,
-            &built_set,
-            &recorders,
-            &compiling(progress),
-        )
+        compile::Build {
+            recorders: &recorders,
+        }
+        .build(project, &found, &built_set, &compiling(progress))
     };
     let mut built = build()?;
     if judge {
@@ -323,14 +316,13 @@ fn run_from(
         took: build_took,
         rounds: &steps,
         withdrawn: built.unviable.len(),
-        profile: &built.profile,
+        profile: &built.ext.profile,
         properties: crate::properties::started(project),
     });
     let cwd = project.copy_dir().join(&project.package_dir);
-    let mut listed =
-        testrun::list(&built.binaries, &cwd).map_err(|error| Code::Other.with(error))?;
+    let mut listed = Rust.list(&built.artifacts, &cwd)?;
     if listed.is_empty() {
-        let ignored = testrun::names_of(&built.binaries, &cwd)
+        let ignored = testrun::names_of(&built.artifacts, &cwd)
             .map_err(|error| Code::Other.with(error))?
             .ignored
             .len();
@@ -339,14 +331,20 @@ fn run_from(
         }
     }
     // Each name checked against the tests first, so one that leaves out nothing is said.
-    let left_out = left_out_checked(&options.exclude_tests, &listed, &built.binaries, &cwd)?;
+    let left_out = left_out_checked(&options.exclude_tests, &listed, &built.artifacts, &cwd)?;
     // Left out before the coverage pass, so a test that can't run here never runs: what only it
     // reaches is not covered.
     listed.retain(|test| !leaves_out(&options.exclude_tests, &test.display));
     let setup = started.elapsed();
 
     let coverage_started = Instant::now();
-    let covered = coverage(project, &built.binaries, &listed, options.workers, progress)?;
+    let covered = coverage(
+        project,
+        &built.artifacts,
+        &listed,
+        options.workers,
+        progress,
+    )?;
     let flaky: Vec<crate::flaky::Flaky> = covered
         .flaky
         .iter()
@@ -354,7 +352,7 @@ fn run_from(
             flaky_evidence(
                 project,
                 &found,
-                &built.binaries,
+                &built.artifacts,
                 &listed[index],
                 &covered.reach[index],
             )
@@ -482,7 +480,7 @@ fn run_from(
         let mut evidence = flaky_evidence(
             project,
             &found,
-            &built.binaries,
+            &built.artifacts,
             &tests[index],
             &reach[index],
         );
@@ -560,7 +558,7 @@ fn run_from(
         ext: crate::rust_model::Run {
             rustc,
             unsafe_mode: options.unsafe_mode,
-            profile: built.profile,
+            profile: built.ext.profile,
         },
     })
 }
@@ -628,13 +626,10 @@ fn estimate_from(
     let building = Instant::now();
     // No recorder or probe: the pass measures only where each test goes, not what it passes.
     let build = || {
-        compile::build(
-            project,
-            &found,
-            &live,
-            &BTreeSet::new(),
-            &compiling(progress),
-        )
+        compile::Build {
+            recorders: &BTreeSet::new(),
+        }
+        .build(project, &found, &live, &compiling(progress))
     };
     let mut built = build()?;
     if judge
@@ -658,13 +653,19 @@ fn estimate_from(
         took: building.elapsed(),
         rounds: &steps,
         withdrawn: built.unviable.len(),
-        profile: &built.profile,
+        profile: &built.ext.profile,
         properties: crate::properties::started(project),
     });
     let cwd = project.copy_dir().join(&project.package_dir);
-    let listed = testrun::list(&built.binaries, &cwd).map_err(|error| Code::Other.with(error))?;
+    let listed = Rust.list(&built.artifacts, &cwd)?;
     let covering = Instant::now();
-    let covered = coverage(project, &built.binaries, &listed, options.workers, progress)?;
+    let covered = coverage(
+        project,
+        &built.artifacts,
+        &listed,
+        options.workers,
+        progress,
+    )?;
     let flaky = covered.flaky.len();
     let (tests, reach) = steady(listed, covered);
     let sites = measured(&found, &live, &built, &tests, &reach, true);
@@ -888,7 +889,7 @@ fn flaky_evidence(
             .keys()
             .filter_map(|&ordinal| found.functions.iter().position(|f| f.ordinal == ordinal)),
     );
-    let binary = &binaries[test.binary];
+    let binary = &binaries[test.artifact];
     let sources = crate::flaky::test_sources(
         found,
         &project.workspace.join(&project.package_dir),
@@ -1132,17 +1133,17 @@ fn coverage(
     let cover = |index: usize, test: &Test| {
         let file: PathBuf = dir.join(format!("{index}.cov"));
         let _ = std::fs::remove_file(&file);
-        let outcome = testrun::run(
-            &binaries[test.binary],
+        let outcome = Rust.run(
+            &binaries[test.artifact],
             &cwd,
             &[&test.name],
-            &[("MUTASTIC_COVERAGE", file.display().to_string())],
+            Switches::Recording(&file),
             Duration::from_secs(300),
         );
         let text = std::fs::read_to_string(&file).unwrap_or_default();
         let mut reach = read_reach(&text);
         if outcome.passed && reach.busy && outcome.took >= crate::limits::PLAIN_FROM {
-            reach.plain = plain_time(&binaries[test.binary], &cwd, test, outcome.took);
+            reach.plain = plain_time(&binaries[test.artifact], &cwd, test, outcome.took);
         }
         (outcome, reach)
     };
@@ -1206,7 +1207,7 @@ fn coverage(
                 // A proptest from before 1.7 takes no seed: its command can't repeat the draw.
                 let seeded =
                     crate::flaky::seeded(&output) && crate::properties::seeds_proptest(project);
-                let command = rerun(project, &binaries[test.binary], &test.name);
+                let command = rerun(project, &binaries[test.artifact], &test.name);
                 crate::flaky::Red {
                     display: test.display.clone(),
                     timed_out: outcome.timed_out,
@@ -1254,7 +1255,7 @@ fn plain_time(
     recorded: Duration,
 ) -> Option<Duration> {
     let limit = recorded * 2 + Duration::from_secs(10);
-    let outcome = testrun::run(binary, cwd, &[&test.name], &[], limit);
+    let outcome = Rust.run(binary, cwd, &[&test.name], Switches::Off, limit);
     outcome.passed.then_some(outcome.took.min(recorded))
 }
 
@@ -1421,7 +1422,7 @@ fn covering_time(
     for (t, test) in tests.iter().enumerate() {
         if reach[t].hits.contains(&site) {
             by_binary
-                .entry(test.binary)
+                .entry(test.artifact)
                 .or_default()
                 .push(reach[t].own());
             covering += 1;
@@ -1569,7 +1570,7 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
     // is the same in every run; within one, the covering tests run together.
     let mut by_binary: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for &t in &covering {
-        by_binary.entry(tests[t].binary).or_default().push(t);
+        by_binary.entry(tests[t].artifact).or_default().push(t);
     }
     let one_at_a_time = mutant.near_unsafe.is_some();
     let mut groups: Vec<(Duration, usize, Vec<usize>)> = by_binary
@@ -1580,7 +1581,7 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
         })
         .collect();
     groups.sort_by_key(|(_, binary, _)| {
-        let built = &built.binaries[*binary];
+        let built = &built.artifacts[*binary];
         (
             built.kind != "lib",
             built.target.clone(),
@@ -1590,12 +1591,7 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
     let started = Instant::now();
     // The mutant, and the frameworks' settings for a mutant's run: a property's first
     // counterexample catches it, so it isn't shrunk.
-    let mut active = vec![("MUTASTIC_ACTIVE", mutant.ordinal.to_string())];
-    active.extend(
-        crate::properties::MUTANT_RUN
-            .iter()
-            .map(|&(key, value)| (key, value.to_string())),
-    );
+    let live = Switches::Live(mutant.ordinal);
     let named = |group: &[usize]| {
         let mut names: Vec<&str> = group.iter().map(|&t| tests[t].name.as_str()).collect();
         // Near unsafe code, one test at a time: a mutant that corrupts memory mustn't make a
@@ -1623,8 +1619,7 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
     for (limit, binary, group) in groups.by_ref() {
         let mut names = named(&group);
         let (timeout, ceilinged) = under_ceiling(limit);
-        let run =
-            |names: &[&str]| testrun::run(&built.binaries[binary], cwd, names, &active, timeout);
+        let run = |names: &[&str]| Rust.run(&built.artifacts[binary], cwd, names, live, timeout);
         let mut outcome: Outcome = run(&names);
         result.tests_run += group.len();
         // Code a test ran exited, status 0: `cargo test` passes, so that test didn't catch it, and
@@ -1664,14 +1659,14 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
                 break;
             }
         }
-        if outcome.failed.is_none() {
+        if outcome.failed().is_none() {
             // No test failed: the process died. Run again, one test at a time and uncaptured,
             // to see how.
             names.push("--nocapture");
             if mutant.near_unsafe.is_none() {
                 names.push("--test-threads=1");
             }
-            let again = testrun::run(&built.binaries[binary], cwd, &names, &active, timeout);
+            let again = Rust.run(&built.artifacts[binary], cwd, &names, live, timeout);
             crashed(&mut result, mutant.near_unsafe, &outcome, &again);
             break;
         }
@@ -1691,7 +1686,7 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
             match repeated(&run, &failed, &confirmations, &mut result.unconfirmed) {
                 Some((at, again)) => {
                     first = at;
-                    alone = again.filter(|again| again.failed.is_some());
+                    alone = again.filter(|again| again.failed().is_some());
                 }
                 // No catch repeated, and the group's other tests passed: the next group decides.
                 None => continue,
@@ -1707,16 +1702,16 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
             None => "panic".into(),
         });
         let catcher = failed.get(first).copied();
-        let name = catcher.map(|test| &test.name).or(outcome.failed.as_ref());
+        let name = catcher.map(|test| &test.name).or(outcome.failures.first());
         result.killed_input = name.and_then(|name| crate::properties::failing_input(output, name));
         // Shrunk once, for the card a run of named mutants shows: the catch ran unshrunk.
         let shrinkable = result.killed_input.is_some() && crate::properties::unshrunk(output);
         if let (true, Some(name)) = (shrink && shrinkable, name) {
             let shrunk = testrun::run(
-                &built.binaries[binary],
+                &built.artifacts[binary],
                 cwd,
                 &[name.as_str()],
-                &active[..1],
+                &[("MUTASTIC_ACTIVE", mutant.ordinal.to_string())],
                 timeout,
             );
             if let Some(input) = crate::properties::failing_input(&shrunk.stdout, name) {
@@ -1729,7 +1724,7 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
             name.map(|name| crate::origin::of(output, name, &roots).to_string());
         result.killed_by = catcher
             .map(|test| test.display.clone())
-            .or_else(|| outcome.failed.clone());
+            .or_else(|| outcome.failures.first().cloned());
         if catches.every {
             result.killed_by_all = failed[first.min(failed.len())..]
                 .iter()
@@ -1746,9 +1741,9 @@ fn result(found: &Crate, index: usize, site: u32, suite: &Suite) -> MutantResult
             result.killed_by_all.extend(result.killed_by.clone());
         }
         for (limit, binary, group) in groups {
-            let binary = &built.binaries[binary];
+            let binary = &built.artifacts[binary];
             let (timeout, _) = under_ceiling(limit);
-            let outcome = testrun::run(binary, cwd, &named(&group), &active, timeout);
+            let outcome = Rust.run(binary, cwd, &named(&group), live, timeout);
             let failed = failing(&group, &outcome.failures);
             if failed.is_empty() && !outcome.passed {
                 break;
@@ -1827,14 +1822,14 @@ impl crate::guard::Runs for BuildRuns<'_> {
         };
         let test = &self.tests[index];
         let limit = self.limits.group([self.reach[index].own()], true);
-        let outcome = testrun::run(
-            &self.built.binaries[test.binary],
+        let outcome = Rust.run(
+            &self.built.artifacts[test.artifact],
             self.cwd,
             &[&test.name],
-            &[],
+            Switches::Off,
             limit,
         );
-        let ran = outcome.failed.is_some() || outcome.failure.as_deref() == Some("crash");
+        let ran = outcome.failed().is_some() || outcome.failure.as_deref() == Some("crash");
         !outcome.passed && !outcome.timed_out && ran
     }
 
@@ -1889,7 +1884,7 @@ impl<'a> Suggester<'a> {
         built: &'a compile::Built,
         options: &Options,
     ) -> Option<Suggester<'a>> {
-        if !options.suggestions || built.probes.is_empty() {
+        if !options.suggestions || built.ext.probes.is_empty() {
             return None;
         }
         let cwd = project.copy_dir().join(&project.package_dir);
@@ -1898,7 +1893,7 @@ impl<'a> Suggester<'a> {
         Some(Suggester {
             found,
             built,
-            probes: testrun::probes(&built.binaries, &cwd),
+            probes: testrun::probes(&built.artifacts, &cwd),
             dir,
             cwd,
         })
@@ -1913,7 +1908,7 @@ impl<'a> Suggester<'a> {
         }
         let found = self.found;
         let mutant = &found.mutants[result.mutant];
-        if !self.built.probes.contains(&mutant.function) {
+        if !self.built.ext.probes.contains(&mutant.function) {
             return None;
         }
         let function = &found.functions[mutant.function];
@@ -1948,7 +1943,7 @@ impl<'a> Suggester<'a> {
             &result.inputs,
         ));
         let probe = crate::suggest::Probe {
-            binary: &self.built.binaries[binary],
+            binary: &self.built.artifacts[binary],
             cwd: &self.cwd,
             name: &name,
         };

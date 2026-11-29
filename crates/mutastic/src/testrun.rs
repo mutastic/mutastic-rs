@@ -12,57 +12,44 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+use mutastic_core::parts::TestRunner;
+
 use crate::compile::Binary;
+use crate::failure::{Code, Failure};
+use crate::rust_edition::Rust;
 
-#[derive(Clone, Debug)]
-pub struct Test {
-    /// Index into the binaries.
-    pub binary: usize,
-    /// libtest's name, `pricing::tests::big_orders`.
-    pub name: String,
-    /// The name shown: libtest's for the library's tests, with the target for the others
-    /// (`pricing::big_orders` for `tests/pricing.rs`).
-    pub display: String,
-}
+pub use mutastic_core::parts::{Outcome, Switches, Test};
 
-#[derive(Clone, Debug)]
-pub struct Outcome {
-    pub passed: bool,
-    pub timed_out: bool,
-    /// The first test that failed, by libtest's name.
-    pub failed: Option<String>,
-    /// Every test that failed, by libtest's name, in the order they finished: with several
-    /// threads, an order that changes from run to run.
-    pub failures: Vec<String>,
-    /// How it failed: `panic`, or `crash` for a process that died another way.
-    pub failure: Option<String>,
-    pub took: Duration,
-    /// What the tests printed.
-    pub stdout: String,
-    /// What reached stderr: with `--nocapture`, the tests' own output and panics.
-    pub stderr: String,
-    /// The signal that ended the process, when one did.
-    pub signal: Option<i32>,
-    /// The status the process exited with before libtest could say how the tests went: code a
-    /// test ran called `std::process::exit`.
-    pub exited: Option<i32>,
-}
+/// libtest's binaries, as the core's run lists and runs them: the switch a run sets is
+/// `MUTASTIC_ACTIVE`, with the property tests' settings for a mutant's run, or `MUTASTIC_COVERAGE`
+/// for the file the recorders write.
+impl TestRunner for Rust {
+    type Artifact = Binary;
 
-impl Outcome {
-    /// A run of no tests: nothing failed.
-    pub fn passed() -> Self {
-        Outcome {
-            passed: true,
-            timed_out: false,
-            failed: None,
-            failures: Vec::new(),
-            failure: None,
-            took: Duration::ZERO,
-            stdout: String::new(),
-            stderr: String::new(),
-            signal: None,
-            exited: None,
-        }
+    fn list(&self, artifacts: &[Binary], cwd: &Path) -> Result<Vec<Test>, Failure> {
+        list(artifacts, cwd).map_err(|error| Code::Other.with(error))
+    }
+
+    fn run(
+        &self,
+        artifact: &Binary,
+        cwd: &Path,
+        tests: &[&str],
+        switches: Switches,
+        timeout: Duration,
+    ) -> Outcome {
+        let env: Vec<(&str, String)> = match switches {
+            Switches::Off => Vec::new(),
+            Switches::Live(ordinal) => std::iter::once(("MUTASTIC_ACTIVE", ordinal.to_string()))
+                .chain(
+                    crate::properties::MUTANT_RUN
+                        .iter()
+                        .map(|&(key, value)| (key, value.to_string())),
+                )
+                .collect(),
+            Switches::Recording(file) => vec![("MUTASTIC_COVERAGE", file.display().to_string())],
+        };
+        run(artifact, cwd, tests, &env, timeout)
     }
 }
 
@@ -76,7 +63,7 @@ pub fn list(binaries: &[Binary], cwd: &Path) -> Result<Vec<Test>, String> {
                 continue;
             }
             tests.push(Test {
-                binary: index,
+                artifact: index,
                 display: shown(binary, &name),
                 name,
             });
@@ -197,7 +184,6 @@ pub fn run(
         return Outcome {
             passed: false,
             timed_out: false,
-            failed: None,
             failures: Vec::new(),
             failure: Some("couldn't start".into()),
             took: started.elapsed(),
@@ -233,7 +219,6 @@ pub fn run(
         return Outcome {
             passed: false,
             timed_out: true,
-            failed: None,
             failures: Vec::new(),
             failure: None,
             took,
@@ -263,7 +248,6 @@ pub fn run(
     Outcome {
         passed: status.success(),
         timed_out: false,
-        failed,
         failures,
         failure,
         took,

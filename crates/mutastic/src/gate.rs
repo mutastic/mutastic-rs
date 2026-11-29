@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use mutastic_core::gate::{fingerprint, TestCode};
+use mutastic_core::parts::Build as _;
 
 use crate::failure::{Code, Failure};
 use crate::rust_edition::Rust;
@@ -76,9 +77,10 @@ pub fn false_caught(report: &crate::engine::Report) -> String {
 pub fn listed(project: &crate::workspace::Project) -> Result<Names, Failure> {
     let found = crate::engine::find_all(project);
     let none = BTreeSet::new();
-    let built = crate::compile::build(project, &found, &none, &none, &|_| {})?;
+    let built =
+        crate::compile::Build { recorders: &none }.build(project, &found, &none, &|_| {})?;
     crate::testrun::names_of(
-        &built.binaries,
+        &built.artifacts,
         &project.copy_dir().join(&project.package_dir),
     )
     .map_err(|listing| Code::Other.with(listing))
