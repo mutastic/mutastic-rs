@@ -53,6 +53,16 @@ pub struct MutantResult {
     pub by_assertion: bool,
 }
 
+impl MutantResult {
+    /// Its tests ran and none started ([`crate::parts::Outcome::none_started`]): no test judged
+    /// it, so it's neither caught nor missed, and out of the score, skipped as
+    /// [`NONE_STARTED`](crate::parts::NONE_STARTED), `not run: no test started`.
+    pub fn none_started(&mut self) {
+        self.status = Status::Ignored;
+        self.reason = Some(crate::parts::NONE_STARTED.to_string());
+    }
+}
+
 /// A run's result: the project, what the run found, each mutant's result, and the run's counts,
 /// times and verdict.
 #[derive(Debug)]

@@ -191,6 +191,8 @@ impl Edition for Plain {
     const ISSUES: &'static str = "https://example.com/issues";
     const TOOLS: &'static [&'static str] = &["mutastic ", "git "];
     const SOURCES: &'static [&'static str] = &[];
+    const PATH_SEPARATOR: &'static str = "::";
+    const BUILD_STEPS: &'static [&'static str] = &["check", "build"];
 }
 
 #[cfg(test)]

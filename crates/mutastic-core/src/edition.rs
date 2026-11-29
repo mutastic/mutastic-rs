@@ -12,6 +12,11 @@ pub trait Edition {
     const TOOLS: &'static [&'static str];
     /// Its source files, as git's pathspecs: what `--since` reads the changed lines of.
     const SOURCES: &'static [&'static str];
+    /// What separates a module from what's in it, in a function's path: Rust's `::`.
+    const PATH_SEPARATOR: &'static str;
+    /// The steps a build of every mutant takes, as the summary's `Build` row names them: Cargo's
+    /// `check` and `build`.
+    const BUILD_STEPS: &'static [&'static str];
 }
 
 /// What an edition knows besides the core's model of a run, as types of its own: of a function

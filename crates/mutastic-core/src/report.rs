@@ -1020,7 +1020,7 @@ fn qualified<E: Reporting>(found: &Crate<E>, mutant: &Mutant) -> String {
     let path = function
         .path
         .strip_prefix(&function.module)
-        .and_then(|path| path.strip_prefix("::"))
+        .and_then(|path| path.strip_prefix(E::PATH_SEPARATOR))
         .unwrap_or(&function.path);
     format!("{path}()")
 }
@@ -2199,8 +2199,9 @@ fn rows<E: Reporting>(report: &Report<E>, style: Style) -> Vec<(&'static str, St
         rows.push((
             "Build",
             format!(
-                "one build of every mutant, {rounds} round{} (check and build)",
-                if rounds == 1 { "" } else { "s" }
+                "one build of every mutant, {rounds} round{} ({})",
+                if rounds == 1 { "" } else { "s" },
+                in_turn(E::BUILD_STEPS)
             ),
         ));
         rows.push(("Test runs", test_runs_row(report, style)));
@@ -2383,6 +2384,15 @@ fn summary_kind(reason: &str) -> String {
             || "ignored".to_string(),
             |sort| format!("ignored as {sort}"),
         )
+}
+
+/// Steps in the order they're taken, as a sentence says them: `check and build`.
+fn in_turn(steps: &[&str]) -> String {
+    match steps {
+        [] => String::new(),
+        [only] => only.to_string(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    }
 }
 
 /// `unviable` for `unviable: doesn't compile (…)`.
@@ -3339,7 +3349,7 @@ fn mutant_event<E: Reporting>(view: &View<E>, result: &MutantResult) -> Value {
                 "column": at["column"],
                 // The schema's names: the item that holds the function (`pricing::Pricing`), and
                 // the function.
-                "class": function.path.rsplit_once("::").map_or(E::crate_name(view.project), |(holder, _)| holder),
+                "class": function.path.rsplit_once(E::PATH_SEPARATOR).map_or(E::crate_name(view.project), |(holder, _)| holder),
                 "method": function.name,
             },
             "mutation": mutation,
@@ -4184,6 +4194,13 @@ mod tests {
             "ignored as unreachable"
         );
         assert_eq!(summary_kind("user: totals are tens (ignored)"), "ignored");
+        assert_eq!(summary_kind(crate::parts::NONE_STARTED), "not run");
+        assert_eq!(in_turn(&["check", "build"]), "check and build");
+        assert_eq!(in_turn(&["build"]), "build");
+        assert_eq!(
+            in_turn(&["resolve", "build", "link"]),
+            "resolve, build and link"
+        );
         assert_eq!(
             summary_kind("user: protobuf output (rule `skip: shop::generated::**`)"),
             "user"
