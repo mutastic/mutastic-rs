@@ -1545,12 +1545,12 @@ fn a_run_of_a_lines_mutants_is_judged_on_each_ones_fate() {
     assert_eq!(
         ids,
         [
-            "mc9e13290",
-            "mb2f8ae57",
             "md56e8c39",
             "m1636f6d5",
+            "mb2f8ae57",
             "m6d05659f",
-            "m95f96847"
+            "m95f96847",
+            "mc9e13290"
         ],
         "{listed}"
     );
@@ -3186,6 +3186,40 @@ fn mutants_where(dir: &Path) -> Vec<(String, String)> {
             (id, words.next().unwrap().to_string())
         })
         .collect()
+}
+
+/// `mutants` lists by source position, as the Java edition does (the contract's decision 34): by
+/// file, then line, then column, and `--at` the same. Found order put `discount`'s tail value,
+/// line 29, before its `if`; mutants at one place keep the order they were found in.
+#[test]
+fn mutants_are_listed_by_their_place_in_the_source() {
+    let dir = copy_of("pricing", "by-place");
+    for args in [&["mutants"][..], &["mutants", "--at=src/lib.rs:26-29"]] {
+        let (code, out) = mutastic_in(&dir, args);
+        assert_eq!(code, 0, "{out}");
+        let places: Vec<(u32, u32)> = out
+            .lines()
+            .filter(|line| line.starts_with('m') && line.contains(" in Pricing::"))
+            .map(|line| {
+                let place = line.split_whitespace().nth(1).unwrap();
+                let mut parts = place.rsplitn(3, ':');
+                let column = parts.next().unwrap().parse().unwrap();
+                (parts.next().unwrap().parse().unwrap(), column)
+            })
+            .collect();
+        assert!(places.len() >= 6, "{out}");
+        assert!(places.is_sorted(), "{args:?} lists by place: {out}");
+        let at_if: Vec<&str> = out
+            .lines()
+            .filter(|line| line.contains(" src/lib.rs:26:12 "))
+            .filter_map(|line| line.split_once(" is always ").map(|(_, said)| said))
+            .collect();
+        assert_eq!(
+            at_if,
+            ["true in Pricing::discount", "false in Pricing::discount"],
+            "as found: {out}"
+        );
+    }
 }
 
 /// Four identical `i = i + 1;` lines: each has ids of its own, its own card in every format, and

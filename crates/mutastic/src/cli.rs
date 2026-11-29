@@ -2921,7 +2921,7 @@ fn mutants(parsed: &Parsed) -> Result<ExitCode, Failure> {
         Vec::new()
     };
     let found = engine::find_with(&project, &parsed.operators, parsed.unsafe_mode);
-    let listed: Vec<&crate::sites::Mutant> = if parsed.at.is_empty() {
+    let mut listed: Vec<&crate::sites::Mutant> = if parsed.at.is_empty() {
         found.mutants.iter().collect()
     } else {
         let lines = crate::at::files(&parsed.at, &project, &found)?;
@@ -2932,6 +2932,7 @@ fn mutants(parsed: &Parsed) -> Result<ExitCode, Failure> {
             .filter(|mutant| on.contains(&mutant.id))
             .collect()
     };
+    by_place(&mut listed);
     for mutant in &listed {
         let function = &found.functions[mutant.function];
         stdout_line!(
@@ -2969,6 +2970,14 @@ fn mutants(parsed: &Parsed) -> Result<ExitCode, Failure> {
         stdout_line!("not built here: `{}` ({count})", untrusted::value(cfg));
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// `mutants`' order, as every edition lists them (the contract's decision 34): by file, then line,
+/// then column, as each line shows them, and mutants at one place in the order they were found.
+fn by_place(mutants: &mut [&crate::sites::Mutant]) {
+    mutants.sort_by(|a, b| {
+        (&a.file, a.line, a.column, a.ordinal).cmp(&(&b.file, b.line, b.column, b.ordinal))
+    });
 }
 
 /// Where a package's tests' times are kept: beside its last run's record.
