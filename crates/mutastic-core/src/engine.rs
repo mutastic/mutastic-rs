@@ -538,6 +538,10 @@ fn run_from<E: Running>(
     let setup = started.elapsed();
 
     let coverage_started = Instant::now();
+    // The directory the tests run in, listed around the coverage pass (decision 37): every worker
+    // shares it, so tests that write a file there run their mutants one at a time.
+    let working = (options.workers > 1)
+        .then(|| crate::working_files::WorkingFiles::of(&cwd, &[project.mutastic_dir()]));
     let covered = coverage(
         edition,
         project,
@@ -546,6 +550,8 @@ fn run_from<E: Running>(
         options.workers,
         progress,
     )?;
+    let written = working.map_or_else(Vec::new, |working| working.written());
+    let shared_note = (!written.is_empty()).then(|| crate::working_files::note(&written));
     let flaky: Vec<Flaky> = covered
         .flaky
         .iter()
@@ -577,8 +583,13 @@ fn run_from<E: Running>(
     let coverage_took = coverage_started.elapsed();
     let toolchain = edition.toolchain();
     let order: Vec<usize> = selected.iter().copied().collect();
-    // No more workers than mutants, as the Java edition starts them: `--only` on one is one.
-    let workers = options.workers.min(order.len().max(1));
+    // No more workers than mutants, as the Java edition starts them: `--only` on one is one; and
+    // one when the tests write in the directory they share.
+    let workers = if shared_note.is_some() {
+        1
+    } else {
+        options.workers.min(order.len().max(1))
+    };
     let limits = limits_for(edition, workers, options, &reach);
     let first = first_at_site(&found, &built_set, &built.unviable);
     let sites_measured = measured(&found, &built_set, &built.unviable, &tests, &reach, false);
@@ -602,6 +613,7 @@ fn run_from<E: Running>(
         mutants: selected.len(),
         flaky: flaky.len(),
         cost: costs.iter().map(|cost| cost.expected).sum(),
+        note: shared_note.as_deref(),
     });
 
     let mutants_started = Instant::now();
@@ -664,7 +676,7 @@ fn run_from<E: Running>(
         suggester: suggester.as_ref(),
         found: &found,
         first: &first,
-        workers: options.workers,
+        workers,
     };
     let mut guarded = crate::guard::check(&mut results, &runs);
     let likely_flaky = crate::likely::check(
@@ -887,6 +899,8 @@ fn estimate_from<E: Running>(
                 cost(&found, m, first[m], at, &tests, &reach).expected
             })
             .sum(),
+        // The estimate runs no mutants, so there's none to run one at a time.
+        note: None,
     });
     Ok(sites)
 }

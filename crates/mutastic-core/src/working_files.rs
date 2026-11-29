@@ -1,0 +1,183 @@
+//! The files in the directory the tests run in, before the coverage pass, to tell which the tests
+//! made, changed or deleted there (decision 37). Every worker's tests run in that one directory, so
+//! a file the tests keep there by a relative path, as an embedded database keeps its log, is one
+//! workers side by side delete or rewrite under each other: a test that fails for that would read
+//! as a catch no test made. Such a run's mutants run on one worker.
+//!
+//! mutastic's own work directory is left out, as are version control's, the packages a JavaScript
+//! build fetches, and a build's output (`target`, `.build`). A directory of more than [`MOST`]
+//! files isn't compared: nothing is said of it.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+/// The most files listed: past it, the directory isn't compared.
+pub const MOST: usize = 50_000;
+
+/// Directories never listed, by name: version control's, the packages a JavaScript build fetches,
+/// and the build output of cargo and SwiftPM.
+const LEFT_OUT: [&str; 6] = [".git", ".hg", ".svn", "node_modules", "target", ".build"];
+
+/// A file's size and when it was last changed: either differs once it's rewritten.
+type Stamp = (u64, Option<SystemTime>);
+
+/// The directory's files when it was first listed.
+pub struct WorkingFiles {
+    directory: PathBuf,
+    own: Vec<PathBuf>,
+    before: Option<BTreeMap<String, Stamp>>,
+}
+
+impl WorkingFiles {
+    /// The files in `directory` now, but for those under `own`, mutastic's work directories.
+    pub fn of(directory: &Path, own: &[PathBuf]) -> WorkingFiles {
+        let mut files = WorkingFiles {
+            directory: directory.to_path_buf(),
+            own: own.to_vec(),
+            before: None,
+        };
+        files.before = files.listed();
+        files
+    }
+
+    /// Each file the tests made, changed or deleted since, by its path from the directory with `/`
+    /// between names, in order.
+    pub fn written(&self) -> Vec<String> {
+        let (Some(then), Some(now)) = (&self.before, self.listed()) else {
+            return Vec::new();
+        };
+        let mut written: Vec<String> = now
+            .iter()
+            .filter(|(file, stamp)| then.get(*file) != Some(*stamp))
+            .map(|(file, _)| file.clone())
+            .chain(then.keys().filter(|file| !now.contains_key(*file)).cloned())
+            .collect();
+        written.sort();
+        written
+    }
+
+    /// Every file in the directory and its stamp: none when there are more than [`MOST`].
+    fn listed(&self) -> Option<BTreeMap<String, Stamp>> {
+        let mut files = BTreeMap::new();
+        let mut pending = vec![self.directory.clone()];
+        while let Some(dir) = pending.pop() {
+            // A directory deleted while the walk ran, or one it can't read: nothing to compare.
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
+                if kind.is_dir() {
+                    let name = entry.file_name();
+                    let left_out =
+                        LEFT_OUT.iter().any(|left| name == *left) || self.own.contains(&path);
+                    if !left_out {
+                        pending.push(path);
+                    }
+                    continue;
+                }
+                let Ok(meta) = entry.metadata() else {
+                    continue;
+                };
+                let relative = path
+                    .strip_prefix(&self.directory)
+                    .unwrap_or(&path)
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                files.insert(relative, (meta.len(), meta.modified().ok()));
+                if files.len() > MOST {
+                    return None;
+                }
+            }
+        }
+        Some(files)
+    }
+}
+
+/// `tests write execution_log.db in the working directory, so mutants ran one at a time`, naming
+/// up to two files and how many more.
+pub fn note(written: &[String]) -> String {
+    let named = match written {
+        [one] => one.clone(),
+        [one, two] => format!("{one} and {two}"),
+        [one, two, rest @ ..] => format!("{one}, {two} and {} more", rest.len()),
+        [] => String::new(),
+    };
+    format!("tests write {named} in the working directory, so mutants ran one at a time")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "mutastic-working-files-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A file made, one changed and one deleted are each named, in order; one left alone isn't.
+    #[test]
+    fn a_file_made_changed_or_deleted_is_written() {
+        let dir = dir("written");
+        std::fs::write(dir.join("kept.txt"), "kept").unwrap();
+        std::fs::write(dir.join("changed.db"), "a").unwrap();
+        std::fs::write(dir.join("gone.log"), "gone").unwrap();
+        let files = WorkingFiles::of(&dir, &[]);
+        assert!(files.written().is_empty());
+        std::fs::write(dir.join("changed.db"), "ab").unwrap();
+        std::fs::remove_file(dir.join("gone.log")).unwrap();
+        std::fs::create_dir_all(dir.join("data")).unwrap();
+        std::fs::write(dir.join("data/new.db"), "new").unwrap();
+        assert_eq!(files.written(), ["changed.db", "data/new.db", "gone.log"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// mutastic's own directory, version control's and a build's output aren't the tests' files.
+    #[test]
+    fn mutastics_own_version_controls_and_the_builds_are_left_out() {
+        let dir = dir("left-out");
+        let own = dir.join("work");
+        for left in [
+            own.join("x"),
+            dir.join(".git/x"),
+            dir.join("target/debug/x"),
+        ] {
+            std::fs::create_dir_all(left.parent().unwrap()).unwrap();
+        }
+        let files = WorkingFiles::of(&dir, std::slice::from_ref(&own));
+        std::fs::write(own.join("log"), "w").unwrap();
+        std::fs::write(dir.join(".git/index"), "i").unwrap();
+        std::fs::write(dir.join("target/debug/out"), "o").unwrap();
+        assert!(files.written().is_empty(), "{:?}", files.written());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The note names up to two files and how many more.
+    #[test]
+    fn the_note_names_two_files_and_how_many_more() {
+        let names = |n: usize| (1..=n).map(|i| format!("f{i}")).collect::<Vec<_>>();
+        assert_eq!(
+            note(&names(1)),
+            "tests write f1 in the working directory, so mutants ran one at a time"
+        );
+        assert_eq!(
+            note(&names(2)),
+            "tests write f1 and f2 in the working directory, so mutants ran one at a time"
+        );
+        assert_eq!(
+            note(&names(4)),
+            "tests write f1, f2 and 2 more in the working directory, so mutants ran one at a time"
+        );
+    }
+}

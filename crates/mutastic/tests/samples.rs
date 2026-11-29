@@ -1783,6 +1783,44 @@ fn mutastic_in_env(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> (i32, Str
     )
 }
 
+/// Tests that write a file in the directory they run in, as the `shared-file` fixture's keep their
+/// log in `execution_log.db`, run their mutants one at a time, and the run says why (decision 37):
+/// side by side, every worker's tests would write the one file. Tests that write nothing there,
+/// pricing's, still run side by side.
+#[test]
+fn tests_that_write_where_they_run_run_their_mutants_one_at_a_time() {
+    let lines = [("MUTASTIC_PROGRESS", "counter")];
+    let workers_started = |dir: &Path| {
+        let (code, said) = mutastic_in_env(dir, &["run", "--format=jsonl", "--workers=4"], &lines);
+        assert!(code == 0 || code == 1, "{said}");
+        // The progress lines are on stderr beside the events: only the events are JSON.
+        let json: String = said
+            .lines()
+            .filter(|line| line.starts_with('{'))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let finished = events(&json)
+            .into_iter()
+            .find(|event| event["reason"] == "run-finished")
+            .unwrap_or_else(|| panic!("no run-finished: {said}"));
+        (finished["workersStarted"].clone(), said)
+    };
+    let (started, said) = workers_started(&copy_of("shared-file", "shared-file"));
+    assert_eq!(started, 1, "{said}");
+    assert!(
+        said.contains(
+            "note      tests write execution_log.db in the working directory, so mutants ran one at a time\n"
+        ),
+        "{said}"
+    );
+    let (started, said) = workers_started(&copy_of("pricing", "shared-file-pricing"));
+    assert!(started.as_u64().is_some_and(|n| n > 1), "{said}");
+    assert!(
+        !said.contains("in the working directory, so mutants"),
+        "{said}"
+    );
+}
+
 /// A test that fails after another, run without the full suite, makes no catch (decision 39). In
 /// the `order-dependent` fixture, run one test at a time and so by name, `a_…` bootstraps logging,
 /// `b_…` puts it back, and `c_…` needs it as it was: the suite passes. `sorted()`'s `<` becoming
