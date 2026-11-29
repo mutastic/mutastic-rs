@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tests the scripts behind two recipes, in a repository of their own in a temporary directory:
-# run.sh, the command and directory `just run` gives mutastic, and intro-check.sh, what
-# justfile-check holds `just intro`'s text to. Run it after changing either:
+# run.sh, the command and directory `just run` gives mutastic, and start-here-check.sh, what
+# justfile-check holds `just start-here`'s text to. Run it after changing either:
 # sh scripts/test-just.sh [just]
 here=$(cd "$(dirname "$0")" && pwd) || exit 2
 just=${1:-just}
@@ -23,7 +23,7 @@ mutastic() {
 }
 mkdir -p "$work/top/scripts" "$work/top/.github" "$work/top/$sample" "$work/top/other" \
   "$work/top/plain"
-cp "$here/run.sh" "$here/intro-check.sh" "$work/top/scripts/"
+cp "$here/run.sh" "$here/start-here-check.sh" "$work/top/scripts/"
 touch "$work/top/$sample/$manifest" "$work/top/other/$manifest"
 # A stand-in for mutastic, and for cargo: it prints the words it was given after any --.
 cat > "$work/mutastic" <<'EOF'
@@ -66,32 +66,32 @@ runs "run plain $sample" plain
 runs "run --since=main $sample -- -x y" --since=main -- -x y
 runs "run $sample -- other" -- other
 
-# The intro's check, on a justfile with two verbs.
+# The start-here check, on a justfile with two verbs.
 git init -q . && git config user.email test@example.com && git config user.name test
 cat > justfile <<'EOF'
 # Sets up
 setup:
     true
 
-# Prints the intro
-intro:
-    cat .github/intro.txt
+# Prints where to start
+start-here:
+    cat .github/start-here.txt
 EOF
 touch README.md
 
-# checks <expected exit> <case> <intro text>: intro-check.sh passes or fails on the text.
+# checks <expected exit> <case> <text>: start-here-check.sh passes or fails on the text.
 checks() {
   cases=$((cases + 1))
-  printf '%s\n' "$3" > .github/intro.txt
+  printf '%s\n' "$3" > .github/start-here.txt
   git add -A
-  sh scripts/intro-check.sh "$just" > /dev/null 2> "$work/err"
+  sh scripts/start-here-check.sh "$just" > /dev/null 2> "$work/err"
   status=$?
   if [ "$status" != "$1" ]; then
-    fail "intro-check.sh exited $status, not $1, on $2:"
+    fail "start-here-check.sh exited $status, not $1, on $2:"
     sed 's/^/  /' "$work/err" >&2
   fi
 }
-checks 0 "verbs and paths that exist" "Try it: just setup, then just intro.
+checks 0 "verbs and paths that exist" "Try it: just setup, then just start-here.
 Where things are: $sample, other/, scripts/
 Read next: README.md (https://example.com/a/b)
 All verbs: just"
