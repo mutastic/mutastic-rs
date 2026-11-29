@@ -9,6 +9,10 @@ use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::process::ExitCode;
 
+use mutastic_core::cli::{
+    self, agent_format, choosing, chosen, directory_typed, format, gate_action, id_first, linked,
+    partial, shell, streams_events, style, verify_ids, Parsing, Prepared,
+};
 use mutastic_core::parts::{Build as _, ProjectReader as _};
 
 use crate::edition::{self, Edition, Route};
@@ -22,8 +26,8 @@ use crate::shares::EVENTS;
 use crate::sites::UnsafeMode;
 use crate::test_times::{self, TestTimes};
 use crate::{
-    baseline, commands, gate, gate_budget, gate_count, ignores, java, sites, swift, testrun,
-    untrusted, workspace, wrapper,
+    baseline, gate, gate_budget, gate_count, ignores, java, sites, swift, untrusted, workspace,
+    wrapper,
 };
 
 pub fn main(args: Vec<OsString>) -> ExitCode {
@@ -44,7 +48,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
     }
     // Nothing after `--` is mutastic's own: not its edition's choice, nor the directory it's on.
     let (own, build) = crate::build_args::split_line(&args);
-    let args = joined(own);
+    let args = cli::joined::<Rust>(own);
     if let Some(build) = &build {
         crate::build_args::typed(build.clone());
     }
@@ -82,32 +86,6 @@ fn hook_panics(args: &[String]) {
         let _ = failed(&args, &crate::failure::internal(panic));
         std::process::exit(i32::from(FAILED));
     }));
-}
-
-/// The line with each value given after a space joined to its option, `--format agent` as
-/// `--format=agent`, for an option that must take a value, as the Java edition has taken it since
-/// 1.0 (decision 1). Only an optional value, `--since`, needs its `=`, as the word after it may be
-/// the directory. Joined first, so every reader of the line, from the edition's choice to the
-/// directory an error names, sees one form.
-fn joined(args: Vec<String>) -> Vec<String> {
-    let mut line = Vec::with_capacity(args.len());
-    let mut words = args.into_iter().peekable();
-    while let Some(word) = words.next() {
-        let takes_value = word
-            .strip_prefix("--")
-            .and_then(commands::option)
-            .is_some_and(|option| {
-                matches!(
-                    option.kind,
-                    commands::Kind::Value | commands::Kind::Repeated
-                )
-            });
-        match words.next_if(|next| takes_value && !next.starts_with('-')) {
-            Some(value) => line.push(format!("{word}={value}")),
-            None => line.push(word),
-        }
-    }
-    line
 }
 
 /// mutastic couldn't run: why, on stderr; and in the agent and jsonl formats, the same as the
@@ -174,73 +152,6 @@ const AGENT_WAY_PAST: &str = "Find out whether the change or the test is wrong. 
      test out yourself: tell the person, or propose leaving it out under exclude-tests: in \
      mutastic.yaml with its reason, for them to decide.";
 
-/// Whether the output is the agent format, as [`streams_events`] reads it from the line alone.
-fn agent_format(args: &[String]) -> bool {
-    let given = args
-        .iter()
-        .rev()
-        .find_map(|arg| arg.strip_prefix("--format="))
-        .filter(|format| Format::parse(format).is_some())
-        .map(str::to_string)
-        .or_else(|| std::env::var("MUTASTIC_FORMAT").ok());
-    match given.as_deref() {
-        Some(format) => format == "agent",
-        None => std::env::var_os("MUTASTIC_AGENT").is_some_and(|v| v == "1"),
-    }
-}
-
-/// Plain text, with file links when `--hyperlinks` (the last one given) or the terminal says so, as
-/// the Java edition decides it: read from the line alone, as a failure can come from parsing it.
-fn linked(args: &[String]) -> Style {
-    let dumb = std::env::var("TERM").is_ok_and(|term| term == "dumb");
-    let links = match args
-        .iter()
-        .rev()
-        .find_map(|arg| arg.strip_prefix("--hyperlinks="))
-    {
-        Some("always") => true,
-        Some("never") => false,
-        _ => std::io::stdout().is_terminal() && !dumb,
-    };
-    Style {
-        links,
-        ..Style::default()
-    }
-}
-
-/// Whether the command line, or the environment, asks for the agent or jsonl format, which end in
-/// an event when mutastic can't run.
-fn streams_events(args: &[String]) -> bool {
-    // A --format value mutastic doesn't take is the failure itself: the stream it ends is the one
-    // the environment asks for.
-    let given = args
-        .iter()
-        .rev()
-        .find_map(|arg| arg.strip_prefix("--format="))
-        .filter(|format| Format::parse(format).is_some())
-        .map(str::to_string)
-        .or_else(|| std::env::var("MUTASTIC_FORMAT").ok());
-    match given.as_deref() {
-        Some(format) => matches!(format, "agent" | "jsonl"),
-        None => std::env::var_os("MUTASTIC_AGENT").is_some_and(|v| v == "1"),
-    }
-}
-
-/// The directory the command was run on, as typed: its last word that isn't an option, a mutant's
-/// id or the command's own, or `.`.
-fn directory_typed(args: &[String]) -> String {
-    let actions = ["open", "check", "close"];
-    args.iter()
-        .skip(1)
-        .rfind(|word| {
-            !word.starts_with('-')
-                && !ids(word).all(|id| is_mutant_id(&id))
-                && !(args[0] == "gate" && actions.contains(&word.as_str()))
-        })
-        .cloned()
-        .unwrap_or_else(|| ".".to_string())
-}
-
 /// Hands the command to the Java edition when the project it points at is a Maven or Gradle
 /// project, or `--edition=java` says, and returns its exit status; to the Swift edition likewise,
 /// for a Swift package or an Xcode project, which is refused until it's released. `None` when this
@@ -303,360 +214,6 @@ fn versions() -> String {
     format!("mutastic {own}\nRust edition {own}, built in\n{java}")
 }
 
-#[derive(Clone)]
-struct Parsed {
-    positional: Vec<String>,
-    only: Vec<String>,
-    /// `--at`: the lines of source files whose mutants run, or are listed, as typed.
-    at: Vec<crate::at::At>,
-    format: Option<Format>,
-    threshold: f64,
-    operators: Vec<&'static str>,
-    workers: usize,
-    fraction: f64,
-    unsafe_mode: UnsafeMode,
-    progress: Option<Shown>,
-    /// `--vocabulary`: the words for a mutant's fate, `MUTASTIC_VOCABULARY`'s unless given.
-    vocabulary: Option<report::Vocabulary>,
-    /// `--color` and `--hyperlinks`: `None` is `auto`, `Some(true)` `always`, `Some(false)` `never`.
-    color: Option<bool>,
-    hyperlinks: Option<bool>,
-    /// The report files to write, from `--report`: `None` for the defaults.
-    reports: Option<Vec<(Kind, Option<String>)>>,
-    /// `ignore`'s: why, what sort of decision (`--as`), and what to do with it.
-    reason: Option<String>,
-    kind: String,
-    propose: bool,
-    accept: bool,
-    remove: bool,
-    prune: bool,
-    /// `--since`: the commit the change is measured from, `""` for the default branch.
-    since: Option<String>,
-    /// `--operators`, as given, which replaces `mutastic.yaml`'s `operators:`.
-    operators_given: Option<String>,
-    /// The operators the run chose, as it chose them, `stronger`: `--operators`, else
-    /// `mutastic.yaml`'s, else the defaults. A baseline keeps them.
-    operators_chosen: String,
-    /// The operators a run would choose without `--operators`: `mutastic.yaml`'s, else the
-    /// defaults. The gate's open tells the agent to run with `--operators` when its set isn't these.
-    run_operators: Vec<&'static str>,
-    /// `mutastic.yaml`'s `gate:` `operators:`, as written, each with where: the gate's set unless
-    /// `--operators` chose.
-    gate_configured: Vec<String>,
-    gate_configured_from: Vec<String>,
-    /// `mutastic.yaml`'s rules, once read.
-    rules: Vec<crate::config::Rule>,
-    /// `gate`'s: `--help` for a subcommand, `--hook=claude`, and `--tries`.
-    help: bool,
-    hook: String,
-    tries: usize,
-    /// `--no-suggestions`: no test is looked for, so none of the project's code runs outside its
-    /// tests.
-    no_suggestions: bool,
-    /// `--force-coverage`: the build and the coverage pass run even with no mutant to run.
-    force_coverage: bool,
-    /// `--confirm-catches` and `--kill-matrix`: how a caught mutant's tests run.
-    catches: engine::Catches,
-    /// `--exclude-tests`: the tests the run leaves out, as given.
-    exclude_tests: Vec<String>,
-    /// mutastic.yaml's `exclude-tests:`: the tests every run leaves out, each with its reason.
-    configured_tests: Vec<crate::config::ExcludedTest>,
-    /// mutastic.yaml's `timeout-ceiling:`.
-    timeout_ceiling: Option<std::time::Duration>,
-    /// `--each-mutant`: a card for every missed mutant, not one for each line's.
-    each_mutant: bool,
-    /// `--shard`: the share of the mutants this run runs.
-    shard: Option<crate::shares::Shard>,
-    /// `--from-shards`: the directory of the shares this run is made of.
-    from_shards: Option<String>,
-    /// `--top`: how many of `next`'s queue to show.
-    top: usize,
-    /// `--fail-on-new`: the run passes on the misses the baseline doesn't hold, not its score.
-    fail_on_new: bool,
-    /// `mutants --estimate`: measure the tests first, and estimate what each set would take.
-    estimate: bool,
-}
-
-/// The command as it's declared: `gate open` for `gate` and its action. `None` for one that isn't,
-/// such as `--help`, or `gate` with an action it doesn't have, which is an error of its own.
-fn declared(command: &str, args: &[String]) -> Option<&'static commands::Command> {
-    if command == "gate" {
-        let action = args.iter().find(|arg| !arg.starts_with("--"))?;
-        return commands::command(&format!("gate {action}"));
-    }
-    commands::command(command)
-}
-
-/// `command`'s options and words. An option is taken only as [`commands`] declares it, on the
-/// commands it names there, so what the docs say a command takes is what it takes.
-fn parse(command: &str, args: &[String]) -> Result<Parsed, Failure> {
-    let declared = declared(command, args);
-    let mut parsed = Parsed {
-        positional: Vec::new(),
-        only: Vec::new(),
-        at: Vec::new(),
-        format: None,
-        vocabulary: None,
-        color: None,
-        hyperlinks: None,
-        threshold: 80.0,
-        operators: sites::DEFAULTS.to_vec(),
-        workers: testrun::default_workers(),
-        fraction: 1.0,
-        unsafe_mode: UnsafeMode::Skip,
-        progress: None,
-        reports: None,
-        reason: None,
-        kind: String::new(),
-        propose: false,
-        accept: false,
-        remove: false,
-        prune: false,
-        since: None,
-        operators_given: None,
-        operators_chosen: "defaults".to_string(),
-        run_operators: sites::DEFAULTS.to_vec(),
-        gate_configured: Vec::new(),
-        gate_configured_from: Vec::new(),
-        rules: Vec::new(),
-        help: false,
-        hook: String::new(),
-        tries: 3,
-        no_suggestions: false,
-        force_coverage: false,
-        catches: engine::Catches::default(),
-        exclude_tests: Vec::new(),
-        configured_tests: Vec::new(),
-        timeout_ceiling: None,
-        each_mutant: false,
-        shard: None,
-        from_shards: None,
-        top: 1,
-        fail_on_new: false,
-        estimate: false,
-    };
-    // The line as typed, the command first, for an error to give back with one word changed.
-    let line: Vec<String> = std::iter::once(command.to_string())
-        .chain(args.iter().cloned())
-        .collect();
-    for (index, arg) in args.iter().enumerate() {
-        let at = index + 1;
-        let Some(option) = arg.strip_prefix("--") else {
-            if arg == "-h" {
-                parsed.help = true;
-                continue;
-            }
-            if arg.len() > 1 && arg.starts_with('-') {
-                return Err(Code::UnknownOption.with(short_option(command, arg)));
-            }
-            parsed.positional.push(arg.clone());
-            continue;
-        };
-        let (name, value) = match option.split_once('=') {
-            Some((name, value)) => (name, Some(value)),
-            None => (option, None),
-        };
-        // `--help` is every command's, and `--fraction` the measuring `build`'s, not a user's.
-        let internal = name == "help" || (name == "fraction" && command == "build");
-        if !internal {
-            let Some(declared_option) = commands::option(name) else {
-                return Err(Code::UnknownOption
-                    .with(crate::mistyped::option(declared, &line, at, name, value)));
-            };
-            commands::accepts(declared, name, value)?;
-            if value.is_none() {
-                if let Some(error) = crate::mistyped::value(declared_option, &line, at) {
-                    return Err(Code::OptionValue.with(error));
-                }
-            }
-            if let Some(value) = value {
-                let kind = value.split_once(':').map_or(value, |(kind, _)| kind);
-                let chosen = if name == "report" { kind } else { value };
-                if !declared_option.choices.is_empty() && !declared_option.choices.contains(&chosen)
-                {
-                    return Err(Code::OptionValue.with(crate::mistyped::choice(
-                        declared_option,
-                        &line,
-                        at,
-                        chosen,
-                    )));
-                }
-            }
-        }
-        let value = value.unwrap_or("");
-        match name {
-            "from-shards" if value.is_empty() => {
-                return Err(Code::Shards
-                    .with("--from-shards needs the shares' directory: --from-shards=DIR"))
-            }
-            "shard" => parsed.shard = Some(crate::shares::Shard::parse(value)?),
-            _ => {
-                let known =
-                    set(&mut parsed, name, value).map_err(|error| Code::OptionValue.with(error))?;
-                if !known {
-                    return Err(Code::UnknownOption
-                        .with(crate::mistyped::option(declared, &line, at, name, None)));
-                }
-            }
-        }
-    }
-    Ok(parsed)
-}
-
-/// Sets option `name` to `value` (empty for a flag), checked as that option takes it; false for
-/// a name no option has. Every error is a value the option doesn't take.
-fn set(parsed: &mut Parsed, name: &str, value: &str) -> Result<bool, String> {
-    match name {
-        "only" => {
-            if value.trim().is_empty() {
-                return Err("--only needs a mutant's id: --only=ID, as a card shows it".into());
-            }
-            if value.split(',').any(|id| id.trim().is_empty()) {
-                return Err(format!(
-                    "--only={value} has an empty id between its commas: --only=ID,ID"
-                ));
-            }
-            parsed.only.extend(ids(value))
-        }
-        "at" => parsed.at.extend(crate::at::parse(value)?),
-        "format" => {
-            parsed.format = Some(Format::parse(value).ok_or_else(|| {
-                crate::mistyped::not_one_of(
-                    "--format",
-                    value,
-                    &["full", "brief", "concise", "grouped", "agent", "jsonl"],
-                )
-            })?)
-        }
-        "threshold" => parsed.threshold = f64::from(whole("--threshold", value, 0, 100)?),
-        "workers" => {
-            parsed.workers = match value.parse::<usize>() {
-                Ok(0) => return Err("--workers is at least 1, not 0".into()),
-                Ok(workers) => workers,
-                Err(_) => return Err(format!("--workers needs a whole number, not {value}")),
-            }
-        }
-        "operators" => {
-            // Given again, it adds, as `--report` does: `--operators=stronger --operators=-stream`.
-            let given = match parsed.operators_given.take() {
-                Some(earlier) => format!("{earlier},{value}"),
-                None => value.to_string(),
-            };
-            // A name only a rules file has is checked once the rules files are read.
-            if let Ok(chosen) = operators(&given) {
-                parsed.operators = chosen;
-            }
-            parsed.operators_given = Some(given);
-        }
-        "unsafe" => {
-            parsed.unsafe_mode = UnsafeMode::parse(value).ok_or_else(|| {
-                crate::mistyped::not_one_of("--unsafe", value, &["skip", "enclosing", "all"])
-            })?
-        }
-        "reason" => parsed.reason = Some(value.to_string()),
-        "as" => {
-            if !ignores::KINDS.contains(&value) {
-                return Err(crate::mistyped::not_one_of("--as", value, ignores::KINDS));
-            }
-            parsed.kind = value.to_string()
-        }
-        "propose" => parsed.propose = true,
-        "accept" => parsed.accept = true,
-        "remove" => parsed.remove = true,
-        "prune" => parsed.prune = true,
-        "fail-on-new" => parsed.fail_on_new = true,
-        "estimate" => parsed.estimate = true,
-        "since" => parsed.since = Some(value.to_string()),
-        "help" => parsed.help = true,
-        "no-suggestions" => parsed.no_suggestions = true,
-        "force-coverage" => parsed.force_coverage = true,
-        "confirm-catches" => parsed.catches.confirm = true,
-        "kill-matrix" => parsed.catches.every = true,
-        "each-mutant" => parsed.each_mutant = true,
-        // `--exclude-tests=tests::races,ports`: split at commas, as the Java edition takes them.
-        "exclude-tests" => parsed.exclude_tests.extend(
-            value
-                .split(',')
-                .map(str::trim)
-                .filter(|name| !name.is_empty())
-                .map(str::to_string),
-        ),
-        "from-shards" => parsed.from_shards = Some(value.to_string()),
-        "hook" => {
-            if value != "claude" {
-                return Err(crate::mistyped::not_one_of("--hook", value, &["claude"]));
-            }
-            parsed.hook = value.to_string();
-        }
-        "top" => {
-            let most = u32::try_from(report::next::MOST).unwrap_or(u32::MAX);
-            parsed.top = whole("--top", value, 1, most)? as usize
-        }
-        "tries" => parsed.tries = whole("--tries", value, 1, 100)? as usize,
-        "report" => {
-            let reports = parsed.reports.get_or_insert_with(Vec::new);
-            let (kind, path) = match value.split_once(':') {
-                Some((kind, path)) => (kind, Some(path.to_string())),
-                None => (value, None),
-            };
-            if kind != "none" {
-                let kind = Kind::parse(kind).ok_or_else(|| {
-                    format!("--report: unknown report {kind} (one of json, html, sarif, none)")
-                })?;
-                reports.push((kind, path));
-            }
-        }
-        "vocabulary" => {
-            parsed.vocabulary = Some(report::Vocabulary::parse(value).ok_or_else(|| {
-                crate::mistyped::not_one_of("--vocabulary", value, &["plain", "classic"])
-            })?)
-        }
-        "color" => parsed.color = choice("--color", value)?,
-        "hyperlinks" => parsed.hyperlinks = choice("--hyperlinks", value)?,
-        "progress" => {
-            parsed.progress = Shown::parse(value).ok_or_else(|| {
-                crate::mistyped::not_one_of(
-                    "--progress",
-                    value,
-                    &["auto", "bar", "counter", "none"],
-                )
-            })?
-        }
-        // Which edition runs is decided before this one reads its options.
-        "edition" => {
-            Edition::parse(value).ok_or_else(|| {
-                crate::mistyped::not_one_of("--edition", value, &["java", "rust", "swift"])
-            })?;
-        }
-        "fraction" => {
-            parsed.fraction = value
-                .parse()
-                .map_err(|_| format!("--fraction: {value} isn't a number"))?
-        }
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
-
-/// `value` as a whole number from `min` to `max`, in the Java edition's words: a score is a whole
-/// percentage, as the schema and mutation.json's thresholds have it.
-fn whole(option: &str, value: &str, min: u32, max: u32) -> Result<u32, String> {
-    match (value.parse::<u32>(), value.parse::<i64>()) {
-        (Ok(number), _) if (min..=max).contains(&number) => Ok(number),
-        (_, Ok(number)) => Err(format!("{option} is from {min} to {max}, not {number}")),
-        _ => Err(format!("{option} needs a whole number, not {value}")),
-    }
-}
-
-/// A word such as `-v`, where a directory goes: mutastic's options are all long ones, so it's an
-/// option mutastic doesn't have, not a directory.
-fn short_option(command: &str, word: &str) -> String {
-    format!(
-        "{command} has no option {word}.\n\
-         mutastic's options are long ones, such as --format=full. To see them all:\n  mutastic {command} --help"
-    )
-}
-
 /// Whether `args` (without the program's name) is a command mutastic takes, with options it knows,
 /// without running it: for checking the commands the docs show.
 pub fn check(args: &[String]) -> Result<(), String> {
@@ -666,342 +223,112 @@ pub fn check(args: &[String]) -> Result<(), String> {
 }
 
 fn checked(args: &[String]) -> Result<(), Failure> {
-    let args = joined(args.to_vec());
-    let Some(command) = args.first() else {
-        return Err(Code::UnknownCommand.with("no command"));
-    };
-    match command.as_str() {
-        "run" | "verify" | "explain" | "ignore" | "gate" | "mutants" | "next" | "baseline"
-        | "help" | "--help" | "-h" | "--version" | "-V" => {
-            let parsed = parse(command, &args[1..])?;
-            arguments(command, &parsed)?;
-            match &parsed.operators_given {
-                Some(given) => operators(given).map(|_| ()),
-                None => Ok(()),
-            }
-        }
-        _ => Err(Code::UnknownCommand.with(crate::mistyped::command(&args))),
-    }
+    cli::checked::<Rust>(args)
 }
 
-/// Whether the words that aren't options are ones `command` takes: a mutant's id where it needs
-/// one, then a directory, and nothing after. A word it doesn't take would otherwise be dropped
-/// without a word, and the run would be one nobody asked for.
-fn arguments(command: &str, parsed: &Parsed) -> Result<(), Failure> {
-    let synopsis = |name: &str| commands::command(name).map_or("", |command| command.synopsis);
-    let (usage, takes_id, most) = match command {
-        "run" | "mutants" | "next" | "baseline" => (synopsis(command), false, 1),
-        "build" => ("mutastic build [DIR] --fraction=SHARE", false, 1),
-        "verify" => (
-            synopsis(command),
-            true,
-            1 + verify_ids(&parsed.positional).1,
-        ),
-        "explain" => (synopsis(command), true, 2),
-        "ignore" if parsed.prune => ("mutastic ignore --prune [DIR]", false, 1),
-        "ignore" => (synopsis(command), true, 2),
-        "gate" => ("mutastic gate open|check|close [DIR]", false, 2),
-        _ => return Ok(()),
-    };
-    if command == "gate" && !parsed.help {
-        gate_action(parsed)?;
-    }
-    if command == "ignore" && parsed.propose && (parsed.accept || parsed.remove || parsed.prune) {
-        return Err(Code::OptionValue
-            .with("--propose records a proposal: not with --accept, --remove or --prune"));
-    }
-    if command == "run" {
-        if !parsed.only.is_empty() && !parsed.at.is_empty() {
-            return Err(Code::OptionNotTaken.with(
-                "--only and --at both choose the mutants that run: give one, the ids or the lines",
-            ));
-        }
-        sharing(parsed)?;
-        if let Some(choosing) = choosing(parsed).filter(|_| parsed.fail_on_new) {
-            return Err(Code::OptionNotTaken.with(format!(
-                "--fail-on-new judges a run of the package on its new misses: not with \
-                 {choosing}, whose mutants each pass when they're caught"
-            )));
+/// What only the Rust edition's options set.
+#[derive(Clone, Debug)]
+pub struct Own {
+    /// `--unsafe`: how much of the code near unsafe code is mutated.
+    pub unsafe_mode: UnsafeMode,
+    /// `build --fraction`: the share of the mutants the measuring build writes in.
+    pub fraction: f64,
+}
+
+impl Default for Own {
+    fn default() -> Own {
+        Own {
+            unsafe_mode: UnsafeMode::Skip,
+            fraction: 1.0,
         }
     }
-    if takes_id {
-        if let Some(given) = parsed.positional.first() {
-            let mut named = ids(given).peekable();
-            if named.peek().is_none() || !named.all(|id| is_mutant_id(&id)) {
-                return Err(Code::NeedsId.with(needs_id(command, given)));
-            }
+}
+
+/// The Rust edition's command line, as the core reads it.
+type Parsed = cli::Parsed<Own>;
+
+impl Parsing for Rust {
+    const DEFAULTS: &'static [&'static str] = sites::DEFAULTS;
+    const AT_TAKES: &'static str = crate::at::TAKES;
+    const UNDECLARED: &'static [(&'static str, &'static str)] =
+        &[("build", "mutastic build [DIR] --fraction=SHARE")];
+
+    type Own = Own;
+
+    fn own(own: &mut Own, name: &str, value: &str) -> Option<Result<(), String>> {
+        match name {
+            "unsafe" => Some(
+                UnsafeMode::parse(value)
+                    .map(|mode| own.unsafe_mode = mode)
+                    .ok_or_else(|| {
+                        crate::mistyped::not_one_of(
+                            "--unsafe",
+                            value,
+                            &["skip", "enclosing", "all"],
+                        )
+                    }),
+            ),
+            "fraction" => Some(
+                value
+                    .parse()
+                    .map(|fraction| own.fraction = fraction)
+                    .map_err(|_| format!("--fraction: {value} isn't a number")),
+            ),
+            _ => None,
         }
     }
-    match parsed.positional.get(most..) {
-        Some(extra) if !extra.is_empty() => Err(Code::ExtraWords.with(format!(
-            "{command} doesn't take {}: {usage}",
-            extra.join(" ")
-        ))),
-        _ => Ok(()),
+
+    /// `--fraction` is the measuring `build`'s, not a user's.
+    fn internal(command: &str, name: &str) -> bool {
+        name == "fraction" && command == "build"
     }
-}
 
-/// The option that chose some of the mutants, `--only` or `--at`; none when neither did.
-fn choosing(parsed: &Parsed) -> Option<&'static str> {
-    if !parsed.only.is_empty() {
-        Some("--only")
-    } else if !parsed.at.is_empty() {
-        Some("--at")
-    } else {
-        None
+    fn located(
+        command: &str,
+        typed: &str,
+        at: &[crate::at::At],
+        before: &str,
+        options: &[String],
+    ) -> Result<cli::Located, Failure> {
+        // At a workspace's root, `--at`'s file picks the member, as a directory inside one does.
+        let picked = matches!(command, "run" | "mutants")
+            .then(|| crate::at::member(typed, at))
+            .flatten()
+            .map(|member| crate::locate::shown(typed, &crate::locate::here(), &member));
+        let given = picked.as_deref().unwrap_or(typed);
+        crate::locate::resolve(given, &crate::locate::Line::new(before, options))
     }
-}
 
-/// Whether the run is of some mutants, asked for by id (`--only`) or by their lines (`--at`): each
-/// one's fate is its result, not a score, and it keeps no record and writes no report.
-fn partial(parsed: &Parsed) -> bool {
-    choosing(parsed).is_some()
-}
-
-/// A run is a share or made of them, not both; made of them, it runs no mutants itself, so the
-/// options for what runs are the shares'.
-fn sharing(parsed: &Parsed) -> Result<(), Failure> {
-    if parsed.from_shards.is_none() {
-        return Ok(());
-    }
-    let given = [
-        ("--shard", parsed.shard.is_some()),
-        ("--only", !parsed.only.is_empty()),
-        ("--at", !parsed.at.is_empty()),
-        ("--since", parsed.since.is_some()),
-        ("--force-coverage", parsed.force_coverage),
-    ];
-    match given.iter().find(|(_, given)| *given) {
-        Some((option, _)) => Err(Code::Shards.with(format!(
-            "--from-shards puts the shares' results together as the whole run, and runs no mutant \
-             itself: not with {option}, which the shares run with"
-        ))),
-        None => Ok(()),
-    }
-}
-
-/// `verify`'s ids, as the Java edition takes them: the first word, split at its commas as a card's
-/// `done when` writes them, then each word after it that's an id; and how many words they took.
-/// The directory, if any, comes after them.
-fn verify_ids(positional: &[String]) -> (Vec<String>, usize) {
-    let Some(first) = positional.first() else {
-        return (Vec::new(), 0);
-    };
-    let mut named: Vec<String> = ids(first).collect();
-    let more = positional[1..]
-        .iter()
-        .take_while(|word| is_mutant_id(word))
-        .count();
-    named.extend(positional[1..=more].iter().cloned());
-    (named, 1 + more)
-}
-
-/// A mutant's id, as cards and `mutastic mutants` show it: `m` and eight hex digits.
-fn is_mutant_id(word: &str) -> bool {
-    word.strip_prefix('m')
-        .is_some_and(|hex| hex.len() == 8 && hex.bytes().all(|digit| digit.is_ascii_hexdigit()))
-}
-
-/// What's wrong with the word where `command` needs a mutant's id, in the Java edition's words,
-/// and the command with one to fill in: one that keeps the directory, when that's what was given.
-fn needs_id(command: &str, given: &str) -> String {
-    if std::path::Path::new(given).is_dir() {
-        format!(
-            "{given} is a directory, not a mutant id. {}",
-            id_first(command, Some(given))
-        )
-    } else {
-        format!("{given} isn't a mutant id. {}", id_first(command, None))
-    }
-}
-
-/// What `command` needs first, as a run names a mutant, and the command with it to fill in, with
-/// `dir` after it, and for `ignore` its reason.
-fn id_first(command: &str, dir: Option<&str>) -> String {
-    let dir = dir.map_or(String::new(), |dir| format!(" {}", shell(dir)));
-    let reason = if command == "ignore" {
-        " --reason=\"<why>\""
-    } else {
-        ""
-    };
-    format!(
-        "{command} needs a mutant id first, an m and eight hex digits as a run prints them:\n  \
-         mutastic {command} <id>{dir}{reason}"
-    )
-}
-
-fn ids(value: &str) -> impl Iterator<Item = String> + '_ {
-    value
-        .split(',')
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(str::to_string)
-}
-
-fn operators(value: &str) -> Result<Vec<&'static str>, Failure> {
-    let entries: Vec<String> = value.split(',').map(|e| e.trim().to_string()).collect();
-    crate::config::resolve(&entries, "--operators")
-}
-
-/// Reads the package's nearest `mutastic.yaml`, if there is one: its rules, its rules files'
-/// operators, and the operators it chooses, unless `--operators` chose.
-fn configure(command: &str, parsed: &mut Parsed) -> Result<(), Failure> {
-    let at = dir_slot(command, parsed).unwrap_or(1);
-    let given = parsed.positional.get(at).map_or(".", String::as_str);
-    let config = match configured_dir(given) {
-        Some(dir) => crate::config::read(&dir)?,
-        None => crate::config::Configuration::default(),
-    };
-    let mut rules = Vec::new();
-    for (plugin, from) in config.plugins.iter().zip(&config.plugins_from) {
-        rules.extend(crate::callrules::read(plugin, from)?);
-    }
-    crate::callrules::load(rules);
-    crate::build_args::settle(config.build_args.as_deref())?;
-    parsed.rules = config.rules;
-    if !config.operators.is_empty() {
-        parsed.run_operators =
-            crate::config::resolve_from(&config.operators, &config.operators_from)?;
-    }
-    parsed.gate_configured = config.gate_operators;
-    parsed.gate_configured_from = config.gate_operators_from;
-    parsed.configured_tests = config.exclude_tests;
-    parsed.timeout_ceiling = config.timeout_ceiling;
-    match &parsed.operators_given {
-        Some(given) => {
-            parsed.operators = operators(given)?;
-            parsed.operators_chosen = chosen(given.split(','));
+    fn configured(config: &crate::config::Configuration) -> Result<(), Failure> {
+        let mut rules = Vec::new();
+        for (plugin, from) in config.plugins.iter().zip(&config.plugins_from) {
+            rules.extend(crate::callrules::read(plugin, from)?);
         }
-        None if !config.operators.is_empty() => {
-            parsed.operators =
-                crate::config::resolve_from(&config.operators, &config.operators_from)?;
-            parsed.operators_chosen = chosen(config.operators.iter().map(String::as_str));
-        }
-        None => {}
+        crate::callrules::load(rules);
+        crate::build_args::settle(config.build_args.as_deref())
     }
-    Ok(())
-}
 
-/// Operators as chosen, `stronger,-stream`: each word trimmed, split by commas.
-fn chosen<'w>(words: impl Iterator<Item = &'w str>) -> String {
-    words
-        .map(str::trim)
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-/// Where `command`'s directory goes among the words that aren't options: after `verify`'s ids,
-/// `explain`'s or `ignore`'s id and `gate`'s action, first for the rest. `None` where it names no
-/// directory, or lacks the words before one, which it says itself.
-fn dir_slot(command: &str, parsed: &Parsed) -> Option<usize> {
-    let words = parsed.positional.len();
-    match command {
-        "run" | "mutants" | "next" | "baseline" => Some(0),
-        "ignore" if parsed.prune => Some(0),
-        "verify" if words > 0 => Some(verify_ids(&parsed.positional).1),
-        "gate" if parsed.help => None,
-        "explain" | "ignore" | "gate" if words > 0 => Some(1),
-        _ => None,
+    fn project_dir(given: &str) -> Option<std::path::PathBuf> {
+        Rust.read(given)
+            .map(|project| project.workspace.join(&project.package_dir))
+            .ok()
     }
-}
-
-/// Checks the directory `command` runs in before anything runs there, and puts the package's in
-/// its place where that's another: below a package, it's the package's; a package's name typed
-/// where there's no such directory is that package's, said in a note. The ignores, the baseline,
-/// `mutastic.yaml` and `--since` are then all read from the package's directory.
-fn locate(command: &str, args: &[String], parsed: &mut Parsed) -> Result<(), Failure> {
-    let Some(slot) = dir_slot(command, parsed) else {
-        return Ok(());
-    };
-    let typed = parsed
-        .positional
-        .get(slot)
-        .map_or(".", String::as_str)
-        .to_string();
-    // At a workspace's root, `--at`'s file picks the member, as a directory inside one does.
-    let picked = matches!(command, "run" | "mutants")
-        .then(|| crate::at::member(&typed, &parsed.at))
-        .flatten()
-        .map(|member| crate::locate::shown(&typed, &crate::locate::here(), &member));
-    let given = picked.as_deref().unwrap_or(&typed);
-    let before: Vec<&str> = std::iter::once(command)
-        .chain(parsed.positional.iter().take(slot).map(String::as_str))
-        .collect();
-    let options: Vec<String> = args
-        .iter()
-        .skip(1)
-        .filter(|arg| arg.starts_with("--"))
-        .map(|arg| shell(arg))
-        .collect();
-    let line = crate::locate::Line::new(&before.join(" "), &options);
-    let located = crate::locate::resolve(given, &line)?;
-    if let Some(note) = &located.note {
-        stderr_line!("{note}");
-    }
-    if located.dir != typed {
-        match parsed.positional.get_mut(slot) {
-            Some(word) => *word = located.dir,
-            None => parsed.positional.push(located.dir),
-        }
-    }
-    Ok(())
-}
-
-/// The directory of the package's nearest `mutastic.yaml`, as a path from `given`, the directory
-/// the run is on, so what it names reads as it did there. The package is the one `given` names,
-/// which may be a workspace's top with one package below it; where `given` isn't a package, the
-/// command says so itself, and the search starts at `given`.
-fn configured_dir(given: &str) -> Option<std::path::PathBuf> {
-    let run = std::fs::canonicalize(given).ok()?;
-    let package = Rust
-        .read(given)
-        .map(|project| project.workspace.join(&project.package_dir))
-        .unwrap_or_else(|_| run.clone());
-    let found = crate::config::nearest(&package, &run)?;
-    let from_run = crate::config::relative(&run, &found);
-    Some(std::path::Path::new(given).join(from_run))
 }
 
 fn dispatch(args: &[String]) -> Result<ExitCode, Failure> {
-    // With nothing to do, the help goes where errors go: stdout holds only results.
-    let Some(command) = args.first() else {
-        stderr_line!("{}", crate::help::general());
-        return Ok(ExitCode::from(2));
-    };
-    if let Some(help) = help(args)? {
-        stdout_line!("{help}");
-        return Ok(ExitCode::SUCCESS);
-    }
-    if !crate::mistyped::COMMANDS.contains(&command.as_str())
-        && !matches!(command.as_str(), "build" | "--version" | "-V")
-    {
-        return Err(Code::UnknownCommand.with(crate::mistyped::command(args)));
-    }
-    let mut parsed = parse(command, &args[1..])?;
-    arguments(command, &parsed)?;
-    if let Some(declared) = declared(command, &args[1..]) {
-        let given = |option: &str| {
-            let typed = format!("--{option}=");
-            args.iter().any(|arg| arg.starts_with(&typed))
-        };
-        crate::environment::check(declared.name, given, |name| std::env::var(name).ok())?;
-    }
-    if let Err(error) = locate(command, args, &mut parsed) {
-        // A hook runs in whatever project the agent is in: where mutastic reads no Cargo package,
-        // there's nothing to gate, and it says nothing.
-        if command == "gate" && !parsed.hook.is_empty() {
+    let parsed = match cli::prepare::<Rust>(args, &|note| stderr_line!("{note}"))? {
+        Prepared::Usage(help) => {
+            stderr_line!("{help}");
+            return Ok(ExitCode::from(2));
+        }
+        Prepared::Help(help) => {
+            stdout_line!("{help}");
             return Ok(ExitCode::SUCCESS);
         }
-        return Err(error);
-    }
-    if matches!(
-        command.as_str(),
-        "run" | "verify" | "explain" | "ignore" | "mutants" | "gate" | "next" | "baseline"
-    ) {
-        configure(command, &mut parsed)?;
-    }
-    match command.as_str() {
+        Prepared::Quiet => return Ok(ExitCode::SUCCESS),
+        Prepared::Ready(parsed) => *parsed,
+    };
+    match args[0].as_str() {
         "run" => run(&parsed),
         "verify" => verify(&parsed),
         "explain" => explain(&parsed),
@@ -1017,105 +344,6 @@ fn dispatch(args: &[String]) -> Result<ExitCode, Failure> {
             Ok(ExitCode::SUCCESS)
         }
         _ => Err(Code::UnknownCommand.with(crate::mistyped::command(args))),
-    }
-}
-
-/// What `--help` asks for, when it's asked: mutastic's usage, or one command's, for `help run`,
-/// `run --help` or `run -h`, before anything runs. `gate --help` without its action is each
-/// action's.
-fn help(args: &[String]) -> Result<Option<String>, Failure> {
-    let asks = |word: &String| word == "--help" || word == "-h";
-    let (command, rest) = match args.first().map(String::as_str) {
-        Some("help" | "--help" | "-h") => match args.get(1) {
-            Some(command) => (command, &args[2..]),
-            None => return Ok(Some(crate::help::general())),
-        },
-        Some(_) if args[1..].iter().any(asks) => (&args[0], &args[1..]),
-        _ => return Ok(None),
-    };
-    if command == "gate" {
-        let action = rest.iter().find(|word| !word.starts_with('-'));
-        let text = match action {
-            Some(action) => gate_help(action)?,
-            None => ["open", "check", "close"]
-                .iter()
-                .filter_map(|action| commands::command(&format!("gate {action}")))
-                .map(crate::help::of)
-                .collect::<Vec<_>>()
-                .join("\n\n"),
-        };
-        return Ok(Some(text));
-    }
-    match commands::command(command) {
-        Some(declared) => Ok(Some(crate::help::of(declared))),
-        None if args[0] == *command => Ok(None),
-        None => Err(Code::UnknownCommand.with(crate::mistyped::command_at(args, 1))),
-    }
-}
-
-fn format(parsed: &Parsed) -> Format {
-    parsed
-        .format
-        .or_else(|| {
-            std::env::var("MUTASTIC_FORMAT")
-                .ok()
-                .and_then(|name| Format::parse(&name))
-        })
-        .unwrap_or_else(|| {
-            if std::env::var_os("MUTASTIC_AGENT").is_some_and(|v| v == "1") {
-                Format::Agent
-            } else if std::io::stdout().is_terminal() {
-                Format::Full
-            } else {
-                Format::Concise
-            }
-        })
-}
-
-/// `auto` as `None`, `always` as `Some(true)`, `never` as `Some(false)`.
-fn choice(option: &str, value: &str) -> Result<Option<bool>, String> {
-    match value {
-        "auto" => Ok(None),
-        "always" => Ok(Some(true)),
-        "never" => Ok(Some(false)),
-        _ => Err(crate::mistyped::not_one_of(
-            option,
-            value,
-            &["auto", "always", "never"],
-        )),
-    }
-}
-
-/// The style for a stream, `terminal` when it's one, as the Java edition chooses it. Colour:
-/// `--color`, or on a terminal unless `NO_COLOR` is set or `TERM=dumb`, and anywhere `FORCE_COLOR`
-/// asks. Links: `--hyperlinks`, or on a terminal that isn't `TERM=dumb`. Words: `--vocabulary`,
-/// `MUTASTIC_VOCABULARY`, or plain.
-fn style(parsed: &Parsed, terminal: bool) -> Style {
-    let dumb = std::env::var("TERM").is_ok_and(|term| term == "dumb");
-    let color = parsed.color.unwrap_or_else(|| {
-        std::env::var_os("FORCE_COLOR").is_some()
-            || (terminal && std::env::var_os("NO_COLOR").is_none() && !dumb)
-    });
-    let links = parsed.hyperlinks.unwrap_or(terminal && !dumb);
-    let words = parsed
-        .vocabulary
-        .or_else(|| {
-            std::env::var("MUTASTIC_VOCABULARY")
-                .ok()
-                .and_then(|name| report::Vocabulary::parse(&name))
-        })
-        .unwrap_or_default();
-    // Checked before anything runs: one it doesn't take is refused there.
-    let labels = std::env::var("MUTASTIC_PILLS")
-        .ok()
-        .and_then(|name| report::Labels::parse(&name))
-        .unwrap_or_default();
-    Style {
-        color,
-        links,
-        words,
-        labels,
-        each_mutant: parsed.each_mutant,
     }
 }
 
@@ -1136,7 +364,7 @@ fn options(parsed: &Parsed, only: Vec<String>) -> Options {
         operators: parsed.operators.clone(),
         threshold: parsed.threshold,
         workers: parsed.workers,
-        unsafe_mode: parsed.unsafe_mode,
+        unsafe_mode: parsed.own.unsafe_mode,
         since: None,
         rules: parsed.rules.clone(),
         suggestions: false,
@@ -1189,7 +417,7 @@ fn run(parsed: &Parsed) -> Result<ExitCode, Failure> {
     options.history = history(parsed, &project, &options, &records)?;
     if format == Format::Jsonl {
         progress.stream(crate::progress::Events {
-            started: parsed.unsafe_mode,
+            started: parsed.own.unsafe_mode,
             share: share.as_ref().map(crate::shares::Tag::json),
             at: at.iter().map(crate::at::Lines::typed).collect(),
         });
@@ -1199,7 +427,7 @@ fn run(parsed: &Parsed) -> Result<ExitCode, Failure> {
         progress.keep_live(
             &folder.join(EVENTS),
             crate::progress::Events {
-                started: parsed.unsafe_mode,
+                started: parsed.own.unsafe_mode,
                 share: Some(tag.json()),
                 at: at.iter().map(crate::at::Lines::typed).collect(),
             },
@@ -1633,11 +861,11 @@ fn next(parsed: &Parsed) -> Result<ExitCode, Failure> {
     let project = Rust.read(dir)?;
     progress.package(&project.package);
     let folder = project.mutastic_dir();
-    let found = engine::find_with(&project, &parsed.operators, parsed.unsafe_mode);
+    let found = engine::find_with(&project, &parsed.operators, parsed.own.unsafe_mode);
     let key = crate::nextrun::key(
         &crate::nextrun::code_under_test(&found),
         &parsed.operators,
-        parsed.unsafe_mode.name(),
+        parsed.own.unsafe_mode.name(),
         &format!(
             "{}{}",
             parsed.since.as_deref().unwrap_or("-"),
@@ -1798,7 +1026,7 @@ fn under_other_operators(
 /// The named set whose operators are `ids`, `defaults`, or how many there are.
 fn set_named(ids: &str) -> String {
     for set in ["defaults", "stronger", "extended", "all"] {
-        if let Ok(mut operators) = operators(set) {
+        if let Ok(mut operators) = cli::operators::<Rust>(set) {
             operators.sort_unstable();
             if operators.join(",") == ids {
                 return set.to_string();
@@ -2190,20 +1418,13 @@ fn prune(dir: &str) -> Result<ExitCode, Failure> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// A word of a command mutastic offers, as a shell takes it: as it is when it's plain, else in
-/// single quotes, where nothing in it is run, and with what can't be seen escaped. As the Java
-/// edition's `Invocation.quoted`.
-fn shell(word: &str) -> String {
-    crate::untrusted::shell_word(word)
-}
-
 /// `gate open`, `gate check` or `gate close`, as the Java edition's: see [`gate`].
 fn gate_command(parsed: &Parsed) -> Result<ExitCode, Failure> {
     // A hooked check's budget counts from here.
     let started = std::time::Instant::now();
     let action = gate_action(parsed)?.to_string();
     if parsed.help {
-        stdout_line!("{}", gate_help(&action)?);
+        stdout_line!("{}", cli::gate_help::<Rust>(&action)?);
         return Ok(ExitCode::SUCCESS);
     }
     let dir = parsed.positional.get(1).map_or(".", String::as_str);
@@ -2243,39 +1464,6 @@ fn gate_command(parsed: &Parsed) -> Result<ExitCode, Failure> {
         }
         // `check`, the one action left: `gate_action` takes no other.
         _ => gate_check(parsed, &project, here, &work, started),
-    }
-}
-
-fn gate_help(action: &str) -> Result<String, Failure> {
-    commands::command(&format!("gate {action}"))
-        .map(crate::help::of)
-        .ok_or_else(|| no_gate_action(action))
-}
-
-/// `gate`'s action: open, check or close. Checked before the project is looked for, so a mistyped
-/// one is said as that wherever it's run.
-fn gate_action(parsed: &Parsed) -> Result<&str, Failure> {
-    match parsed.positional.first().map(String::as_str) {
-        None => Err(Code::UnknownCommand.with(
-            "gate needs what to do: open, check or close. To see what each does:\n  mutastic --help",
-        )),
-        Some(action @ ("open" | "check" | "close")) => Ok(action),
-        Some(other) => Err(no_gate_action(other)),
-    }
-}
-
-/// `gate`'s action isn't one it has: the close one, in the line, or where the commands are listed.
-fn no_gate_action(action: &str) -> Failure {
-    match crate::similar::closest(action, ["open", "check", "close"]) {
-        Some(close) => Code::UnknownCommand
-            .with(format!(
-                "gate has no command {action}. There's one called {close}."
-            ))
-            .correcting(action, close),
-        None => Code::UnknownCommand.with(format!(
-            "gate has no command {action}. {}",
-            crate::mistyped::commands_usage()
-        )),
     }
 }
 
@@ -2920,7 +2108,7 @@ fn mutants(parsed: &Parsed) -> Result<ExitCode, Failure> {
     } else {
         Vec::new()
     };
-    let found = engine::find_with(&project, &parsed.operators, parsed.unsafe_mode);
+    let found = engine::find_with(&project, &parsed.operators, parsed.own.unsafe_mode);
     let mut listed: Vec<&crate::sites::Mutant> = if parsed.at.is_empty() {
         found.mutants.iter().collect()
     } else {
@@ -3029,7 +2217,7 @@ fn measured_estimates(
     progress.package(&project.package);
     let under = |set: &str| -> Result<Options, Failure> {
         let mut options = options(parsed, Vec::new());
-        options.operators = operators(set)?;
+        options.operators = cli::operators::<Rust>(set)?;
         Ok(options)
     };
     let sites = engine::estimate(project, &under("all")?, &|step| progress.step(step))?;
@@ -3060,7 +2248,7 @@ fn measured_estimates(
 fn build(parsed: &Parsed) -> Result<ExitCode, Failure> {
     let dir = parsed.positional.first().map_or(".", String::as_str);
     let project = Rust.read(dir)?;
-    let found = engine::find_with(&project, &parsed.operators, parsed.unsafe_mode);
+    let found = engine::find_with(&project, &parsed.operators, parsed.own.unsafe_mode);
     let mut sites: Vec<(std::path::PathBuf, usize, usize)> = found
         .mutants
         .iter()
@@ -3068,7 +2256,7 @@ fn build(parsed: &Parsed) -> Result<ExitCode, Failure> {
         .collect();
     sites.sort();
     sites.dedup();
-    let keep = (sites.len() as f64 * parsed.fraction).round() as usize;
+    let keep = (sites.len() as f64 * parsed.own.fraction).round() as usize;
     let chosen: std::collections::BTreeSet<_> = (0..keep)
         .map(|i| sites[i * sites.len() / keep.max(1)].clone())
         .collect();
@@ -3126,6 +2314,19 @@ fn build(parsed: &Parsed) -> Result<ExitCode, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands;
+
+    fn parse(command: &str, args: &[String]) -> Result<Parsed, Failure> {
+        cli::parse::<Rust>(command, args)
+    }
+
+    fn help(args: &[String]) -> Result<Option<String>, Failure> {
+        cli::help_asked::<Rust>(args)
+    }
+
+    fn joined(args: Vec<String>) -> Vec<String> {
+        cli::joined::<Rust>(args)
+    }
 
     /// A count of one reads as one, as people say it: the gate's pass and the baseline's catches.
     #[test]
@@ -3327,7 +2528,7 @@ mod tests {
         assert!(help("threshold").ends_with("; 80 unless set"));
         assert_eq!(parsed.tries, 3);
         assert!(help("tries").ends_with("; 3 unless set"));
-        assert_eq!(parsed.unsafe_mode, UnsafeMode::Skip);
+        assert_eq!(parsed.own.unsafe_mode, UnsafeMode::Skip);
         assert!(help("unsafe").ends_with("; skip unless set"));
         let parsed = parse("next", &[]).unwrap();
         assert_eq!(parsed.top, 1);

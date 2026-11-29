@@ -525,13 +525,6 @@ pub fn parallel_on<T: Sync, R: Send>(
     results.into_iter().map(|(_, result)| result).collect()
 }
 
-/// Half the cores, at most 4, as the Java edition's workers.
-pub fn default_workers() -> usize {
-    std::thread::available_parallelism()
-        .map(|cores| (cores.get() / 2).clamp(1, 4))
-        .unwrap_or(1)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

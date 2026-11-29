@@ -1,156 +1,26 @@
-//! What `mutastic --help` and `mutastic <command> --help` print, written from the declarations in
-//! [`commands`], in the Java edition's layout, which the editions' contract holds both to
-//! (decision 10): a `Usage:` line, what the command does, an `Exits` paragraph, examples, the
-//! options, the exit codes and a `Docs:` link, every line wrapped to [`WIDTH`]. Help can't offer an
-//! option the parser doesn't take, nor leave one out.
+//! What `mutastic --help` and `mutastic <command> --help` print: the core's (`cli::help`), written
+//! from the Rust edition's declarations in [`commands`].
 
-use crate::commands::{self, CliOption, Command, Entry};
-use mutastic_output::layout;
-pub use mutastic_output::layout::wrapped;
+use mutastic_core::cli::help as core;
 
-/// The widest a line of help is, as the Java edition's.
-pub const WIDTH: usize = 100;
+use crate::commands::{self, Command};
+use crate::rust_edition::Rust;
 
-/// Where an option's description starts.
-const COLUMN: usize = 26;
+pub use mutastic_core::cli::help::{example_lines, wrapped, WIDTH};
 
 /// A few commands to start from, for `mutastic --help`.
-pub const EXAMPLES: &[&str] = &[
-    "mutastic run",
-    "mutastic run fixtures/pricing --threshold=70",
-    "mutastic run --since=main",
-    "mutastic verify mb2f8ae57",
-];
+pub const EXAMPLES: &[&str] = commands::EXAMPLES;
 
 /// `mutastic --help`: every command, examples, every option by its group, the environment and the
 /// exit codes.
 pub fn general() -> String {
-    let version = env!("CARGO_PKG_VERSION");
-    let mut out = vec![
-        format!("mutastic {version}: finds the changes your tests don't notice."),
-        String::new(),
-        "Usage:".to_string(),
-    ];
-    let usage: Vec<Entry> = commands::COMMANDS
-        .iter()
-        .map(|command| Entry {
-            name: command.synopsis,
-            meaning: command.summary,
-            detail: "",
-        })
-        .collect();
-    out.extend(entries(&usage));
-    out.push(String::new());
-    out.push("Examples:".to_string());
-    out.extend(EXAMPLES.iter().flat_map(|example| example_lines(example)));
-    for group in groups() {
-        out.push(String::new());
-        out.push(format!("{group}:"));
-        for option in commands::OPTIONS.iter().filter(|o| o.group == group) {
-            out.extend(described(option));
-        }
-    }
-    out.extend(section("Environment:", commands::ENVIRONMENT));
-    out.extend(section("Exit codes:", commands::EXIT_CODES));
-    out.push(String::new());
-    out.extend(wrapped(
-        &format!(
-            "mutastic <command> --help says more about each. Docs: {}",
-            commands::DOCS
-        ),
-        WIDTH,
-    ));
-    out.join("\n")
+    core::general::<Rust>(env!("CARGO_PKG_VERSION"))
 }
 
 /// `mutastic run --help`: its usage, what it does, how it exits, examples, its options, the exit
 /// codes and its page in the docs.
 pub fn of(command: &Command) -> String {
-    let mut out = vec![format!("Usage: {}", command.synopsis), String::new()];
-    out.extend(wrapped(
-        &format!("{}. {}", command.summary, command.detail),
-        WIDTH,
-    ));
-    out.push(String::new());
-    out.extend(wrapped(&format!("Exits {}", command.exits), WIDTH));
-    out.push(String::new());
-    out.push("Examples:".to_string());
-    out.extend(
-        command
-            .examples
-            .iter()
-            .flat_map(|example| example_lines(example)),
-    );
-    let options = commands::options_for(command.name);
-    if !options.is_empty() {
-        out.push(String::new());
-        out.push("Options:".to_string());
-        for option in options {
-            out.extend(described(option));
-        }
-    }
-    out.extend(section("Exit codes:", commands::EXIT_CODES));
-    out.push(String::new());
-    out.push(format!(
-        "Docs: {}reference/{}/",
-        commands::DOCS,
-        command.page
-    ));
-    out.join("\n")
-}
-
-/// The options' groups, in the order the options are declared.
-fn groups() -> Vec<&'static str> {
-    let mut seen = Vec::new();
-    for option in commands::OPTIONS {
-        if !seen.contains(&option.group) {
-            seen.push(option.group);
-        }
-    }
-    seen
-}
-
-/// `  --threshold=N   The score…`, wrapped under its description, with the values it takes and the
-/// variables that stand in for it.
-fn described(option: &CliOption) -> Vec<String> {
-    let mut text = option.help.to_string();
-    if !option.choices.is_empty() {
-        text.push_str(&format!(" ({})", option.choices.join(", ")));
-    }
-    if !option.environment.is_empty() {
-        text.push_str(&format!(". Also: {}", option.environment));
-    }
-    hanging(&format!("  {}", option.synopsis()), &text, COLUMN)
-}
-
-/// A heading and its entries, each name in a column as wide as the longest, and its meaning beside.
-fn section(heading: &str, listed: &[Entry]) -> Vec<String> {
-    let mut out = vec![String::new(), heading.to_string()];
-    out.extend(entries(listed));
-    out
-}
-
-fn entries(listed: &[Entry]) -> Vec<String> {
-    let column = listed
-        .iter()
-        .map(|entry| entry.name.chars().count())
-        .max()
-        .unwrap_or(0)
-        + 4;
-    listed
-        .iter()
-        .flat_map(|entry| hanging(&format!("  {}", entry.name), entry.meaning, column))
-        .collect()
-}
-
-/// `name`, then `text` from `column` on, as wide as help is.
-fn hanging(name: &str, text: &str, column: usize) -> Vec<String> {
-    layout::hanging(name, text, column, WIDTH)
-}
-
-/// An example as it's shown, set in by two spaces, broken as wide as help is.
-fn example_lines(example: &str) -> Vec<String> {
-    layout::example_lines(example, WIDTH)
+    core::of::<Rust>(command)
 }
 
 #[cfg(test)]

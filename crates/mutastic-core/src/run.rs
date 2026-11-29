@@ -249,6 +249,15 @@ impl<X: Extension> Report<X> {
     }
 }
 
+/// How a caught mutant's tests run, as the Java edition's `Catches`: each catch run once more to
+/// confirm it (`--confirm-catches`), and every covering test run, not only up to the first catch
+/// (`--kill-matrix`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Catches {
+    pub confirm: bool,
+    pub every: bool,
+}
+
 /// The change a run was scoped to: what it's since, and the crate's lines and files it touched.
 #[derive(Clone, Debug)]
 pub struct Scope {

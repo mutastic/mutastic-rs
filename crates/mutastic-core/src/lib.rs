@@ -10,8 +10,9 @@
 //! formats and report files ([`report`]); the run's progress ([`progress`]), a split run's
 //! shares ([`shares`]), the gate that holds an agent's task ([`gate`], [`gate_budget`],
 //! [`gate_count`]) and what `verify` says ([`verify`]); and the parts an edition plugs into a run,
-//! as traits ([`parts`]). And `mutastic.yaml` ([`config`]) and the commands' declarations
-//! ([`commands`]), each edition's made through a trait.
+//! as traits ([`parts`]). And `mutastic.yaml` ([`config`]), the commands' declarations
+//! ([`commands`]) and the command line read by them ([`cli`]), each edition's made through a
+//! trait.
 //!
 //! It knows no build tool, compiler or parser: where an edition's own words go in, such as the
 //! source files' pathspecs for `--since` or the edition's name in an id, the edition gives them,
@@ -23,6 +24,7 @@
 pub mod amounts;
 pub mod at;
 pub mod baseline;
+pub mod cli;
 pub mod command_line;
 pub mod commands;
 pub mod config;
