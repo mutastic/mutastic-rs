@@ -42,6 +42,7 @@ pub mod ignores;
 pub mod likely;
 pub mod limits;
 pub mod nextrun;
+pub mod order;
 pub mod parts;
 pub mod progress;
 pub mod project;

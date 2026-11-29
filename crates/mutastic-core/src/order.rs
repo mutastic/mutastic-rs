@@ -1,0 +1,165 @@
+//! Tests that depend on their order (decision 40). Tests that run side by side, or in an order that
+//! changes from run to run, can fail after another leaves a static or a global set, whatever the
+//! mutant does, while the run of the same tests without the mutant passes in its own order: the
+//! check of decision 39 doesn't see it, and the failure reads as a catch.
+//!
+//! So once the coverage pass is done, each artifact's tests run together once, one at a time in
+//! declaration order ([`Running::ONE_AT_A_TIME`]), with no mutant in. The tests that fail there are
+//! the run's suspects. A mutant's run that a suspect fails runs that test again alone with the
+//! mutant in, and when it passes alone, its failure is dropped: it was its order's, not the
+//! mutant's. The mutant is judged on the others. Only that failure: the test isn't named likely
+//! flaky, and its other catches stand. A run with no suspects runs nothing more.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use crate::engine::{Reach, Running};
+use crate::limits::Limits;
+use crate::parts::{Outcome, Switches, Test};
+
+/// The tests of `tests` that fail when each artifact's run them together, one at a time, with no
+/// mutant in, by name: none when they all pass, or an artifact has fewer than two.
+pub fn suspects<E: Running>(
+    edition: &E,
+    artifacts: &[E::Artifact],
+    cwd: &Path,
+    (tests, reach): (&[Test], &[Reach]),
+    limits: &Limits,
+) -> BTreeSet<String> {
+    let mut failing = BTreeSet::new();
+    for (index, artifact) in artifacts.iter().enumerate() {
+        let of_it: Vec<usize> = (0..tests.len())
+            .filter(|&t| tests[t].artifact == index)
+            .collect();
+        if of_it.len() < 2 {
+            continue;
+        }
+        let mut names: Vec<&str> = of_it.iter().map(|&t| tests[t].name.as_str()).collect();
+        names.push(E::ONE_AT_A_TIME);
+        let timeout: Duration = limits.group(of_it.iter().map(|&t| reach[t].own()), true);
+        let ran = edition.run(artifact, cwd, &names, Switches::Off, timeout);
+        if !ran.passed && !ran.timed_out {
+            failing.extend(ran.failures);
+        }
+    }
+    failing
+}
+
+/// Whether each suspect failed run alone with a mutant in, by test and mutant: each is run once.
+#[derive(Default)]
+pub struct Alone(Mutex<BTreeMap<(String, u32), bool>>);
+
+impl Alone {
+    /// Whether `test` fails alone with the mutant `live` in, by `run` the first time it's asked.
+    pub fn fails(&self, test: &str, live: u32, run: impl FnOnce() -> bool) -> bool {
+        let key = (test.to_owned(), live);
+        if let Some(&failed) = self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key)
+        {
+            return failed;
+        }
+        let failed = run();
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key, failed);
+        failed
+    }
+}
+
+/// `failing`, the tests a run found depend on their order, as the run says so, by the names it
+/// shows.
+pub fn note(failing: &[String]) -> String {
+    let named = match failing {
+        [one] => one.clone(),
+        [one, rest @ ..] => format!("{one} and {} more", rest.len()),
+        [] => String::new(),
+    };
+    format!(
+        "tests depend on order: {} {} when run one at a time in declaration order ({named}), so a catch by one of them counts only if it fails alone with the mutant too",
+        failing.len(),
+        if failing.len() == 1 { "fails" } else { "fail" }
+    )
+}
+
+/// Takes out of `ran`'s failures each of `suspects` that doesn't fail alone with the mutant in, by
+/// `fails_alone`; with none left, the run passed, unless it crashed.
+pub fn without_order(
+    ran: &mut Outcome,
+    suspects: &BTreeSet<String>,
+    fails_alone: &dyn Fn(&str) -> bool,
+) {
+    if ran.passed || suspects.is_empty() {
+        return;
+    }
+    let before = ran.failures.len();
+    ran.failures
+        .retain(|test| !suspects.contains(test) || fails_alone(test));
+    let crashed = ran.failure.as_deref() == Some("crash");
+    if ran.failures.len() < before && ran.failures.is_empty() && !crashed && !ran.timed_out {
+        ran.passed = true;
+        ran.failure = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn failed(tests: &[&str]) -> Outcome {
+        Outcome {
+            passed: false,
+            failures: tests.iter().map(|&test| test.to_owned()).collect(),
+            failure: Some("panic".to_owned()),
+            ..Outcome::default()
+        }
+    }
+
+    /// A suspect that passes alone is no longer among the failures; one that fails alone, and any
+    /// test that isn't a suspect, still are. With none left, the run passed.
+    #[test]
+    fn a_suspect_that_passes_alone_is_dropped_and_no_other() {
+        let suspects = BTreeSet::from(["order".to_owned(), "real".to_owned()]);
+        let fails_alone = |test: &str| test == "real";
+
+        let mut ran = failed(&["order", "real", "other"]);
+        without_order(&mut ran, &suspects, &fails_alone);
+        assert_eq!(ran.failures, ["real", "other"]);
+        assert!(!ran.passed);
+
+        let mut ran = failed(&["order"]);
+        without_order(&mut ran, &suspects, &fails_alone);
+        assert!(ran.failures.is_empty());
+        assert!(ran.passed);
+        assert_eq!(ran.failure, None);
+    }
+
+    /// A crash isn't a failure an order explains: the run stays failed.
+    #[test]
+    fn a_crashed_run_stays_failed() {
+        let suspects = BTreeSet::from(["order".to_owned()]);
+        let mut ran = failed(&["order"]);
+        ran.failure = Some("crash".to_owned());
+        without_order(&mut ran, &suspects, &|_| false);
+        assert!(!ran.passed);
+    }
+
+    #[test]
+    fn the_note_counts_the_tests_and_names_the_first() {
+        let tests =
+            |names: &[&str]| -> Vec<String> { names.iter().map(|&name| name.to_owned()).collect() };
+        assert_eq!(
+            note(&tests(&["a::b"])),
+            "tests depend on order: 1 fails when run one at a time in declaration order (a::b), so a catch by one of them counts only if it fails alone with the mutant too"
+        );
+        assert_eq!(
+            note(&tests(&["a::b", "a::c", "d::e"])),
+            "tests depend on order: 3 fail when run one at a time in declaration order (a::b and 2 more), so a catch by one of them counts only if it fails alone with the mutant too"
+        );
+    }
+}
