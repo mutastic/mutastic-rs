@@ -103,6 +103,9 @@ fn accused<'a>(named: &'a mut BTreeMap<String, LikelyFlaky>, test: &str) -> &'a 
 
 /// Each test that caught a mutant whose result changed since the last run, in whichever run it
 /// caught it, with those mutants: none when anything has changed since, or there's no last run.
+/// Only a change between two runs of its tests says anything of them: a mutant no test reached in
+/// one run (a stale record's, or one whose coverage was misread) and caught in the other is one
+/// whose coverage differs, and this run's catch, measured now, stands.
 fn changed_since_last_run(
     results: &[MutantResult],
     history: &History,
@@ -114,7 +117,8 @@ fn changed_since_last_run(
         let Some(before) = history.same_code.get(&mutant) else {
             continue;
         };
-        if !crate::record::flipped(before.status, result.status) {
+        let both_ran = tests_ran(before.status) && tests_ran(result.status);
+        if !both_ran || !crate::record::flipped(before.status, result.status) {
             continue;
         }
         let catcher = if result.status.detected() {
@@ -127,6 +131,12 @@ fn changed_since_last_run(
         }
     }
     by_test
+}
+
+/// Whether a mutant's tests ran against it, for it to be caught or missed.
+fn tests_ran(status: crate::status::Status) -> bool {
+    use crate::status::Status;
+    matches!(status, Status::Killed | Status::Timeout | Status::Survived)
 }
 
 #[cfg(test)]
@@ -247,6 +257,43 @@ mod tests {
         assert_eq!(results[1].flaky_catch_by.as_deref(), Some("lucky"));
         assert_eq!(results[2].flaky_catch_by, None);
         assert_eq!(guarded.first.len(), 2);
+    }
+
+    /// A last run that reached none of a mutant's tests (a stale share's record, all not
+    /// covered) says nothing of the test that catches it now: no test is named, and the catch, as
+    /// this run measured it, stands. Taken as a change, every catch read as flaky and the mutants
+    /// as not covered.
+    #[test]
+    fn a_catch_where_the_last_run_reached_no_test_stands() {
+        let mut results = vec![
+            result(0, Status::Killed, Some("small"), &["small", "big"]),
+            result(1, Status::Killed, Some("big"), &["big"]),
+        ];
+        let not_covered = Entry {
+            status: Status::NoCoverage,
+            caught_by: None,
+        };
+        let history = History {
+            same_code: BTreeMap::from([
+                ("m0".to_string(), not_covered.clone()),
+                ("m1".to_string(), not_covered),
+            ]),
+            watched: BTreeSet::new(),
+        };
+        let mut guarded = Guarded::default();
+
+        let named = check(
+            &mut results,
+            &mut guarded,
+            &history,
+            &Fake { catches: vec![] },
+            &id,
+        );
+
+        assert!(named.is_empty(), "{named:?}");
+        assert_eq!(results[0].status, Status::Killed);
+        assert_eq!(results[1].killed_by.as_deref(), Some("big"));
+        assert!(guarded.first.is_empty());
     }
 
     #[test]
