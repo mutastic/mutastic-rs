@@ -1587,6 +1587,14 @@ fn before_and_after(out: &mut String, g: &str, shown: &Shown, style: Style) {
     }
 }
 
+/// `= operator  mutastic/boundary · its place in the docs`, as text to copy in any terminal, as the
+/// Java edition's card has it (decision 38); a rules file's operator has no place there, so only
+/// its id.
+fn operator_line(out: &mut String, g: &str, operator: &str, docs: Option<&str>, style: Style) {
+    let place = docs.map(|url| format!(" · {url}")).unwrap_or_default();
+    let _ = writeln!(out, "{g}{} operator  {operator}{place}", style.dim("="));
+}
+
 /// What a card shows of a mutant's change: its statement's lines as written, and as the mutant
 /// has them, none when it takes the statement out.
 struct Shown {
@@ -1785,6 +1793,7 @@ fn card<E: Reporting>(out: &mut String, view: &View<E>, entry: &Entry, style: St
     let g = frame(out, view, mutant, &advice, docs.as_deref(), false, style);
     let equals = style.dim("=");
     before_and_after(out, &g, &view.changed_lines(mutant), style);
+    operator_line(out, &g, mutant.operator, docs.as_deref(), style);
     for other in &entry.also {
         let other_mutant = view.mutant(other);
         let _ = writeln!(
@@ -3030,6 +3039,7 @@ fn agent_entry<E: Reporting>(view: &View<E>, entry: &Entry, words: Vocabulary) -
     for line in &shown.after {
         let _ = writeln!(out, "   + {line}");
     }
+    let _ = writeln!(out, "   operator: {}", mutant.operator);
     for other in &entry.also {
         let _ = writeln!(
             out,
@@ -3734,6 +3744,7 @@ fn outcome_card<E: Reporting>(
     let docs = E::operator_url(mutant.operator);
     let g = frame(out, view, mutant, &advice, docs.as_deref(), false, style);
     before_and_after(out, &g, &view.changed_lines(mutant), style);
+    operator_line(out, &g, mutant.operator, docs.as_deref(), style);
     // A note that says no test fails is a miss's, and this mutant wasn't missed.
     let mut notes: Vec<String> = advice
         .notes
@@ -3945,12 +3956,8 @@ fn about<E: Reporting>(
         out,
         "operator",
         format!("{}: {}", about.operator, about.operator_description),
-        // Where the docs say more, as text to copy in any terminal; a rules file's operator has
-        // no section there.
-        E::operator_url(&about.operator)
-            .map(|url| format!("docs: {url}"))
-            .into_iter()
-            .collect(),
+        // Its place in the docs is on the card, beside `= mutant` (decision 38).
+        Vec::new(),
     );
     if let Some((rule, bring_back)) = &about.arid {
         row(

@@ -8,6 +8,7 @@
    [2m│[0m
    [2m=[0m mutant  [1;31m- [0mtotal >= 50
              [32m+ [0mtotal > 50
+   [2m=[0m operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    [2m=[0m [1;34m[1mnote[0m[0m: every test calls [1mfree_delivery()[0m away from the boundary
            [2minputs seen: 20, 80 (none is 50)[0m
            [2mcovered by conditions::tests::small_orders_pay_for_delivery (its 1 covering test still passes)[0m

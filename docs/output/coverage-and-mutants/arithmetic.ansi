@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mlet total = quantity * price;
               [32m+ [0mlet total = quantity / price;
+    [2m=[0m operator  mutastic/math · https://docs.mutastic.io/rust/operators/arithmetic/#math
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: price = 50, 250; quantity = 1
             [2mcovered by checkout::big_orders_get_a_discount, checkout::small_orders_pay_full_price (all 2 covering tests still pass)[0m
     [2m=[0m [32m[1mhelp[0m[0m: use inputs where [1mquantity * price[0m and [1mquantity / price[0m differ, and assert the result

@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mkilos * 3 + 2
               [32m+ [0mkilos / 3 + 2
+    [2m=[0m operator  mutastic/math · https://docs.mutastic.io/rust/operators/arithmetic/#math
     [2m=[0m also    [1;31m✗[0m tests pass even when [1m*[0m becomes [1m%[0m in [1mpostage()[0m [2m· mc5b1b361[0m
               [32m+ [0mkilos % 3 + 2
     [2m=[0m also    [1;31m✗[0m tests pass even when [1mkilos * 3[0m becomes [1mkilos[0m in [1mpostage()[0m [2m· mebd4cb5e[0m

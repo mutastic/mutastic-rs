@@ -8,6 +8,7 @@
    [2m│[0m
    [2m=[0m mutant  [1;31m- [0mif days_late <= 7 {
              [32m+ [0mif days_late < 7 {
+   [2m=[0m operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    [2m=[0m [1;34m[1mnote[0m[0m: every test calls [1mlate_fee()[0m away from the boundary
            [2minputs seen: 2, 20 (none is 7)[0m
            [2mcovered by rates::tests::late_fees_accrue_after_a_week (its 1 covering test still passes)[0m

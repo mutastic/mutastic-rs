@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mself.paid = true;
               [32m+ [0mlet _ = true;
+    [2m=[0m operator  mutastic/remove-field-write · https://docs.mutastic.io/rust/operators/calls/#remove-field-write
     [2m=[0m [1;34m[1mnote[0m[0m: covered by calls::tests::paying_gives_the_total (its 1 covering test still passes)
     [2m=[0m [32m[1mhelp[0m[0m: assert what [1mself.paid = true;[0m changes, in a test of [1mpay()[0m
 

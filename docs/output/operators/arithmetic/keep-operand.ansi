@@ -8,6 +8,7 @@
     [2m│[0m
     [2m=[0m mutant  [1;31m- [0mpaid - refund
               [32m+ [0mpaid + refund
+    [2m=[0m operator  mutastic/math · https://docs.mutastic.io/rust/operators/arithmetic/#math
     [2m=[0m also    [1;31m✗[0m tests pass even when [1mpaid - refund[0m becomes [1mpaid[0m in [1mafter_refund()[0m [2m· mb46190a0[0m
               [32m+ [0mpaid
     [2m=[0m [1;34m[1mnote[0m[0m: inputs seen: paid = 10; refund = 0
