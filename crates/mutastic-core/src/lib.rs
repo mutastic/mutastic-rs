@@ -54,6 +54,7 @@ pub mod since;
 pub mod sites;
 pub mod slept;
 pub mod status;
+pub mod test_times;
 pub mod verify;
 pub mod watch;
 pub mod words;

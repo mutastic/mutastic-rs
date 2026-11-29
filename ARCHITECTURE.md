@@ -73,7 +73,7 @@ All the code is in `crates/mutastic/src`:
 
 | Module | What it does |
 |---|---|
-| `cli` | The command: the Rust edition's command line, its `Parsing` and `Commanding` for the core's, the commands it still runs itself (`gate`, `mutants`, `build`), and the exit status |
+| `cli` | The command: the Rust edition's command line, its `Parsing` and `Commanding` for the core's, the one command it runs itself (`build`, which measures the build), and the exit status |
 | `commands` | Every command, option, environment variable and exit status, declared once, the Rust edition's through the core's `commands::Declaring`: what the parser takes, `gate --help`, `docs/commands.json` and `docs/reference/commands.md` |
 | `workspace` | Reads the package from `cargo metadata`; keeps mutastic's copy in step |
 | `locate` | Checks the directory a command names before anything runs there, finds the package that holds it, and says what's wrong with the command to run instead |
@@ -183,11 +183,14 @@ The commands' bodies are the core's too (`command`): `run`, with a share's event
 `--from-shards`, the run's record and its comparison with the last (`record::of`), the watch of
 likely flaky tests (`watch::after`), the report files, GitHub's annotations and summary, and
 `--fail-on-new` and the baseline's note; `next`, its pass and its queue; `verify` and `explain`;
-`ignore`, with `--propose`, `--accept`, `--remove` and `--prune`; and `baseline` (its entries,
-`baseline::entries`). Each is generic over the edition's `command::Commanding`: what its own
+`ignore`, with `--propose`, `--accept`, `--remove` and `--prune`; `baseline` (its entries,
+`baseline::entries`); `mutants`, with what each set would add from the tests' times
+(`test_times`) or `--estimate`'s pass (`command::mutants`); and `gate open`, `check` and `close`,
+over the edition's `gate::TestCode` and `gate_count::Counting` (`command::gate`). Each is generic over the edition's `command::Commanding`: what its own
 options ask of a run, the hash of its code under test and of the build's arguments, the running
-mutastic's hash, the files and lines `--at` names, its note after a run, and a split run put back
-together. The Rust edition's is in `cli`.
+mutastic's hash, the files and lines `--at` names, its note after a run, a split run put back
+together, and the tests its failure for tests that fail without a mutant names. The Rust edition's
+is in `cli`.
 
 The reports are the core's too (`report`): the formats, `full`, `concise`, `agent` and `jsonl`;
 `report/next.rs`, `mutastic next`'s queue, its order and `--top`, in each format; `report/files.rs`,
