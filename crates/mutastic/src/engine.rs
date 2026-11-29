@@ -944,14 +944,18 @@ fn apply_rules(rules: &[crate::config::Rule], crate_name: &str, found: &mut Crat
             format!("crate::{path}"),
             format!("{crate_name}::{path}"),
         ];
-        let covers = |rule: &&crate::config::Rule| named.iter().any(|path| rule.covers(path));
+        let covers = |rule: &&crate::config::Rule| {
+            named
+                .iter()
+                .any(|path| rule.covers::<crate::rust_edition::Rust>(path))
+        };
         let skip = rules.iter().filter(|rule| rule.skips()).find(covers);
         let mutant = &mut found.mutants[index];
         if let Some(reason) = mutant.skipped.as_deref() {
             if rules
                 .iter()
                 .filter(covers)
-                .any(|rule| rule.brings_back(reason))
+                .any(|rule| rule.brings_back::<crate::rust_edition::Rust>(reason))
             {
                 mutant.skipped = None;
             }
@@ -977,7 +981,10 @@ fn own_output(rules: &[crate::config::Rule], found: &mut Crate) {
             continue;
         };
         let path = called_path(file.text.get(mutant.site.clone()).unwrap_or_default());
-        if let Some(rule) = rules.iter().find(|rule| rule.names_call(path)) {
+        if let Some(rule) = rules
+            .iter()
+            .find(|rule| rule.names_call::<crate::rust_edition::Rust>(path))
+        {
             mutant.skipped = Some(rule.output_reason(path));
         }
     }

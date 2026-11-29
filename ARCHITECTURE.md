@@ -74,7 +74,7 @@ All the code is in `crates/mutastic/src`:
 | Module | What it does |
 |---|---|
 | `cli` | The command: parses options, picks the format, runs the engine, sets the exit status |
-| `commands` | Every command, option, environment variable and exit status, declared once: what the parser takes, `gate --help`, `docs/commands.json` and `docs/reference/commands.md` |
+| `commands` | Every command, option, environment variable and exit status, declared once, the Rust edition's through the core's `commands::Declaring`: what the parser takes, `gate --help`, `docs/commands.json` and `docs/reference/commands.md` |
 | `workspace` | Reads the package from `cargo metadata`; keeps mutastic's copy in step |
 | `locate` | Checks the directory a command names before anything runs there, finds the package that holds it, and says what's wrong with the command to run instead |
 | `similar` | The one name close to a mistyped one, offered and never acted on: the output kit's |
@@ -183,6 +183,16 @@ is `gate::TestCode`, and what the count of the tests in the background needs, to
 and list the tests its build makes, `gate_count::Counting`. `verify` says each mutant's fate. The
 Rust edition's `progress`, `shares`, `gate`, `gate_count` and `gate_budget` name the core's with
 `Rust`'s words, and find the whole run's mutants and list its tests from Cargo's build.
+
+`mutastic.yaml` and the commands' declarations are the core's too. `config` reads the file, its
+rules, `extends:`, the operators and the gate's, `exclude-tests:`, `build:` and `timeout-ceiling:`,
+generic over the edition's `config::Configuring`: how its paths are written (`::` and `crate` in
+Rust), its arid rules, its operators and their sets, and what `filters:` is told. `commands` holds
+the shape of a command, an option, a variable of the environment and an exit status, and writes the
+lookups, the option check, `commands.json` and `commands.md` from an edition's declarations, which
+it makes through `commands::Declaring`: its commands, options, environment, exit codes, docs, an
+example's id and the other ways to run it (`cargo mutastic`). The Rust edition's `config` and
+`commands` hold its words and declarations, and name the core's functions with them.
 
 The core depends on the output kit alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's
