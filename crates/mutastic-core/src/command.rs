@@ -64,6 +64,9 @@ macro_rules! stderr_line {
     }};
 }
 
+pub mod gate;
+pub mod mutants;
+
 /// The status for tests that fail without any mutant, or a test that fails on its own, as the
 /// Java edition has it: told apart from a usage error, as there's a way past it.
 pub const TESTS_FAIL: u8 = 3;
@@ -78,7 +81,14 @@ pub type Options<E> = crate::engine::Options<<E as Running>::Own>;
 pub type Progress<E> = crate::progress::Progress<E>;
 
 /// What a command needs of an edition besides its command line and its run.
-pub trait Commanding: Running + Parsing + ProjectReader<Self> + Default {
+pub trait Commanding:
+    Running
+    + Parsing
+    + ProjectReader<Self>
+    + crate::gate::TestCode
+    + crate::gate_count::Counting
+    + Default
+{
     /// What the edition's own options ask of its run: the Rust edition's, `--unsafe`.
     fn run_own(parsed: &<Self as Parsing>::Own) -> <Self as Running>::Own;
     /// The same, as `next` keys its queue by it: `skip`.
@@ -127,8 +137,11 @@ pub trait Commanding: Running + Parsing + ProjectReader<Self> + Default {
     /// The hash of the code under test, its test code taken out: what says whether `next` runs
     /// only what it left uncaught.
     fn code_under_test(found: &Crate<Self>) -> String;
-    /// Keeps each test's time from a whole run, for `mutants` to estimate from.
-    fn keep_test_times(report: &Report<Self>);
+    /// The tests that fail without any mutant, as `message`, the edition's failure for them, names
+    /// them, and the rest of it.
+    fn failing_tests(message: &str) -> Option<(Vec<String>, String)>;
+    /// The tests a list in such a failure names.
+    fn listed_tests(list: &str) -> Vec<&str>;
 }
 
 /// What a run with `--only` says of the reports `--report` named, as the Java edition says it.
@@ -225,7 +238,7 @@ pub fn run<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     // estimates from them.
     let whole = !partial(parsed) && parsed.since.is_none() && parsed.shard.is_none();
     if whole && parsed.exclude_tests.is_empty() && report.built {
-        E::keep_test_times(&report);
+        mutants::keep_test_times::<E>(&report);
     }
     report.streamed = progress.streamed();
     finish::<E>(parsed, report, format, folder.as_deref())
