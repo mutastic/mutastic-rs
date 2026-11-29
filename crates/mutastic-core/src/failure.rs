@@ -6,8 +6,8 @@
 
 /// The kind of failure, set where the error is raised (decision 13): an error can't reach a person
 /// without one, and nothing works it out from the words afterwards, so rewording a message never
-/// moves its code. Each has an entry on the errors page, and the docs test holds the two to each
-/// other.
+/// moves its code. Each of [`Code::ALL`] has an entry on the Rust edition's errors page, and the
+/// docs test holds the two to each other; [`Code::XCODE`]'s are the Swift edition's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Code {
     NoDirectory,
@@ -53,6 +53,16 @@ pub enum Code {
     Other,
     /// A bug in mutastic itself: it panicked.
     Internal,
+    /// An Xcode project has more than one scheme that tests, and the run names none of them.
+    SchemeAmbiguous,
+    /// The Xcode installed, or the one `xcode-select` picks, is older than the Swift edition takes.
+    XcodeTooOld,
+    /// The test runner, `xcodebuild` or `swift test`, failed itself, not a test in it.
+    RunnerFailed,
+    /// The package's dependencies couldn't be resolved.
+    ResolveFailed,
+    /// A module that builds only for Apple platforms, run on Linux.
+    AppleOnlyOnLinux,
 }
 
 impl Code {
@@ -92,6 +102,16 @@ impl Code {
         Code::Internal,
     ];
 
+    /// The Swift edition's own codes for Xcode projects, the contract's difference N31: the Rust
+    /// edition never raises them, so they aren't in [`Code::ALL`] or on its errors page.
+    pub const XCODE: &[Code] = &[
+        Code::SchemeAmbiguous,
+        Code::XcodeTooOld,
+        Code::RunnerFailed,
+        Code::ResolveFailed,
+        Code::AppleOnlyOnLinux,
+    ];
+
     /// As the event and the errors page write it: `no-directory`.
     pub fn name(self) -> &'static str {
         match self {
@@ -127,6 +147,22 @@ impl Code {
             Code::Disk => "disk",
             Code::Other => "other",
             Code::Internal => "internal",
+            Code::SchemeAmbiguous => "scheme-ambiguous",
+            Code::XcodeTooOld => "xcode-too-old",
+            Code::RunnerFailed => "runner-failed",
+            Code::ResolveFailed => "resolve-failed",
+            Code::AppleOnlyOnLinux => "apple-only-on-linux",
+        }
+    }
+
+    /// The status a failure with this code exits with, by the Rust edition's rule (the contract's
+    /// difference N34): 3 when the tests fail without any mutant, `red-baseline`, and 2 for every
+    /// other, a runner's or mutastic's own failure too.
+    pub fn exit(self) -> u8 {
+        if self == Code::RedBaseline {
+            crate::command::TESTS_FAIL
+        } else {
+            2
         }
     }
 
@@ -359,11 +395,42 @@ mod tests {
 
     #[test]
     fn each_code_has_a_name_of_its_own() {
-        let mut names: Vec<&str> = Code::ALL.iter().map(|code| code.name()).collect();
+        let mut names: Vec<&str> = Code::ALL
+            .iter()
+            .chain(Code::XCODE)
+            .map(|code| code.name())
+            .collect();
         let all = names.len();
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), all);
+    }
+
+    #[test]
+    fn the_xcode_codes_are_refusals_that_exit_2() {
+        let given: Vec<(&str, u8)> = Code::XCODE
+            .iter()
+            .map(|code| (code.name(), code.exit()))
+            .collect();
+        assert_eq!(
+            given,
+            [
+                ("scheme-ambiguous", 2),
+                ("xcode-too-old", 2),
+                ("runner-failed", 2),
+                ("resolve-failed", 2),
+                ("apple-only-on-linux", 2),
+            ]
+        );
+        assert!(Code::XCODE.iter().all(|code| !Code::ALL.contains(code)));
+    }
+
+    #[test]
+    fn only_the_tests_failing_without_any_mutant_exit_3() {
+        for code in Code::ALL {
+            let exit = if *code == Code::RedBaseline { 3 } else { 2 };
+            assert_eq!(code.exit(), exit, "{}", code.name());
+        }
     }
 
     #[test]
