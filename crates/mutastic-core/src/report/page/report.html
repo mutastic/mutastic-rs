@@ -346,26 +346,76 @@ function val(v){ return typeof v === 'string' ? JSON.stringify(v) : JSON.stringi
 
 // ---------- syntax ----------
 // A small tokenizer for the languages mutastic mutates: comments, strings, numbers, keywords,
-// annotations and attributes, type names, Rust's macros and lifetimes. One pass over the whole
-// file, so a comment or string that spans lines is coloured on each of them.
+// annotations and attributes, type names, Rust's macros and lifetimes, Swift's directives and
+// macros. One pass over the whole file, so a comment or string that spans lines is coloured on
+// each of them.
 function set(s){ var o = dict(); s.split(' ').forEach(function(w){ o[w] = 1; }); return o; }
 var KW = {
   java: set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while var record yield sealed permits true false null'),
   kotlin: set('as break class continue do else false for fun if in interface is null object package return super this throw true try typealias typeof val var when while by catch constructor finally get import init set where abstract annotation companion const data enum external final inline inner internal lateinit open operator out override private protected public sealed suspend vararg'),
-  rust: set('as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while union')
+  rust: set('as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while union'),
+  swift: set('func let var if guard else switch case default for in while repeat return throw throws rethrows try catch do defer break continue fallthrough import struct class enum protocol extension actor init deinit self Self super static final private fileprivate internal public open package mutating nonmutating inout some any where as is nil true false async await typealias associatedtype subscript operator lazy weak unowned convenience required override indirect nonisolated #if #else #elseif #endif')
 };
 var COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y;
 var NUMBER = /(?:0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)[A-Za-z\d_]*/y;
+// A pattern the tokenizer runs as it runs a sticky regex: end(src, i) is where the token at i
+// ends, or i when there is none there.
+function scan(end){
+  return { lastIndex: 0, exec: function(src){ var i = this.lastIndex, j = end(src, i); return j > i ? [src.slice(i, j)] : null; } };
+}
+// Swift's block comments nest.
+function swiftComment(src, i){
+  if (src.substr(i, 2) !== '/*') return i;
+  var depth = 0, n = src.length;
+  while (i < n){
+    var two = src.substr(i, 2);
+    if (two === '/*'){ depth++; i += 2; } else if (two === '*/'){ i += 2; if (!--depth) return i; } else i++;
+  }
+  return n;
+}
+// A Swift string, whole: "…", """…""" or raw #"…"#, with any \(…) in it and strings in that.
+function swiftString(src, i){
+  var j = i, n = src.length;
+  while (src.charAt(j) === '#') j++;
+  if (src.charAt(j) !== '"') return i;
+  var hashes = src.slice(i, j), multi = src.substr(j, 3) === '"""', close = (multi ? '"""' : '"') + hashes, escape = '\\' + hashes;
+  j += multi ? 3 : 1;
+  while (j < n){
+    if (src.substr(j, close.length) === close) return j + close.length;
+    if (src.charAt(j) === '\n' && !multi) return j;
+    if (src.substr(j, escape.length) !== escape){ j++; continue; }
+    j += escape.length;
+    if (src.charAt(j) !== '('){ j++; continue; }
+    var depth = 1, k = j + 1;
+    while (k < n && depth){
+      var d = src.charAt(k), s = d === '"' || d === '#' ? swiftString(src, k) : k;
+      if (s > k){ k = s; continue; }
+      if (d === '\n' && !multi) break;
+      if (d === '(') depth++; else if (d === ')') depth--;
+      k++;
+    }
+    j = k;
+  }
+  return n;
+}
+var JVM = [['tk-com', COMMENT], ['tk-str', /"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/y], ['tk-an', /@[A-Za-z_][\w.]*/y],
+  ['tk-num', NUMBER], ['id', /[A-Za-z_$][\w$]*/y], ['', /[^A-Za-z_$\d"'\/@\n]+/y]];
+// Each language's patterns, tried in order at each point. An 'id' is a keyword, a type name or plain.
 var LEX = {
-  jvm: [['tk-com', COMMENT], ['tk-str', /"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/y], ['tk-an', /@[A-Za-z_][\w.]*/y],
-    ['tk-num', NUMBER], ['id', /[A-Za-z_$][\w$]*/y], ['', /[^A-Za-z_$\d"'\/@\n]+/y]],
+  java: JVM,
+  kotlin: JVM,
   rust: [['tk-com', COMMENT], ['tk-str', /b?r(#*)"[\s\S]*?(?:"\1|$)/y], ['tk-str', /b?"(?:\\[\s\S]|[^"\\])*"?/y],
     ['tk-str', /b?'(?:\\(?:x[\da-fA-F]{2}|u\{[\da-fA-F]+\}|.)|[^\\'\n])'/y], ['tk-lt', /'[A-Za-z_]\w*/y], ['tk-an', /#!?\[[^\]\n]*\]?/y],
-    ['tk-num', NUMBER], ['id', /[A-Za-z_]\w*/y], ['', /[^A-Za-z_\d"'\/#\n]+/y]]
+    ['tk-num', NUMBER], ['id', /[A-Za-z_]\w*/y], ['', /[^A-Za-z_\d"'\/#\n]+/y]],
+  // #if and its kin are keywords; #expect and the other freestanding macros read as Rust's macros
+  // do. A name in backticks, `default`, is a plain name.
+  swift: [['tk-com', /\/\/[^\n]*/y], ['tk-com', scan(swiftComment)], ['tk-str', scan(swiftString)], ['id', /#(?:if|elseif|else|endif)\b/y],
+    ['tk-mc', /#[A-Za-z_]\w*/y], ['tk-an', /@[A-Za-z_]\w*/y], ['tk-num', NUMBER], ['', /`[^`\n]+`/y], ['id', /[A-Za-z_$][\w$]*/y],
+    ['', /[^A-Za-z_$\d"\/@#`\n]+/y]]
 };
 function langOf(path){
   var e = (path.match(/\.([A-Za-z]+)$/) || [])[1];
-  return e === 'rs' ? 'rust' : e === 'kt' || e === 'kts' ? 'kotlin' : e === 'java' ? 'java' : null;
+  return e === 'rs' ? 'rust' : e === 'kt' || e === 'kts' ? 'kotlin' : e === 'java' ? 'java' : e === 'swift' ? 'swift' : null;
 }
 // The source's lines, each a list of [class, text] pieces.
 function tokens(src, lang){
@@ -378,9 +428,9 @@ function tokens(src, lang){
       if (last && last[0] === cls) last[1] += p; else l.push([cls, p]);
     });
   }
-  var kw = KW[lang];
-  if (!kw){ put('', src); return lines; }
-  var rust = lang === 'rust', pats = rust ? LEX.rust : LEX.jvm, i = 0, n = src.length;
+  var kw = KW[lang], pats = LEX[lang];
+  if (!kw || !pats){ put('', src); return lines; }
+  var rust = lang === 'rust', i = 0, n = src.length;
   while (i < n){
     var cls = '', t = src.charAt(i);
     for (var k = 0; k < pats.length; k++){
