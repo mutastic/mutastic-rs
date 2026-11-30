@@ -65,8 +65,8 @@
       "description": "The format and its major version. A change that would break a reader comes as v2, with a schema of its own."
     },
     "edition": {
-      "enum": ["java", "rust"],
-      "description": "Which mutastic wrote the event: `java` (for Java and Kotlin, on the JVM) or `rust`. Every event has it. What this schema requires only of the Java edition, `run-finished`'s `jdk`, every Java event has."
+      "enum": ["java", "rust", "swift"],
+      "description": "Which mutastic wrote the event: `java` (for Java and Kotlin, on the JVM), `rust` or `swift`. Every event has it. What this schema requires only of the Java edition, `run-finished`'s `jdk`, every Java event has."
     },
     "status": {
       "enum": ["Killed", "Survived", "Timeout", "NoCoverage", "Ignored", "RuntimeError"],

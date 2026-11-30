@@ -27,7 +27,7 @@
       "type": "object",
       "description": "The run.",
       "properties": {
-        "edition": { "enum": ["java", "rust"], "description": "The edition that ran." },
+        "edition": { "enum": ["java", "rust", "swift"], "description": "The edition that ran." },
         "commands": {
           "type": "object",
           "description": "The commands for one mutant, as the run's own output writes them for this project and as mutastic was started (the command line, a Maven goal, a Gradle task, cargo), with `<id>` where the mutant's id goes. Without `passes`, which the cards add after `verify`.",

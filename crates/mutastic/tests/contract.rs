@@ -914,10 +914,12 @@ fn error_case(found: &mut Vec<Found>, case: &Value) {
     } else {
         fixture()
     };
+    let subdir = text(binding(), "subdir");
     let args: Vec<String> = strings(&case["args"])
         .iter()
         .map(|arg| {
             arg.replace("{dir}", &dir)
+                .replace("{subdir}", subdir)
                 .replace("{id}", ID)
                 .replace("{empty}", &place().empty.display().to_string())
         })
