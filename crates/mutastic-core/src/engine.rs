@@ -308,6 +308,25 @@ pub fn leaves_out<E: Configuring>(left_out: &[LeftOut], test: &str) -> bool {
     left_out.iter().any(|name| names::<E>(&name.test, test))
 }
 
+/// A run whose names leave out every test it runs, `every`: said as that, with the names that left
+/// any out, as the Java edition says it, not as a project with no tests.
+fn every_test_left_out<E: Running>(
+    project: &Project<E>,
+    left_out: &[LeftOut],
+    every: &[String],
+) -> Failure {
+    let names: Vec<&str> = left_out
+        .iter()
+        .filter(|name| every.iter().any(|test| names::<E>(&name.test, test)))
+        .map(|name| name.test.as_str())
+        .collect();
+    Code::NoTests.with(format!(
+        "no test ran in {}: every test it runs was left out by --exclude-tests or mutastic.yaml's exclude-tests:, so there's nothing to judge a mutant by. Leave out fewer than all of them. Left out: {}",
+        project.package,
+        names.join(", ")
+    ))
+}
+
 /// Whether the name `given` is `test`, or a module above it: the one rule for what a name leaves
 /// out, wherever a run leaves tests out.
 fn names<E: Configuring>(given: &str, test: &str) -> bool {
@@ -534,7 +553,15 @@ fn run_from<E: Running>(
     )?;
     // Left out before the coverage pass, so a test that can't run here never runs: what only it
     // reaches is not covered.
+    let every: Vec<String> = listed.iter().map(|test| test.display.clone()).collect();
     listed.retain(|test| !leaves_out::<E>(&options.exclude_tests, &test.display));
+    if !every.is_empty() && listed.is_empty() {
+        return Err(every_test_left_out::<E>(
+            project,
+            &options.exclude_tests,
+            &every,
+        ));
+    }
     let setup = started.elapsed();
 
     let coverage_started = Instant::now();
