@@ -5,5 +5,5 @@
   `MUTASTIC_SWIFT_ENGINE` naming its `mutastic`, which gets the command as the Java edition does, or
   one installed in `~/.mutastic/swift-<version>/` by its `just install`, which runs with no setting.
   `--edition=swift` chooses it, and `Cargo.toml` beside `Package.swift` is `both-editions`, as
-  beside `pom.xml`. A coding agent's `mutastic gate` there still lets the agent go
-  (`docs/editions.md`).
+  beside `pom.xml`. A coding agent's `mutastic gate` there runs the Swift edition too, and lets the
+  agent go only when there's none to run (`docs/editions.md`).

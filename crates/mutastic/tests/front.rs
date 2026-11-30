@@ -644,6 +644,23 @@ fn a_swift_project_is_refused_until_a_swift_edition_is_named_or_installed() {
     });
     assert_eq!(output.status.code(), Some(3), "{}", said(&output));
     assert_eq!(recorded(&record).unwrap(), ["run", "--since=main"]);
+
+    // So is the plugins' gate, which the installed Swift edition now runs, its exit status the
+    // hook's.
+    std::fs::remove_file(&record).ok();
+    let gate = busy_again(|| {
+        output_of(
+            mutastic(&package, &["gate", "open", ".", "--hook=claude"])
+                .env_remove("MUTASTIC_SWIFT_ENGINE")
+                .env("RECORD", &record)
+                .env("FAKE_EXIT", "3"),
+        )
+    });
+    assert_eq!(gate.status.code(), Some(3), "{}", said(&gate));
+    assert_eq!(
+        recorded(&record).unwrap(),
+        ["gate", "open", ".", "--hook=claude"]
+    );
 }
 
 /// `Cargo.toml` beside `Package.swift` could be either edition's: the person says which.
