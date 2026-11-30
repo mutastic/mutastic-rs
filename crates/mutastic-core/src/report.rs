@@ -1332,10 +1332,15 @@ fn unmatched<E: Reporting>(report: &Report<E>) -> impl Iterator<Item = &crate::r
 /// run was told to leave out that left out nothing, and the test it's close to, offered and never
 /// acted on, as the Java edition says it.
 pub fn unmatched_line<E: Reporting>(none: &crate::run::LeftOut, report: &Report<E>) -> String {
+    left_out_nothing(none, &report.project.package)
+}
+
+/// [`unmatched_line`] of a run of `package` that has no report yet: one its red baseline stopped.
+pub fn left_out_nothing(none: &crate::run::LeftOut, package: &str) -> String {
     format!(
         "{} names no test of {}.{}",
         untrusted::value(&none.test),
-        untrusted::value(&report.project.package),
+        untrusted::value(package),
         none.maybe
             .as_ref()
             .map(|close| format!(" There's one called {}.", untrusted::value(close)))

@@ -580,7 +580,8 @@ fn run_from<E: Running>(
         &listed,
         options.workers,
         progress,
-    )?;
+    )
+    .map_err(|failure| with_left_out_nothing(failure, &left_out, &project.package))?;
     let written = working.map_or_else(Vec::new, |working| working.written());
     let shared_note = (!written.is_empty()).then(|| crate::working_files::note(&written));
     let flaky: Vec<Flaky> = covered
@@ -826,6 +827,37 @@ fn run_from<E: Running>(
         measured: sites_measured,
         ext,
     })
+}
+
+/// A red baseline, `failure`, with a line for each name the run was told to leave out that left
+/// out nothing, before where the tests' output is, so the commands that run them alone stay last:
+/// its tests ran, so it says so (decision 28), as a name that missed may be why a test meant to be
+/// left out failed. Any other failure as it is.
+fn with_left_out_nothing(mut failure: Failure, left_out: &[LeftOut], package: &str) -> Failure {
+    if failure.code != Code::RedBaseline {
+        return failure;
+    }
+    let lines: Vec<String> = left_out
+        .iter()
+        .filter(|name| !name.matched)
+        .map(|none| {
+            format!(
+                "left out nothing: {}",
+                crate::report::left_out_nothing(none, package)
+            )
+        })
+        .collect();
+    if lines.is_empty() {
+        return failure;
+    }
+    let message = &failure.message;
+    let at = ["\nIts output is in ", "\nTheir output is in "]
+        .iter()
+        .filter_map(|said| message.rfind(said))
+        .max()
+        .unwrap_or(message.len());
+    failure.message = format!("{}\n{}{}", &message[..at], lines.join("\n"), &message[at..]);
+    failure
 }
 
 /// The tests the run leaves out, checked against the tests listed; only when one names none of
