@@ -100,6 +100,7 @@ fetched:
 mutastic 1.4.0
 Rust edition 1.4.0, built in
 Java edition: not fetched yet, which happens the first time mutastic runs in a Maven or Gradle project
+Swift edition: not installed
 ```
 
 Next: [Getting started](getting-started.md) runs mutastic on a small crate, and closes the gap it

@@ -621,6 +621,26 @@ fn a_swift_project_is_refused_until_a_swift_edition_is_named_or_installed() {
         assert_eq!(output.status.code(), Some(3), "{args:?}: {}", said(&output));
         assert_eq!(recorded(&record).unwrap(), given, "{args:?}");
     }
+    let swift_line = |engine: Option<&Path>| {
+        let mut command = mutastic(&package, &["--version"]);
+        match engine {
+            Some(engine) => command.env("MUTASTIC_SWIFT_ENGINE", engine),
+            None => command.env_remove("MUTASTIC_SWIFT_ENGINE"),
+        };
+        text(&output_of(&mut command).stdout)
+            .lines()
+            .nth(3)
+            .map(str::to_string)
+    };
+    // --version names the one built from its source by the version it says.
+    assert_eq!(
+        swift_line(Some(&engine)),
+        Some(format!("Swift edition 9.9.9, at {}", engine.display()))
+    );
+    assert_eq!(
+        swift_line(None).as_deref(),
+        Some("Swift edition: not installed")
+    );
     let missing =
         output_of(mutastic(&package, &["run"]).env("MUTASTIC_SWIFT_ENGINE", root.join("nowhere")));
     assert_eq!(missing.status.code(), Some(2));
@@ -631,8 +651,13 @@ fn a_swift_project_is_refused_until_a_swift_edition_is_named_or_installed() {
     );
 
     // One installed where releases are kept, as the Swift edition's `just install` lays it out,
-    // runs with no setting and no --edition.
-    executable(&package.join("home/swift-1.5.0/mutastic-swift"), ENGINE);
+    // runs with no setting and no --edition, and --version names it.
+    let installed = package.join("home/swift-1.5.0/mutastic-swift");
+    executable(&installed, ENGINE);
+    assert_eq!(
+        swift_line(None),
+        Some(format!("Swift edition 1.5.0, at {}", installed.display()))
+    );
     std::fs::remove_file(&record).ok();
     let output = busy_again(|| {
         output_of(

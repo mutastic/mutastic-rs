@@ -145,6 +145,8 @@ fetched:
 mutastic 1.4.0
 Rust edition 1.4.0, built in
 Java edition: not fetched yet, which happens the first time mutastic runs in a Maven or Gradle project
+Swift edition: not installed
 ```
 
-Once it's fetched, the last line names its version and where it's kept.
+Once the Java edition is fetched, its line names its version and where it's kept, and so does the
+Swift edition's once it's installed in `~/.mutastic/swift-<version>/`.
