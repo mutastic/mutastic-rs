@@ -12,6 +12,10 @@ use crate::edition::Extension;
 /// The boundary operator, by the id every edition gives it: a card for a line leads with its
 /// mutant, whose edge is the most exact thing to test.
 pub const BOUNDARY: &str = "mutastic/boundary";
+/// The operators that change a condition, whose mutants have an edge (`suggest::edge`).
+pub const COMPARISON: &str = "mutastic/comparison";
+pub const OTHER_COMPARISON: &str = "mutastic/other-comparison";
+pub const REMOVE_CONDITIONAL: &str = "mutastic/remove-conditional";
 
 /// What a mutant changes, with what the card needs to say about it.
 #[derive(Clone, Debug, PartialEq, Eq)]

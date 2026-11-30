@@ -12,15 +12,56 @@ use crate::compile::Binary;
 use crate::sites::callable::Callable;
 use crate::testrun;
 
-/// How many calls a suggestion may try, as the Java edition caps them.
-const CANDIDATES: usize = 400;
-
 /// How long one probe's run may take: its calls together, as it is or with the mutant.
 const PROBE_TIME: Duration = Duration::from_secs(3);
 
 /// A suggested test, and the value its call is at, as the core's reports take them.
 pub use mutastic_core::report::{Named, SuggestedTest};
 pub use mutastic_core::run::Suggestion;
+pub use mutastic_core::suggest::Edge;
+
+/// Rust's whole numbers, for the core's candidates: literals as rustc reads them, suffixes and
+/// all, and the integer types.
+pub struct Rust;
+
+impl mutastic_core::suggest::Numbers for Rust {
+    fn literal(text: &str) -> Option<i128> {
+        crate::sites::integer_literal(text).map(|(value, _)| value)
+    }
+
+    fn fits(value: i128, ty: &str) -> bool {
+        crate::sites::fits(value, ty)
+    }
+}
+
+/// The candidates for a call of `types`: see [`mutastic_core::suggest::candidates`].
+pub fn candidates(
+    types: &[&str],
+    constants: &[i128],
+    inputs: &BTreeMap<String, Vec<i128>>,
+) -> Vec<Vec<i128>> {
+    mutastic_core::suggest::candidates::<Rust>(types, constants, inputs)
+}
+
+/// The candidates when a test makes the receiver: see [`mutastic_core::suggest::candidates_made`].
+pub fn candidates_made(
+    types: &[&str],
+    constants: &[i128],
+    inputs: &BTreeMap<String, Vec<i128>>,
+    made: &[i128],
+) -> Vec<Vec<i128>> {
+    mutastic_core::suggest::candidates_made::<Rust>(types, constants, inputs, made)
+}
+
+/// The integer literals on `line`.
+pub fn constants(line: &str) -> Vec<i128> {
+    mutastic_core::suggest::constants::<Rust>(line)
+}
+
+/// The edge a condition's mutant compares: see [`mutastic_core::suggest::edge`].
+pub fn edge(operator: &str, operands: &[String]) -> Option<Edge> {
+    mutastic_core::suggest::edge::<Rust>(operator, operands)
+}
 
 /// How a covering test makes the receiver a call needs, read from its source: `Delivery::new(50)`
 /// or `Pair(1, 2)`, with whole numbers written out.
@@ -129,96 +170,6 @@ fn by_field(text: &str, names: &[String]) -> Option<Vec<i128>> {
         .collect()
 }
 
-/// The inputs to try with the receiver made as `made`, first: as [`candidates`], its values first.
-pub fn candidates_made(
-    types: &[&str],
-    constants: &[i128],
-    inputs: &BTreeMap<String, Vec<i128>>,
-    made: &[i128],
-) -> Vec<Vec<i128>> {
-    let mut first: Vec<i128> = made.to_vec();
-    let rest: Vec<i128> = constants.to_vec();
-    first.extend(rest);
-    let own = &types[made.len().min(types.len())..];
-    candidates(own, &first, inputs)
-        .into_iter()
-        .map(|values| [made, values.as_slice()].concat())
-        .collect()
-}
-
-/// The inputs to try, each a value for every one of `types`: the constants near the change and
-/// either side of each, the values the tests passed, then a few small numbers, as the Java edition
-/// tries them, the earlier first, leaving out a value its type can't hold. Where a property test
-/// passed more values than a card shows, the small numbers come before the values seen.
-pub fn candidates(
-    types: &[&str],
-    constants: &[i128],
-    inputs: &BTreeMap<String, Vec<i128>>,
-) -> Vec<Vec<i128>> {
-    let mut values: Vec<i128> = Vec::new();
-    let near = constants
-        .iter()
-        .flat_map(|&constant| [constant, constant - 1, constant + 1]);
-    let small = [0, 1, 2, 3, -1, 10];
-    // A name a property test passed hundreds of values: the values are a generator's, and a test
-    // named for one reads as noise, so the small numbers come before them.
-    let generated = inputs
-        .values()
-        .any(|values| values.len() > crate::words::INPUTS_SHOWN);
-    let seen: Vec<i128> = inputs.values().flatten().copied().collect();
-    let (first, then) = if generated {
-        (small.to_vec(), seen)
-    } else {
-        (seen, small.to_vec())
-    };
-    for value in near.chain(first).chain(then) {
-        if !values.contains(&value) {
-            values.push(value);
-        }
-    }
-    let each: Vec<Vec<i128>> = types
-        .iter()
-        .map(|ty| {
-            values
-                .iter()
-                .copied()
-                .filter(|&value| crate::sites::fits(value, ty))
-                .collect()
-        })
-        .collect();
-    let mut out = Vec::new();
-    combine(&each, &mut Vec::new(), &mut out);
-    out
-}
-
-/// Every way to pick one value per position, the earlier values first, up to `CANDIDATES`.
-fn combine(each: &[Vec<i128>], prefix: &mut Vec<i128>, out: &mut Vec<Vec<i128>>) {
-    if out.len() >= CANDIDATES {
-        return;
-    }
-    let Some(values) = each.get(prefix.len()) else {
-        out.push(prefix.clone());
-        return;
-    };
-    for &value in values {
-        prefix.push(value);
-        combine(each, prefix, out);
-        prefix.pop();
-        if out.len() >= CANDIDATES {
-            return;
-        }
-    }
-}
-
-/// The integer literals on `line`, as written: the constants near a change.
-pub fn constants(line: &str) -> Vec<i128> {
-    line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|word| word.starts_with(|c: char| c.is_ascii_digit()))
-        .filter_map(crate::sites::integer_literal)
-        .map(|(value, _)| value)
-        .collect()
-}
-
 /// The values of the `const`s `line` names that `text` declares, `FREE_FROM` for `const FREE_FROM:
 /// i32 = 100;`: constants near a change, as the Java edition finds the ones javac wrote in.
 pub fn named_constants(line: &str, text: &str) -> Vec<i128> {
@@ -240,88 +191,36 @@ pub struct Probe<'a> {
 }
 
 /// Runs the probe on `candidates`, as the code is and with mutant `ordinal` in, and gives the first
-/// input where they differ. Its files go in `dir`, named for the mutant.
+/// input where they differ, as the core finds it. Its files go in `dir`, named for the mutant.
 pub fn find(
     probe: &Probe,
     dir: &Path,
     ordinal: u32,
     candidates: &[Vec<i128>],
 ) -> Option<Suggestion> {
-    let input = dir.join(format!("{ordinal}.in"));
-    let lines: Vec<String> = candidates
-        .iter()
-        .map(|values| {
-            values
-                .iter()
-                .map(i128::to_string)
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .collect();
-    std::fs::write(&input, lines.join("\n") + "\n").ok()?;
-    let (today, _) = run(probe, &input, &dir.join(format!("{ordinal}.today")), None);
-    // A call that answered twice differently: the code can't be pinned by an assertion, and any
-    // difference the mutant seemed to make could be chance.
-    if today.iter().any(|line| line == "x") {
-        return None;
-    }
-    let (mutated, timed_out) = run(
-        probe,
-        &input,
-        &dir.join(format!("{ordinal}.mutant")),
-        Some(ordinal),
-    );
-    first_difference(candidates, &today, &mutated, timed_out)
+    mutastic_core::suggest::find(
+        dir,
+        ordinal,
+        candidates,
+        "panics",
+        |input, output, active| run(probe, input, output, active),
+    )
 }
 
-/// The probe's lines, one per candidate it reached, and whether it ran out of time.
-fn run(probe: &Probe, input: &Path, output: &Path, active: Option<u32>) -> (Vec<String>, bool) {
+/// Runs the probe on the candidates at `input`, writing its answers to `output`, with mutant
+/// `active` in or none; whether it ran out of time.
+fn run(probe: &Probe, input: &Path, output: &Path, active: Option<u32>) -> bool {
+    use mutastic_core::suggest::{PROBE, PROBE_OUT, PROBE_TWICE};
     let _ = std::fs::remove_file(output);
     let mut env = vec![
-        ("MUTASTIC_PROBE", input.display().to_string()),
-        ("MUTASTIC_PROBE_OUT", output.display().to_string()),
+        (PROBE, input.display().to_string()),
+        (PROBE_OUT, output.display().to_string()),
     ];
     match active {
         Some(ordinal) => env.push(("MUTASTIC_ACTIVE", ordinal.to_string())),
-        None => env.push(("MUTASTIC_PROBE_TWICE", "1".into())),
+        None => env.push((PROBE_TWICE, "1".into())),
     }
-    let outcome = testrun::run(probe.binary, probe.cwd, &[probe.name], &env, PROBE_TIME);
-    let text = std::fs::read_to_string(output).unwrap_or_default();
-    // A line cut off by the time limit has no end yet: it isn't counted.
-    let complete = text.rfind('\n').map_or("", |end| &text[..end]);
-    let lines = complete.lines().map(str::to_string).collect();
-    (lines, outcome.timed_out)
-}
-
-/// The first candidate the code answers today, where the mutant answers otherwise: another value,
-/// a panic, or, where its run ran out of time, nothing.
-fn first_difference(
-    candidates: &[Vec<i128>],
-    today: &[String],
-    mutated: &[String],
-    timed_out: bool,
-) -> Option<Suggestion> {
-    for (index, values) in candidates.iter().enumerate() {
-        let Some(value) = today.get(index).and_then(|line| line.strip_prefix("r ")) else {
-            continue;
-        };
-        let with_mutant = match mutated.get(index).map(String::as_str) {
-            Some("p") => "panics".to_string(),
-            Some(line) => match line.strip_prefix("r ") {
-                Some(other) if other != value => other.to_string(),
-                _ => continue,
-            },
-            None if timed_out => "doesn't return".to_string(),
-            None => return None,
-        };
-        return Some(Suggestion {
-            values: values.clone(),
-            today: value.to_string(),
-            mutated: with_mutant,
-            built_by: None,
-        });
-    }
-    None
+    testrun::run(probe.binary, probe.cwd, &[probe.name], &env, PROBE_TIME).timed_out
 }
 
 /// The test to paste for `suggestion`, in the module beside the function's tests (`file` is the
@@ -475,38 +374,6 @@ fn joined(scope: &str, name: &str) -> String {
     } else {
         format!("{scope}::{name}")
     }
-}
-
-/// The literal a condition compares a parameter with: `total` and 100 in `total >= 100`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Edge {
-    pub parameter: String,
-    pub value: i128,
-}
-
-/// The edge a condition's mutant compares, from its operator and operands; none for another
-/// mutant, whose operands (`amount * 10`) have no edge.
-pub fn edge(operator: &str, operands: &[String]) -> Option<Edge> {
-    let condition = [
-        crate::sites::BOUNDARY,
-        crate::sites::COMPARISON,
-        crate::sites::OTHER_COMPARISON,
-        crate::sites::REMOVE_CONDITIONAL,
-    ]
-    .contains(&operator);
-    let [left, right] = operands else {
-        return None;
-    };
-    let literal = |text: &str| crate::sites::integer_literal(text).map(|(value, _)| value);
-    let (parameter, value) = match (literal(left), literal(right)) {
-        (None, Some(value)) => (left, value),
-        (Some(value), None) => (right, value),
-        _ => return None,
-    };
-    condition.then(|| Edge {
-        parameter: parameter.clone(),
-        value,
-    })
 }
 
 /// The name of a call of one argument, said by where its value sits rather than the value, which
@@ -872,54 +739,6 @@ mod tests {
         assert_eq!(
             unbuilt.meaning,
             "free_from (Delivery's field, set when it's made)"
-        );
-    }
-
-    #[test]
-    fn a_generator_s_values_come_after_the_small_numbers() {
-        let many = BTreeMap::from([("a".to_string(), (-500..-400).collect::<Vec<i128>>())]);
-        let found = candidates(&["i64"], &[], &many);
-        assert_eq!(found[..3], [vec![0], vec![1], vec![2]]);
-        let few = BTreeMap::from([("a".to_string(), vec![-450, 7])]);
-        assert_eq!(candidates(&["i64"], &[], &few)[0], [-450]);
-    }
-
-    #[test]
-    fn candidates_start_near_the_change_and_fit_their_types() {
-        let inputs = BTreeMap::from([("total".to_string(), vec![50, 250])]);
-        let found = candidates(&["u32"], &[100], &inputs);
-        let firsts: Vec<i128> = found.iter().map(|values| values[0]).collect();
-        assert_eq!(firsts, [100, 99, 101, 50, 250, 0, 1, 2, 3, 10]);
-        let pairs = candidates(&["i8", "i8"], &[], &BTreeMap::new());
-        assert_eq!(pairs[..3], [vec![0, 0], vec![0, 1], vec![0, 2]]);
-        assert_eq!(pairs.len(), 36);
-        assert_eq!(constants("if days_late <= 0x7 && x > 12u8 {"), [7, 12]);
-    }
-
-    #[test]
-    fn the_first_input_answered_two_ways_is_kept() {
-        let candidates = vec![vec![1], vec![7], vec![8]];
-        let today: Vec<String> = ["r 0", "r 0", "r 2"].map(String::from).to_vec();
-        let mutated: Vec<String> = ["r 0", "r 5"].map(String::from).to_vec();
-        assert_eq!(
-            first_difference(&candidates, &today, &mutated, false),
-            Some(Suggestion {
-                values: vec![7],
-                today: "0".into(),
-                mutated: "5".into(),
-                built_by: None,
-            })
-        );
-        let stuck: Vec<String> = ["r 0"].map(String::from).to_vec();
-        assert_eq!(
-            first_difference(&candidates, &today, &stuck, true).map(|s| s.mutated),
-            Some("doesn't return".into())
-        );
-        assert_eq!(first_difference(&candidates, &today, &stuck, false), None);
-        let panicked: Vec<String> = ["p"].map(String::from).to_vec();
-        assert_eq!(
-            first_difference(&candidates, &today, &panicked, false).map(|s| s.mutated),
-            Some("panics".into())
         );
     }
 
