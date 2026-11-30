@@ -42,13 +42,11 @@ mod threads;
 pub mod twins;
 mod unsigned;
 
-/// The operators, by the ids the Java edition uses; the boundary's is the core's, as a card leads
-/// with one.
-pub use mutastic_core::sites::BOUNDARY;
-pub const REMOVE_CONDITIONAL: &str = "mutastic/remove-conditional";
+/// The operators, by the ids the Java edition uses; the boundary's and the conditions' are the
+/// core's, as a card leads with one and a suggested test reads an edge from them.
+pub use mutastic_core::sites::{BOUNDARY, COMPARISON, OTHER_COMPARISON, REMOVE_CONDITIONAL};
 pub const LOGICAL_CONNECTOR: &str = "mutastic/logical-connector";
 pub const MATH: &str = "mutastic/math";
-pub const OTHER_COMPARISON: &str = "mutastic/other-comparison";
 pub const OTHER_ARITHMETIC: &str = "mutastic/other-arithmetic";
 pub const RETURN_VALUE: &str = "mutastic/return-value";
 pub const REMOVE_VOID_CALL: &str = "mutastic/remove-void-call";
@@ -59,7 +57,6 @@ pub const SWAP_STRING: &str = "library/swap-string";
 pub const SWAP_MATH: &str = "library/swap-math";
 pub const SWAP_MATCH: &str = "stream/swap-match";
 pub const REMOVE_STAGE: &str = "stream/remove-stage";
-pub const COMPARISON: &str = "mutastic/comparison";
 pub const REMOVE_NEGATION: &str = "mutastic/remove-negation";
 pub const REMOVE_STRUCT_FIELD: &str = "mutastic/remove-struct-field";
 pub const NULL_PARAMETER: &str = "mutastic/null-parameter";
