@@ -7,6 +7,11 @@
 //! Of those installed, the newest of this mutastic's major and minor version runs, as the editions
 //! release each minor together; with none of it, the newest installed.
 //!
+//! With neither, and a release published for this machine, it's fetched the first time, as the Java
+//! edition is: `mutastic-swift-<version>-<target>.tar.gz` from the Swift edition's releases,
+//! checked against the release's `SHA256SUMS` when it has one, and kept, its top directory's
+//! contents, `mutastic-swift` and `synsites` side by side, in `swift-<version>/`.
+//!
 //! [`java`]: crate::java
 
 #![expect(clippy::disallowed_methods, reason = "starts the Swift edition")]
@@ -23,6 +28,38 @@ pub const PLANNED: &str = "1.5";
 /// The variable naming a Swift edition's command to run.
 pub const ENGINE: &str = "MUTASTIC_SWIFT_ENGINE";
 
+/// Where the Swift edition's releases are, unless `MUTASTIC_SWIFT_RELEASES` says.
+pub const RELEASES: &str = "https://github.com/mutastic/mutastic-swift/releases";
+
+/// The Swift edition, as releases are kept: `swift-<version>/` in mutastic's home.
+const SHELF: crate::java::Shelf = crate::java::Shelf {
+    edition: "Swift edition",
+    seen: ".swift-releases",
+    kept,
+};
+
+/// The machine a Swift edition is released for, by the name its archive has: the Rust target its
+/// release is built on. On Linux that's glibc's, whichever libc this mutastic was built for, as
+/// the site finder carries the Swift runtime in it.
+fn target() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => Some("x86_64-unknown-linux-gnu"),
+        ("linux", "aarch64") => Some("aarch64-unknown-linux-gnu"),
+        ("macos", "aarch64") => Some("aarch64-apple-darwin"),
+        ("macos", "x86_64") => Some("x86_64-apple-darwin"),
+        _ => None,
+    }
+}
+
+fn releases() -> String {
+    std::env::var("MUTASTIC_SWIFT_RELEASES")
+        .ok()
+        .filter(|base| !base.is_empty())
+        .unwrap_or_else(|| RELEASES.to_string())
+        .trim_end_matches('/')
+        .to_string()
+}
+
 /// Whether there's a Swift edition to run: one `MUTASTIC_SWIFT_ENGINE` names, or one installed.
 pub fn present() -> bool {
     std::env::var_os(ENGINE).is_some_and(|given| !given.is_empty()) || installed().is_some()
@@ -33,7 +70,10 @@ pub fn present() -> bool {
 /// `route` found.
 pub fn engine(route: &Route) -> Result<PathBuf, Failure> {
     let Some(given) = std::env::var_os(ENGINE).filter(|given| !given.is_empty()) else {
-        return installed().ok_or_else(|| Code::SwiftEdition.with(unreleased(route)));
+        if let Some(installed) = installed() {
+            return Ok(installed);
+        }
+        return fetched(route);
     };
     let given = PathBuf::from(given);
     if given.is_file() {
@@ -52,6 +92,94 @@ pub fn installed() -> Option<PathBuf> {
     let home = crate::java::home().ok()?;
     let version = chosen(env!("CARGO_PKG_VERSION"), &kept(&home))?;
     Some(command(&home, &version))
+}
+
+/// The Swift edition fetched now: the release for this mutastic, from 1.0.0 the newest of its
+/// major and minor version, else the latest. With no release to fetch, the refusal that says the
+/// Swift edition isn't out, as before one was published; with one that can't be fetched or kept,
+/// why.
+fn fetched(route: &Route) -> Result<PathBuf, Failure> {
+    let refused = |said: String| Code::SwiftEdition.with(said);
+    let home = crate::java::home().map_err(refused)?;
+    let releases = releases();
+    let own = env!("CARGO_PKG_VERSION");
+    let version = if crate::java::line(own).is_some() {
+        crate::java::matched(&home, &SHELF, &releases, own, crate::java::now(), || {
+            crate::java::published(&releases, &SHELF)
+        })
+    } else {
+        crate::java::latest(&releases, &SHELF)
+    };
+    let Ok(version) = version else {
+        return Err(refused(unreleased(route)));
+    };
+    let Some(target) = target() else {
+        return Err(refused(format!(
+            "no Swift edition is published for this machine ({} on {}): the Swift edition runs on \
+             macOS and Linux",
+            std::env::consts::ARCH,
+            std::env::consts::OS
+        )));
+    };
+    fetch(&home, (&version, target), &releases).map_err(refused)?;
+    Ok(command(&home, &version))
+}
+
+/// Downloads, checks and unpacks the Swift edition `version` for `target` into `home`.
+fn fetch(home: &Path, (version, target): (&str, &str), releases: &str) -> Result<(), String> {
+    stderr_line!(
+        "mutastic: this is a Swift project, so mutastic fetches its Swift edition, {version}, \
+         into {}: once",
+        home.display()
+    );
+    let work = home.join(format!(".fetching-swift-{}", std::process::id()));
+    std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
+    let kept = unpack(&work, home, (version, target), releases);
+    std::fs::remove_dir_all(&work).ok();
+    kept
+}
+
+fn unpack(
+    work: &Path,
+    home: &Path,
+    (version, target): (&str, &str),
+    releases: &str,
+) -> Result<(), String> {
+    let top = format!("mutastic-swift-{version}-{target}");
+    let name = format!("{top}.tar.gz");
+    let tar = work.join(&name);
+    if !crate::java::download(
+        &format!("{releases}/download/v{version}/{name}"),
+        &tar,
+        &SHELF,
+    )? {
+        return Err(format!(
+            "no Swift edition {version} is published for {target} at {releases}"
+        ));
+    }
+    crate::java::verify(&tar, (&name, version), releases, &SHELF)?;
+    // Unpacked from inside `work`, by the archive's bare name, as the Java edition's is.
+    let unpacked = Command::new("tar")
+        .arg("-xzf")
+        .arg(&name)
+        .current_dir(work)
+        .status()
+        .map_err(|_| "fetching the Swift edition needs tar, which isn't on the PATH".to_string())?;
+    let release = work.join(&top);
+    if !unpacked.success() || !release.join(COMMAND).is_file() {
+        return Err(format!(
+            "the Swift edition's download, {name}, had no mutastic-swift command in it"
+        ));
+    }
+    let destination = home.join(format!("swift-{version}"));
+    // Another run may have kept it meanwhile: theirs is as good.
+    if std::fs::rename(&release, &destination).is_err() && !command(home, version).is_file() {
+        return Err(format!(
+            "couldn't keep the Swift edition in {}",
+            destination.display()
+        ));
+    }
+    Ok(())
 }
 
 /// The command of the Swift edition `version` installed in `home`.

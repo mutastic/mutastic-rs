@@ -128,8 +128,12 @@ To try a Swift edition built from its source, install it with `just install` in 
 which puts it in `~/.mutastic/swift-<version>/`. `mutastic` in a Swift package or an Xcode project
 then runs it, with no setting: the newest installed of this `mutastic`'s minor version, or else the
 newest. It hands it the command exactly as it was typed, without `--edition`, as it does the Java
-edition, and its output and exit status are the command's. Nothing is fetched. To run another, name
-its `mutastic-swift` in `MUTASTIC_SWIFT_ENGINE`:
+edition, and its output and exit status are the command's. With none installed, once the Swift
+edition is released, it's fetched the first time, as the Java edition is: the release for this
+machine, `mutastic-swift-<version>-<target>.tar.gz`, from GitHub's releases of
+`mutastic/mutastic-swift` (`MUTASTIC_SWIFT_RELEASES` for a mirror, serving `releases.atom` beside
+them), checked against its `SHA256SUMS` and kept in `~/.mutastic/swift-<version>/`, with its site
+finder beside it. To run another, name its `mutastic-swift` in `MUTASTIC_SWIFT_ENGINE`:
 
 ```sh
 MUTASTIC_SWIFT_ENGINE=~/Code/mutastic-swift/target/release/mutastic-swift mutastic run

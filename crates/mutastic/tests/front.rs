@@ -59,6 +59,11 @@ fn mutastic(dir: &Path, args: &[&str]) -> Command {
         .env_remove("MUTASTIC_VERSION")
         .env_remove("MUTASTIC_JAVA_RELEASES")
         .env_remove("MUTASTIC_JAVA_HOME")
+        // No Swift edition is published here: a Swift project is refused, not fetched from GitHub.
+        .env(
+            "MUTASTIC_SWIFT_RELEASES",
+            format!("file://{}", dir.join("no-releases").display()),
+        )
         .env("MUTASTIC_HOME", dir.join("home"))
         .env("NO_COLOR", "1");
     command
@@ -660,6 +665,117 @@ fn a_swift_project_is_refused_until_a_swift_edition_is_named_or_installed() {
     assert_eq!(
         recorded(&record).unwrap(),
         ["gate", "open", ".", "--hook=claude"]
+    );
+}
+
+/// The Swift edition's release for this machine, `mutastic-swift-<version>-<target>.tar.gz`, as
+/// GitHub serves it under `download/v<version>/`, with a feed naming it and its checksum.
+fn publish_swift(root: &Path, version: &str, target: &str) -> String {
+    let releases = root.join("swift-releases");
+    let top = format!("mutastic-swift-{version}-{target}");
+    let stage = root.join("swift-stage");
+    executable(&stage.join(&top).join("mutastic-swift"), ENGINE);
+    write(&stage.join(&top).join("synsites"), "");
+    let at = releases.join(format!("download/v{version}"));
+    std::fs::create_dir_all(&at).unwrap();
+    let name = format!("{top}.tar.gz");
+    let packed = Command::new("tar")
+        .arg("-czf")
+        .arg(at.join(&name))
+        .arg("-C")
+        .arg(&stage)
+        .arg(&top)
+        .status()
+        .unwrap();
+    assert!(packed.success());
+    std::fs::remove_dir_all(&stage).unwrap();
+    let digest = sha2::Sha256::digest(std::fs::read(at.join(&name)).unwrap());
+    let sum: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    write(&at.join("SHA256SUMS"), &format!("{sum}  {name}\n"));
+    write(
+        &root.join("swift-releases.atom"),
+        &format!(
+            "<link href=\"https://github.com/mutastic/mutastic-swift/releases/tag/v{version}\"/>"
+        ),
+    );
+    format!("file://{}", releases.display())
+}
+
+/// This machine's Swift release target, as the Swift edition's archives are named.
+fn swift_target() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => Some("x86_64-unknown-linux-gnu"),
+        ("linux", "aarch64") => Some("aarch64-unknown-linux-gnu"),
+        ("macos", "aarch64") => Some("aarch64-apple-darwin"),
+        ("macos", "x86_64") => Some("x86_64-apple-darwin"),
+        _ => None,
+    }
+}
+
+/// In a Swift project with no Swift edition named or installed, a release published for this
+/// machine is fetched the first time, checked against its SHA256SUMS, and kept in `swift-<version>/`
+/// with the site finder beside it; the next run fetches nothing. A release with no archive for
+/// this machine says so.
+#[cfg(unix)]
+#[test]
+fn the_swift_edition_is_fetched_once_checked_and_kept() {
+    let target = swift_target().expect("a Unix this test runs on has a Swift edition target");
+    let root = scratch("swift-fetch");
+    let package = root.join("shop");
+    write(
+        &package.join("Package.swift"),
+        "// swift-tools-version:6.0\n",
+    );
+    let version = format!(
+        "{}.{}.9",
+        env!("CARGO_PKG_VERSION_MAJOR"),
+        env!("CARGO_PKG_VERSION_MINOR")
+    );
+    let releases = publish_swift(&root, &version, target);
+    let record = package.join("record");
+    let run = || {
+        output_of(
+            mutastic(&package, &["run", "--threshold=70"])
+                .env_remove("MUTASTIC_SWIFT_ENGINE")
+                .env("MUTASTIC_SWIFT_RELEASES", &releases)
+                .env("RECORD", &record),
+        )
+    };
+    let first = run();
+    assert_eq!(first.status.code(), Some(0), "{}", said(&first));
+    assert_eq!(recorded(&record).unwrap(), ["run", "--threshold=70"]);
+    assert!(
+        text(&first.stderr).contains(&format!("fetches its Swift edition, {version}")),
+        "{}",
+        said(&first)
+    );
+    let kept = package.join(format!("home/swift-{version}"));
+    assert!(kept.join("mutastic-swift").is_file());
+    assert!(kept.join("synsites").is_file());
+
+    std::fs::remove_dir_all(root.join(format!("swift-releases/download/v{version}"))).unwrap();
+    std::fs::remove_file(&record).unwrap();
+    let again = run();
+    assert_eq!(again.status.code(), Some(0), "{}", said(&again));
+    assert_eq!(text(&again.stderr), "");
+    assert_eq!(recorded(&record).unwrap(), ["run", "--threshold=70"]);
+
+    // A release with no archive for this machine says so.
+    let other = root.join("other");
+    write(&other.join("Package.swift"), "// swift-tools-version:6.0\n");
+    let elsewhere = publish_swift(&root, &version, "riscv64gc-unknown-linux-gnu");
+    let missing = output_of(
+        mutastic(&other, &["run"])
+            .env_remove("MUTASTIC_SWIFT_ENGINE")
+            .env("MUTASTIC_SWIFT_RELEASES", &elsewhere),
+    );
+    assert_eq!(missing.status.code(), Some(2), "{}", said(&missing));
+    assert!(
+        text(&missing.stderr).contains(&format!(
+            "no Swift edition {version} is published for {target}"
+        )),
+        "{}",
+        said(&missing)
     );
 }
 
