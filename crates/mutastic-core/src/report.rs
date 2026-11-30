@@ -3511,6 +3511,9 @@ fn mutant_event<E: Reporting>(view: &View<E>, result: &MutantResult) -> Value {
     }
     event["testsRun"] = json!(result.tests_run);
     event["durationMs"] = json!(result.took.as_millis() as u64);
+    if let Some(limit) = result.limit.filter(|_| result.status == Status::Timeout) {
+        event["limitMs"] = json!(limit.as_millis() as u64);
+    }
     if missed {
         event["doneWhen"] = json!(format!("{} passes", view.command("verify", &mutant.id)));
         event["reproduce"] = json!(view.command("run", &mutant.id));
@@ -4103,6 +4106,7 @@ mod tests {
             false_catch_by: None,
             flaky_catch_by: None,
             tests_run: 0,
+            limit: None,
             took: std::time::Duration::ZERO,
             inputs: BTreeMap::new(),
             suggestion: None,

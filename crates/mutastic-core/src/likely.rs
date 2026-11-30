@@ -204,6 +204,7 @@ mod tests {
             false_catch_by: None,
             flaky_catch_by: None,
             tests_run: 1,
+            limit: None,
             took: Duration::ZERO,
             inputs: BTreeMap::new(),
             suggestion: None,

@@ -431,6 +431,10 @@
           "$ref": "#/$defs/count",
           "description": "How long the mutant took, in milliseconds."
         },
+        "limitMs": {
+          "$ref": "#/$defs/count",
+          "description": "A timed-out mutant's time limit, in milliseconds: what its tests were stopped at, the group's, a test's own when they ran one at a time, or what was left under the ceiling. Beside durationMs, it tells a mutant stopped at its limit from one whose run went on far past it. Only when status is Timeout."
+        },
         "doneWhen": {
           "type": "string",
           "description": "The command that proves a fix: `mutastic verify m855c8e3c samples/pricing passes`. Only for a missed mutant."

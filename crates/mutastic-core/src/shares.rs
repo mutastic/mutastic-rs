@@ -718,6 +718,7 @@ fn result_of(index: usize, event: &Value) -> Option<MutantResult> {
         false_catch_by: text("falseCatchBy"),
         flaky_catch_by: text("flakyCatchBy"),
         tests_run: event["testsRun"].as_u64().unwrap_or(0) as usize,
+        limit: None,
         took: Duration::from_millis(event["durationMs"].as_u64().unwrap_or(0)),
         inputs: event["inputs"]
             .as_object()

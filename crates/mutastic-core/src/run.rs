@@ -43,6 +43,8 @@ pub struct MutantResult {
     /// (decision 27). `false_catch_by` instead when the test failed on its own.
     pub flaky_catch_by: Option<String>,
     pub tests_run: usize,
+    /// A timed-out mutant's time limit: what its tests were stopped at.
+    pub limit: Option<Duration>,
     pub took: Duration,
     /// The whole numbers its function was called with, by parameter.
     pub inputs: BTreeMap<String, Vec<i128>>,
