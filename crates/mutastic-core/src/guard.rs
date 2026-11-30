@@ -44,6 +44,15 @@ pub trait Runs {
     /// Whether `test` fails on its own on the code as it is. Running out of time isn't evidence
     /// that it does, as load can do that, and nor is a process that couldn't start.
     fn fails_alone(&self, test: &str) -> bool;
+    /// Of `tests`, those that fail on their own, as [`Runs::fails_alone`] says of each: one after
+    /// another unless the runs can go side by side.
+    fn failing_alone(&self, tests: &[String]) -> BTreeSet<String> {
+        tests
+            .iter()
+            .filter(|test| self.fails_alone(test))
+            .cloned()
+            .collect()
+    }
     /// The mutants at `indexes` of `results` run again with the tests in `left_out` left out of
     /// coverage, so none of them runs again: their new results, in the same order.
     fn run_again(
@@ -65,10 +74,7 @@ pub fn check(results: &mut [MutantResult], runs: &impl Runs) -> Guarded {
             break;
         }
         checked.extend(to_check.iter().cloned());
-        let failing: BTreeSet<String> = to_check
-            .into_iter()
-            .filter(|test| runs.fails_alone(test))
-            .collect();
+        let failing = runs.failing_alone(&to_check);
         if failing.is_empty() {
             break;
         }
