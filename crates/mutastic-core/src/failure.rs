@@ -63,6 +63,9 @@ pub enum Code {
     ResolveFailed,
     /// A module that builds only for Apple platforms, run on Linux.
     AppleOnlyOnLinux,
+    /// No build tool the edition can use: none on the `PATH`, or one older than it takes. The
+    /// contract's generic name; the Rust edition's own is [`Code::NoCargo`].
+    NoBuildTool,
 }
 
 impl Code {
@@ -112,6 +115,11 @@ impl Code {
         Code::AppleOnlyOnLinux,
     ];
 
+    /// The contract's codes the Rust edition names otherwise (decision 12), as the other editions
+    /// raise them: `no-build-tool`, which is Rust's `no-cargo`. Not in [`Code::ALL`] or on the Rust
+    /// edition's errors page.
+    pub const SHARED: &[Code] = &[Code::NoBuildTool];
+
     /// As the event and the errors page write it: `no-directory`.
     pub fn name(self) -> &'static str {
         match self {
@@ -152,6 +160,7 @@ impl Code {
             Code::RunnerFailed => "runner-failed",
             Code::ResolveFailed => "resolve-failed",
             Code::AppleOnlyOnLinux => "apple-only-on-linux",
+            Code::NoBuildTool => "no-build-tool",
         }
     }
 
@@ -398,12 +407,22 @@ mod tests {
         let mut names: Vec<&str> = Code::ALL
             .iter()
             .chain(Code::XCODE)
+            .chain(Code::SHARED)
             .map(|code| code.name())
             .collect();
         let all = names.len();
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), all);
+    }
+
+    #[test]
+    fn the_shared_codes_are_the_contracts_generic_names_and_exit_2() {
+        let given: Vec<(&str, u8)> = Code::SHARED
+            .iter()
+            .map(|code| (code.name(), code.exit()))
+            .collect();
+        assert_eq!(given, [("no-build-tool", 2)]);
     }
 
     #[test]
