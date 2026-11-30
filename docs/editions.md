@@ -85,8 +85,8 @@ export MUTASTIC_JAVA_HOME=/path/to/jdk-25
 
 It keeps each release of the Java edition in `~/.mutastic/mutastic-<version>`, as the Java
 edition's own installer does, so a release installed that way is used as it is. A download is
-checked against its release's `SHA256SUMS` before it's kept, and one that doesn't match is
-refused.
+checked against its release's `SHA256SUMS` before it's kept, and one that doesn't match, or a
+release with no `SHA256SUMS`, is refused.
 
 Without a version asked for, mutastic uses the newest Java edition of its own major and minor
 version. From 1.0.0 the two editions release each minor version together, and either may ship a
