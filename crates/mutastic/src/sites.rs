@@ -34,6 +34,7 @@ mod guarded;
 mod logged;
 mod nonzero;
 mod operators;
+mod output_fns;
 mod profile;
 mod rollback;
 mod stronger;
@@ -341,6 +342,8 @@ struct Facts {
     structs: guarded::Structs,
     /// Whether the crate reads a thread's name, so that names mean something in it.
     reads_thread_names: bool,
+    /// The crate's functions that only write output.
+    output_fns: output_fns::OutputFns,
 }
 
 impl Facts {
@@ -436,6 +439,8 @@ impl Facts {
                 }
             }
         }
+        let trees: Vec<&SourceFile> = files.iter().map(|parsed| &parsed.tree).collect();
+        facts.output_fns = output_fns::OutputFns::of(&trees);
         facts
     }
 }
@@ -1574,7 +1579,8 @@ impl Finder<'_> {
                 threads::reason(operator, node, &replacement, self.facts.reads_thread_names)
             })
             .or_else(|| arid_sites::reason(operator, node))
-            .or_else(|| logged::reason(operator, node));
+            .or_else(|| logged::reason(operator, node))
+            .or_else(|| self.facts.output_fns.reason(node).map(str::to_string));
         let answers = unsigned::answers_key(node, &change);
         let mut mutant = Mutant {
             ordinal,

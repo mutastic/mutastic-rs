@@ -176,6 +176,11 @@ counter while mutants run, the report files, `explain`, `ignore` and `--since`. 
   to a logger, inline or through a local, by its uses on every path. And a statement
   that only checks a value it's given, `x.unwrap();` or `x.expect("..");`, where the Java edition
   skips a removed `Objects.requireNonNull(x);`.
+  Both editions skip a call to the code's own function that only writes output, `log_saved(id);`
+  whose body is only `println!`, and a change to a value only it's given: this edition decides it
+  from the source, a function known by its name and the type its inherent impl is for, never a
+  trait's method, where the Java edition decides it from the bytecode, by the method the call
+  can only run.
   Both editions skip a sleep removed (`thread::sleep`, an awaited tokio `sleep`), the number that
   only sets how long it waits, the number that only sizes a collection (`with_capacity`,
   `reserve`), and an error's or a failed check's text (`Err`, `context`, `expect`). Both count a
