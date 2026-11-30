@@ -127,6 +127,13 @@ pub fn version() -> Option<(String, PathBuf)> {
 /// why.
 fn fetched(route: &Route) -> Result<PathBuf, Failure> {
     let refused = |said: String| Code::SwiftEdition.with(said);
+    // Asked first: on a machine no release is built for, nothing is fetched or even looked up.
+    let Some(target) = target() else {
+        return Err(refused(elsewhere(
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+        )));
+    };
     let home = crate::java::home().map_err(refused)?;
     let releases = releases();
     let own = env!("CARGO_PKG_VERSION");
@@ -140,16 +147,28 @@ fn fetched(route: &Route) -> Result<PathBuf, Failure> {
     let Ok(version) = version else {
         return Err(refused(unreleased(route)));
     };
-    let Some(target) = target() else {
-        return Err(refused(format!(
-            "no Swift edition is published for this machine ({} on {}): the Swift edition runs on \
-             macOS and Linux",
-            std::env::consts::ARCH,
-            std::env::consts::OS
-        )));
-    };
     fetch(&home, (&version, target), &releases).map_err(refused)?;
     Ok(command(&home, &version))
+}
+
+/// What a Swift project on `os`, a machine no Swift edition is released for, is told: where the
+/// Swift edition runs, and on Windows how to run it from there.
+fn elsewhere(os: &str, arch: &str) -> String {
+    let here = match os {
+        "windows" => "Windows",
+        other => other,
+    };
+    let said = format!(
+        "the Swift edition tests Swift projects on macOS and Linux, and this is {here} ({arch})"
+    );
+    if os == "windows" {
+        format!(
+            "{said}.\nOn Windows, run it in WSL, which is Linux, with Swift and mutastic \
+             installed there:\n  wsl mutastic run"
+        )
+    } else {
+        format!("{said}: no Swift edition is released for it")
+    }
 }
 
 /// Downloads, checks and unpacks the Swift edition `version` for `target` into `home`.
@@ -337,6 +356,17 @@ mod tests {
         let workspace = unreleased(&route(Some("/w/App"), Some(".xcworkspace")));
         assert!(workspace.starts_with("App is an Xcode workspace, and the"));
         assert!(unreleased(&route(None, None)).starts_with("the Swift edition isn't released yet"));
+    }
+
+    #[test]
+    fn windows_is_told_where_the_swift_edition_runs_and_how_to_run_it_there() {
+        assert_eq!(
+            elsewhere("windows", "x86_64"),
+            "the Swift edition tests Swift projects on macOS and Linux, and this is Windows \
+             (x86_64).\nOn Windows, run it in WSL, which is Linux, with Swift and mutastic \
+             installed there:\n  wsl mutastic run"
+        );
+        assert!(elsewhere("freebsd", "x86_64").ends_with(": no Swift edition is released for it"));
     }
 
     #[test]
