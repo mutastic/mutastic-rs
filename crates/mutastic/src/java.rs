@@ -82,7 +82,7 @@ fn wanted() -> Option<String> {
 /// The major and minor version this mutastic, `own`, matches the Java edition by: from 1.0.0 the
 /// editions release each minor version together, and either may ship a patch alone. Before 1.0.0
 /// their versions don't match, and there's none.
-fn line(own: &str) -> Option<(u64, u64)> {
+pub fn line(own: &str) -> Option<(u64, u64)> {
     release_numbers(own)
         .filter(|(major, _, _)| *major >= 1)
         .map(|(major, minor, _)| (major, minor))
@@ -102,13 +102,31 @@ pub fn newest_patch<'a>(
         .map(|(_, version)| version.clone())
 }
 
+/// An edition kept in mutastic's home and fetched from its releases: what it's called, where the
+/// releases seen are written down, and which of it are kept.
+pub struct Shelf {
+    /// `Java edition`, as a sentence names it after `the`.
+    pub edition: &'static str,
+    /// The file in mutastic's home the releases last seen are written to.
+    pub seen: &'static str,
+    /// The versions of it kept in a home.
+    pub kept: fn(&Path) -> Vec<String>,
+}
+
+/// The Java edition's: `mutastic-<version>/` in mutastic's home.
+pub const JAVA_EDITION: Shelf = Shelf {
+    edition: "Java edition",
+    seen: ".java-releases",
+    kept,
+};
+
 /// How long a look at the releases is trusted before mutastic looks again: a day.
 const DAY: u64 = 24 * 60 * 60;
 
 /// The releases mutastic last saw at `source`, kept in `home`, and whether that was within a day
 /// of `now` (in seconds since the epoch). Seen at another source, they count for nothing.
-fn seen(home: &Path, source: &str, now: u64) -> (Vec<String>, bool) {
-    let Ok(text) = std::fs::read_to_string(home.join(SEEN)) else {
+fn seen(home: &Path, shelf: &Shelf, source: &str, now: u64) -> (Vec<String>, bool) {
+    let Ok(text) = std::fs::read_to_string(home.join(shelf.seen)) else {
         return (Vec::new(), false);
     };
     let mut lines = text.lines();
@@ -125,36 +143,34 @@ fn seen(home: &Path, source: &str, now: u64) -> (Vec<String>, bool) {
     }
 }
 
-/// Where the releases mutastic last saw are written down, in its home.
-const SEEN: &str = ".java-releases";
-
 /// Writes down the releases seen at `source` at `now`. Failing to is no reason to stop.
-fn remember(home: &Path, source: &str, now: u64, releases: &[String]) {
+fn remember(home: &Path, shelf: &Shelf, source: &str, now: u64, releases: &[String]) {
     let mut text = format!("checked {now}\nfrom {source}\n");
     for release in releases {
         text.push_str(release);
         text.push('\n');
     }
-    let partial = home.join(format!("{SEEN}-{}", std::process::id()));
+    let partial = home.join(format!("{}-{}", shelf.seen, std::process::id()));
     if std::fs::create_dir_all(home).is_ok() && std::fs::write(&partial, text).is_ok() {
-        std::fs::rename(&partial, home.join(SEEN)).ok();
+        std::fs::rename(&partial, home.join(shelf.seen)).ok();
     }
     std::fs::remove_file(partial).ok();
 }
 
-/// The Java edition's release for this mutastic, `own`, from 1.0.0: the newest of its major and
-/// minor version, kept in `home` or released at `source`. The releases are looked up, through
+/// The release of `shelf`'s edition for this mutastic, `own`, from 1.0.0: the newest of its major
+/// and minor version, kept in `home` or released at `source`. The releases are looked up, through
 /// `look`, only when the last look is over a day old or found nothing to run; when a look fails,
 /// what's kept is used.
-fn matched(
+pub fn matched(
     home: &Path,
+    shelf: &Shelf,
     source: &str,
     own: &str,
     now: u64,
     look: impl FnOnce() -> Option<Vec<String>>,
 ) -> Result<String, String> {
-    let kept = kept(home);
-    let (before, fresh) = seen(home, source, now);
+    let kept = (shelf.kept)(home);
+    let (before, fresh) = seen(home, shelf, source, now);
     let known = newest_patch(own, kept.iter().chain(&before));
     if let (true, Some(version)) = (fresh, &known) {
         return Ok(version.clone());
@@ -162,24 +178,26 @@ fn matched(
     let (major, minor) = line(own).unwrap_or_default();
     match look() {
         Some(released) => {
-            remember(home, source, now, &released);
+            remember(home, shelf, source, now, &released);
             newest_patch(own, kept.iter().chain(&released)).ok_or_else(|| {
                 format!(
-                    "mutastic {own} runs the Java edition {major}.{minor}.x, and there's no such \
-                     release at {source} yet: set MUTASTIC_VERSION to a release to use"
+                    "mutastic {own} runs the {} {major}.{minor}.x, and there's no such release at \
+                     {source} yet: set MUTASTIC_VERSION to a release to use",
+                    shelf.edition
                 )
             })
         }
         None => {
             // Don't look again on every run while the releases can't be reached.
             if known.is_some() {
-                remember(home, source, now, &before);
+                remember(home, shelf, source, now, &before);
             }
             known.ok_or_else(|| {
                 format!(
-                    "mutastic {own} runs the Java edition {major}.{minor}.x, and couldn't look up \
-                     its releases at {source}: check the connection, or set MUTASTIC_VERSION to a \
-                     release to use"
+                    "mutastic {own} runs the {} {major}.{minor}.x, and couldn't look up its \
+                     releases at {source}: check the connection, or set MUTASTIC_VERSION to a \
+                     release to use",
+                    shelf.edition
                 )
             })
         }
@@ -200,7 +218,7 @@ fn feed_versions(feed: &str) -> Vec<String> {
 
 /// The releases at `releases`, from its feed, `releases.atom`, newest first; or, without a feed,
 /// the latest release alone.
-fn published(releases: &str) -> Option<Vec<String>> {
+pub fn published(releases: &str, shelf: &Shelf) -> Option<Vec<String>> {
     let output = Command::new("curl")
         .args(["-fsSL", "--connect-timeout", "5", "--max-time", "20"])
         .arg(format!("{releases}.atom"))
@@ -210,10 +228,10 @@ fn published(releases: &str) -> Option<Vec<String>> {
     if output.status.success() && !found.is_empty() {
         return Some(found);
     }
-    latest(releases).ok().map(|version| vec![version])
+    latest(releases, shelf).ok().map(|version| vec![version])
 }
 
-fn now() -> u64 {
+pub fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|since| since.as_secs())
@@ -333,10 +351,12 @@ fn found_engine() -> Result<PathBuf, String> {
     let releases = releases();
     let version = match (wanted(), line(OWN)) {
         (Some(version), _) => version,
-        (None, Some(_)) => matched(&home, &releases, OWN, now(), || published(&releases))?,
+        (None, Some(_)) => matched(&home, &JAVA_EDITION, &releases, OWN, now(), || {
+            published(&releases, &JAVA_EDITION)
+        })?,
         (None, None) => match newest(&home) {
             Some(version) => version,
-            None => latest(&releases)?,
+            None => latest(&releases, &JAVA_EDITION)?,
         },
     };
     let command = launcher(&home, &version);
@@ -648,27 +668,40 @@ fn jdk() -> Result<PathBuf, String> {
 }
 
 /// The latest release's version, from where the releases' `latest` page redirects to.
-fn latest(releases: &str) -> Result<String, String> {
+pub fn latest(releases: &str, shelf: &Shelf) -> Result<String, String> {
     let output = Command::new("curl")
         .args(["-fsSLI", "-o", NULL_DEVICE, "-w", "%{url_effective}"])
         .arg(format!("{releases}/latest"))
         .output()
-        .map_err(|_| "fetching the Java edition needs curl, which isn't on the PATH".to_string())?;
+        .map_err(|_| needs("curl", shelf))?;
     let url = String::from_utf8_lossy(&output.stdout).into_owned();
     url.rsplit_once("/v")
         .map(|(_, version)| version.to_string())
         .filter(|version| output.status.success() && release_numbers(version).is_some())
-        .ok_or_else(|| format!("couldn't find the Java edition's latest release at {releases}"))
+        .ok_or_else(|| {
+            format!(
+                "couldn't find the {}'s latest release at {releases}",
+                shelf.edition
+            )
+        })
 }
 
-fn download(url: &str, to: &Path) -> Result<bool, String> {
+/// What a fetch of `shelf`'s edition says when `tool` isn't there.
+fn needs(tool: &str, shelf: &Shelf) -> String {
+    format!(
+        "fetching the {} needs {tool}, which isn't on the PATH",
+        shelf.edition
+    )
+}
+
+pub fn download(url: &str, to: &Path, shelf: &Shelf) -> Result<bool, String> {
     Command::new("curl")
         .args(["-fsSL", "-o"])
         .arg(to)
         .arg(url)
         .status()
         .map(|status| status.success())
-        .map_err(|_| "fetching the Java edition needs curl, which isn't on the PATH".to_string())
+        .map_err(|_| needs("curl", shelf))
 }
 
 fn sha256(file: &Path) -> Result<String, String> {
@@ -690,9 +723,18 @@ pub fn listed(sums: &str, name: &str) -> Option<String> {
 
 /// Checks a download against its release's `SHA256SUMS`, when the release has one: releases
 /// before 0.4.0 don't.
-fn verify(tar: &Path, name: &str, version: &str, releases: &str) -> Result<(), String> {
+pub fn verify(
+    tar: &Path,
+    (name, version): (&str, &str),
+    releases: &str,
+    shelf: &Shelf,
+) -> Result<(), String> {
     let sums = tar.with_file_name("SHA256SUMS");
-    if !download(&format!("{releases}/download/v{version}/SHA256SUMS"), &sums)? {
+    if !download(
+        &format!("{releases}/download/v{version}/SHA256SUMS"),
+        &sums,
+        shelf,
+    )? {
         stderr_line!("mutastic: this release has no checksums to check the download against");
         return Ok(());
     }
@@ -700,7 +742,8 @@ fn verify(tar: &Path, name: &str, version: &str, releases: &str) -> Result<(), S
     let expected = listed(&text, name).ok_or_else(|| format!("SHA256SUMS doesn't list {name}"))?;
     if sha256(tar)? != expected {
         return Err(format!(
-            "the Java edition's download doesn't match its checksum, so it wasn't kept: {name}"
+            "the {}'s download doesn't match its checksum, so it wasn't kept: {name}",
+            shelf.edition
         ));
     }
     Ok(())
@@ -723,12 +766,16 @@ fn fetch(home: &Path, version: &str, releases: &str) -> Result<(), String> {
 fn unpack(work: &Path, home: &Path, version: &str, releases: &str) -> Result<(), String> {
     let name = format!("mutastic-{version}.tar");
     let tar = work.join(&name);
-    if !download(&format!("{releases}/download/v{version}/{name}"), &tar)? {
+    if !download(
+        &format!("{releases}/download/v{version}/{name}"),
+        &tar,
+        &JAVA_EDITION,
+    )? {
         return Err(format!(
             "couldn't download the Java edition {version}: is it a release? ({releases})"
         ));
     }
-    verify(&tar, &name, version, releases)?;
+    verify(&tar, (&name, version), releases, &JAVA_EDITION)?;
     // Unpacked from inside `work`, by the archive's bare name: a tar given `C:\...` can take it
     // for a remote host, as Git Bash's does.
     let unpacked = Command::new("tar")
@@ -736,7 +783,7 @@ fn unpack(work: &Path, home: &Path, version: &str, releases: &str) -> Result<(),
         .arg(&name)
         .current_dir(work)
         .status()
-        .map_err(|_| "fetching the Java edition needs tar, which isn't on the PATH".to_string())?;
+        .map_err(|_| needs("tar", &JAVA_EDITION))?;
     let release = work.join(format!("mutastic-{version}"));
     if !unpacked.success() || !release.join("bin").join(LAUNCHER).is_file() {
         return Err(format!(
@@ -842,20 +889,29 @@ mod tests {
         };
         let day = 1_000_000;
         // The first run looks, and the newer patch is chosen over the one kept.
-        let first = matched(&home, source, "1.0.0", day, || {
+        let first = matched(&home, &JAVA_EDITION, source, "1.0.0", day, || {
             look(Some(&["1.0.2", "1.1.0"]))
         });
         assert_eq!((first.as_deref(), looks.get()), (Ok("1.0.2"), 1));
         // Within the day, what was seen counts, without looking.
-        let again = matched(&home, source, "1.0.4", day + DAY - 1, || {
+        let again = matched(&home, &JAVA_EDITION, source, "1.0.4", day + DAY - 1, || {
             look(Some(&["1.0.3"]))
         });
         assert_eq!((again.as_deref(), looks.get()), (Ok("1.0.2"), 1));
         // A day on, it looks again.
-        let next = matched(&home, source, "1.0.0", day + DAY, || look(Some(&["1.0.3"])));
+        let next = matched(&home, &JAVA_EDITION, source, "1.0.0", day + DAY, || {
+            look(Some(&["1.0.3"]))
+        });
         assert_eq!((next.as_deref(), looks.get()), (Ok("1.0.3"), 2));
         // Another source's releases don't count.
-        let mirror = matched(&home, "file:///mirror", "1.0.0", day + DAY, || look(None));
+        let mirror = matched(
+            &home,
+            &JAVA_EDITION,
+            "file:///mirror",
+            "1.0.0",
+            day + DAY,
+            || look(None),
+        );
         assert_eq!((mirror.as_deref(), looks.get()), (Ok("1.0.1"), 3));
         std::fs::remove_dir_all(home).ok();
     }
@@ -865,22 +921,26 @@ mod tests {
         let home = home_keeping("unmatched", &["1.0.1"]);
         let source = "https://example.com/releases";
         let day = 1_000_000;
-        remember(&home, source, day, &versions(&["1.0.1"]));
+        remember(&home, &JAVA_EDITION, source, day, &versions(&["1.0.1"]));
         // Seen today, but nothing of 1.1: it looks again rather than wait a day.
-        let looked = matched(&home, source, "1.1.0", day + 1, || {
+        let looked = matched(&home, &JAVA_EDITION, source, "1.1.0", day + 1, || {
             Some(versions(&["1.1.0"]))
         });
         assert_eq!(looked.as_deref(), Ok("1.1.0"));
-        let none = matched(&home, source, "1.2.0", day + 2, || {
+        let none = matched(&home, &JAVA_EDITION, source, "1.2.0", day + 2, || {
             Some(versions(&["1.1.0"]))
         });
         assert!(none
             .unwrap_err()
             .contains("runs the Java edition 1.2.x, and there's no such release"));
         // When the releases can't be reached, what's kept is used, and only that.
-        let offline = matched(&home, source, "1.0.0", day + 3 * DAY, || None);
+        let offline = matched(&home, &JAVA_EDITION, source, "1.0.0", day + 3 * DAY, || {
+            None
+        });
         assert_eq!(offline.as_deref(), Ok("1.0.1"));
-        let nothing = matched(&home, source, "1.3.0", day + 3 * DAY, || None);
+        let nothing = matched(&home, &JAVA_EDITION, source, "1.3.0", day + 3 * DAY, || {
+            None
+        });
         assert!(nothing
             .unwrap_err()
             .contains("couldn't look up its releases"));

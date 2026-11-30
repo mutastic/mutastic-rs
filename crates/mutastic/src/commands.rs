@@ -781,9 +781,15 @@ pub const ENVIRONMENT: &[Entry] = &[
         meaning: "A Swift edition's mutastic to run in a Swift project, such as one built from \
                   its source",
         detail: "Unless set, the Swift edition installed in `~/.mutastic/swift-<version>/`, by \
-                 `just install` in its checkout: the newest of this mutastic's minor version, or \
-                 else the newest. The Swift edition isn't released yet: with neither, a Swift \
+                 `just install` in its checkout or fetched from its releases: the newest of this \
+                 mutastic's minor version, or else the newest. With none installed, the release \
+                 for this machine is fetched the first time; with none published, a Swift \
                  package or Xcode project is refused.",
+    },
+    Entry {
+        name: "MUTASTIC_SWIFT_RELEASES",
+        meaning: "Where the Swift edition's releases are downloaded from, for a mirror",
+        detail: "GitHub's releases of `mutastic/mutastic-swift` unless set.",
     },
     Entry {
         name: "MUTASTIC_JAVA_HOME",
