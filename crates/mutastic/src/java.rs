@@ -89,7 +89,10 @@ fn line(own: &str) -> Option<(u64, u64)> {
 }
 
 /// The newest of `versions` in `own`'s major and minor version.
-fn newest_patch<'a>(own: &str, versions: impl IntoIterator<Item = &'a String>) -> Option<String> {
+pub fn newest_patch<'a>(
+    own: &str,
+    versions: impl IntoIterator<Item = &'a String>,
+) -> Option<String> {
     let (major, minor) = line(own)?;
     versions
         .into_iter()
@@ -221,7 +224,7 @@ fn now() -> u64 {
 const OWN: &str = env!("CARGO_PKG_VERSION");
 
 /// A release's version, `0.5.0`, as numbers to compare: only plain releases, never a snapshot.
-fn release_numbers(version: &str) -> Option<(u64, u64, u64)> {
+pub fn release_numbers(version: &str) -> Option<(u64, u64, u64)> {
     let mut parts = version.split('.').map(|part| {
         (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
             .then(|| part.parse::<u64>().ok())

@@ -535,10 +535,10 @@ fn the_installer_checks_the_native_command_and_links_it() {
 }
 
 /// A Swift package or an Xcode project is the Swift edition's, which isn't released: refused with
-/// what to do, unless `MUTASTIC_SWIFT_ENGINE` names one, which gets the command as the Java edition
-/// does.
+/// what to do, unless `MUTASTIC_SWIFT_ENGINE` names one or one is installed, which gets the command
+/// as the Java edition does.
 #[test]
-fn a_swift_project_is_refused_until_a_swift_edition_is_named() {
+fn a_swift_project_is_refused_until_a_swift_edition_is_named_or_installed() {
     let root = scratch("swift");
     let package = root.join("shop");
     write(
@@ -629,6 +629,21 @@ fn a_swift_project_is_refused_until_a_swift_edition_is_named() {
         "{}",
         said(&missing)
     );
+
+    // One installed where releases are kept, as the Swift edition's `just install` lays it out,
+    // runs with no setting and no --edition.
+    executable(&package.join("home/swift-1.5.0/mutastic-swift"), ENGINE);
+    std::fs::remove_file(&record).ok();
+    let output = busy_again(|| {
+        output_of(
+            mutastic(&package, &["run", "--since=main"])
+                .env_remove("MUTASTIC_SWIFT_ENGINE")
+                .env("RECORD", &record)
+                .env("FAKE_EXIT", "3"),
+        )
+    });
+    assert_eq!(output.status.code(), Some(3), "{}", said(&output));
+    assert_eq!(recorded(&record).unwrap(), ["run", "--since=main"]);
 }
 
 /// `Cargo.toml` beside `Package.swift` could be either edition's: the person says which.
