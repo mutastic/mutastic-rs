@@ -721,8 +721,9 @@ pub fn listed(sums: &str, name: &str) -> Option<String> {
     })
 }
 
-/// Checks a download against its release's `SHA256SUMS`, when the release has one: releases
-/// before 0.4.0 don't.
+/// Checks a download against its release's `SHA256SUMS`. A release without one isn't fetched:
+/// what's kept and run would be unchecked code. (The Java edition's releases before 0.4.0 have
+/// none; name one built from source in `MUTASTIC_JAVA_ENGINE` to run one of those.)
 pub fn verify(
     tar: &Path,
     (name, version): (&str, &str),
@@ -735,8 +736,11 @@ pub fn verify(
         &sums,
         shelf,
     )? {
-        stderr_line!("mutastic: this release has no checksums to check the download against");
-        return Ok(());
+        return Err(format!(
+            "the {} {version} release has no SHA256SUMS to check its download against, so it \
+             wasn't fetched: mutastic runs only what it can check",
+            shelf.edition
+        ));
     }
     let text = std::fs::read_to_string(&sums).map_err(|e| e.to_string())?;
     let expected = listed(&text, name).ok_or_else(|| format!("SHA256SUMS doesn't list {name}"))?;

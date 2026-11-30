@@ -804,6 +804,62 @@ fn the_swift_edition_is_fetched_once_checked_and_kept() {
     );
 }
 
+/// A release with no SHA256SUMS isn't fetched, for either edition: what's kept and run would be
+/// unchecked code. Nothing is kept, and the run says why.
+#[cfg(unix)]
+#[test]
+fn a_release_without_checksums_is_not_fetched() {
+    let root = scratch("no-sums");
+    let shop = root.join("shop");
+    write(&shop.join("pom.xml"), "<project/>");
+    let releases = Releases::new(&root, 25);
+    let java = format!(
+        "{}.{}.9",
+        env!("CARGO_PKG_VERSION_MAJOR"),
+        env!("CARGO_PKG_VERSION_MINOR")
+    );
+    releases.publish(&java, None);
+    std::fs::remove_file(releases.root.join(format!("download/v{java}/SHA256SUMS"))).unwrap();
+    let (output, given) = releases.run(&shop, &["run"], &java);
+    assert_eq!(
+        (output.status.code(), given),
+        (Some(2), None),
+        "{}",
+        said(&output)
+    );
+    assert!(
+        text(&output.stderr).contains(&format!(
+            "the Java edition {java} release has no SHA256SUMS to check its download against"
+        )),
+        "{}",
+        said(&output)
+    );
+    assert!(!shop.join(format!("home/mutastic-{java}")).exists());
+
+    let target = swift_target().expect("a Unix this test runs on has a Swift edition target");
+    let package = root.join("package");
+    write(
+        &package.join("Package.swift"),
+        "// swift-tools-version:6.0\n",
+    );
+    let swift = publish_swift(&root, &java, target);
+    std::fs::remove_file(root.join(format!("swift-releases/download/v{java}/SHA256SUMS"))).unwrap();
+    let refused = output_of(
+        mutastic(&package, &["run"])
+            .env_remove("MUTASTIC_SWIFT_ENGINE")
+            .env("MUTASTIC_SWIFT_RELEASES", &swift),
+    );
+    assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
+    assert!(
+        text(&refused.stderr).contains(&format!(
+            "the Swift edition {java} release has no SHA256SUMS to check its download against"
+        )),
+        "{}",
+        said(&refused)
+    );
+    assert!(!package.join(format!("home/swift-{java}")).exists());
+}
+
 /// `Cargo.toml` beside `Package.swift` could be either edition's: the person says which.
 #[test]
 fn a_rust_crate_beside_a_swift_package_is_the_persons_to_choose() {
