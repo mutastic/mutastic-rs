@@ -127,13 +127,6 @@ pub fn version() -> Option<(String, PathBuf)> {
 /// why.
 fn fetched(route: &Route) -> Result<PathBuf, Failure> {
     let refused = |said: String| Code::SwiftEdition.with(said);
-    // Asked first: on a machine no release is built for, nothing is fetched or even looked up.
-    let Some(target) = target() else {
-        return Err(refused(elsewhere(
-            std::env::consts::OS,
-            std::env::consts::ARCH,
-        )));
-    };
     let home = crate::java::home().map_err(refused)?;
     let releases = releases();
     let own = env!("CARGO_PKG_VERSION");
@@ -146,6 +139,13 @@ fn fetched(route: &Route) -> Result<PathBuf, Failure> {
     };
     let Ok(version) = version else {
         return Err(refused(unreleased(route)));
+    };
+    // Asked once there's a release: until then, every machine is told the edition isn't out.
+    let Some(target) = target() else {
+        return Err(refused(elsewhere(
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+        )));
     };
     fetch(&home, (&version, target), &releases).map_err(refused)?;
     Ok(command(&home, &version))
