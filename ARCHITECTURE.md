@@ -139,6 +139,8 @@ The core holds the run's model too, which every reader of a run takes: what a ru
 (`sites`: each `Mutant`, its `Change` and `Form`, the `Function`s and `File`s, the `Crate`), the
 project (`project::Project`), the lines `--at` asks for (`at`), and the run's result (`run`: each
 `MutantResult`, the `Report`, and the tests it left out, the flaky and the likely flaky).
+Which of a run's mutants are twins is the core's too (`twins`): an edition gives each mutant its
+keys, the same code at least, and the core skips all but one of each set as the same as it.
 What only an edition knows of these is its own, through `edition::Extension`: a type for each of a
 function, the project and a run, kept in their `ext`. The Rust edition's are in `rust_model`: how
 a test calls a function with whole numbers alone (`Function`), the package as Cargo has it
