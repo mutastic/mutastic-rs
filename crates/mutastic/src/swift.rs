@@ -23,9 +23,9 @@ pub const PLANNED: &str = "1.5";
 /// The variable naming a Swift edition's command to run.
 pub const ENGINE: &str = "MUTASTIC_SWIFT_ENGINE";
 
-/// Whether `MUTASTIC_SWIFT_ENGINE` names a Swift edition to run.
-pub fn given() -> bool {
-    std::env::var_os(ENGINE).is_some_and(|given| !given.is_empty())
+/// Whether there's a Swift edition to run: one `MUTASTIC_SWIFT_ENGINE` names, or one installed.
+pub fn present() -> bool {
+    std::env::var_os(ENGINE).is_some_and(|given| !given.is_empty()) || installed().is_some()
 }
 
 /// The Swift edition's command: the one `MUTASTIC_SWIFT_ENGINE` names, or else one installed.

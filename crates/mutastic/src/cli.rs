@@ -167,9 +167,10 @@ fn front_door(
             stderr_line!("{note}");
         }
     }
-    // A coding agent's gate in a Swift project, with no Swift edition to run, is the gate in a
-    // project mutastic can't read: this edition's, which lets the agent go.
-    let unread = route.edition == Edition::Swift && command == "gate" && !swift::given();
+    // A coding agent's gate in a Swift project is the Swift edition's, as every other command
+    // there is. With no Swift edition to run, it's the gate in a project mutastic can't read: this
+    // edition's, which lets the agent go, rather than block every Swift project's agent.
+    let unread = route.edition == Edition::Swift && command == "gate" && !swift::present();
     if route.edition == Edition::Rust || unread {
         return Ok(None);
     }
