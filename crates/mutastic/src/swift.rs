@@ -1,7 +1,11 @@
-//! The Swift edition, for a SwiftPM package or an Xcode project: not released yet, so a Swift
-//! project is refused with what to do instead, unless `MUTASTIC_SWIFT_ENGINE` names a Swift
-//! edition built from its source, which is handed the command unchanged, as [`java`] hands the
-//! Java edition its.
+//! The Swift edition, for a SwiftPM package or an Xcode project: the one `MUTASTIC_SWIFT_ENGINE`
+//! names, or else one installed where releases are kept, `~/.mutastic/swift-<version>/` with its
+//! command at `mutastic-swift` (as its `just install` and its release archives lay it out), which
+//! is handed the command unchanged, as [`java`] hands the Java edition its. With neither, a Swift
+//! project is refused with what to do instead: the Swift edition isn't released yet.
+//!
+//! Of those installed, the newest of this mutastic's major and minor version runs, as the editions
+//! release each minor together; with none of it, the newest installed.
 //!
 //! [`java`]: crate::java
 
@@ -24,11 +28,12 @@ pub fn given() -> bool {
     std::env::var_os(ENGINE).is_some_and(|given| !given.is_empty())
 }
 
-/// The Swift edition's command: the one `MUTASTIC_SWIFT_ENGINE` names. Without one, the refusal
-/// that says the Swift edition isn't released yet, for the project `route` found.
+/// The Swift edition's command: the one `MUTASTIC_SWIFT_ENGINE` names, or else one installed.
+/// Without either, the refusal that says the Swift edition isn't released yet, for the project
+/// `route` found.
 pub fn engine(route: &Route) -> Result<PathBuf, Failure> {
     let Some(given) = std::env::var_os(ENGINE).filter(|given| !given.is_empty()) else {
-        return Err(Code::SwiftEdition.with(unreleased(route)));
+        return installed().ok_or_else(|| Code::SwiftEdition.with(unreleased(route)));
     };
     let given = PathBuf::from(given);
     if given.is_file() {
@@ -40,6 +45,51 @@ pub fn engine(route: &Route) -> Result<PathBuf, Failure> {
             given.display()
         )))
     }
+}
+
+/// The installed Swift edition's command, if there's one where releases are kept.
+pub fn installed() -> Option<PathBuf> {
+    let home = crate::java::home().ok()?;
+    let version = chosen(env!("CARGO_PKG_VERSION"), &kept(&home))?;
+    Some(command(&home, &version))
+}
+
+/// The command of the Swift edition `version` installed in `home`.
+fn command(home: &Path, version: &str) -> PathBuf {
+    home.join(format!("swift-{version}")).join(COMMAND)
+}
+
+const COMMAND: &str = if cfg!(windows) {
+    "mutastic-swift.exe"
+} else {
+    "mutastic-swift"
+};
+
+/// The versions of the Swift edition installed in `home`.
+fn kept(home: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(home) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let version = name.strip_prefix("swift-")?.to_string();
+            crate::java::release_numbers(&version)?;
+            command(home, &version).is_file().then_some(version)
+        })
+        .collect()
+}
+
+/// Which of the `kept` versions runs for this mutastic, `own`: the newest of its major and minor
+/// version, or else the newest.
+fn chosen(own: &str, kept: &[String]) -> Option<String> {
+    crate::java::newest_patch(own, kept).or_else(|| {
+        kept.iter()
+            .filter_map(|version| Some((crate::java::release_numbers(version)?, version)))
+            .max()
+            .map(|(_, version)| version.clone())
+    })
 }
 
 /// What a Swift project is told: what it is, that the Swift edition isn't out, and how to run one
@@ -132,5 +182,28 @@ mod tests {
         let workspace = unreleased(&route(Some("/w/App"), Some(".xcworkspace")));
         assert!(workspace.starts_with("App is an Xcode workspace, and the"));
         assert!(unreleased(&route(None, None)).starts_with("the Swift edition isn't released yet"));
+    }
+
+    #[test]
+    fn the_newest_of_this_minor_version_runs_or_else_the_newest() {
+        let kept = |versions: &[&str]| versions.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let three = kept(&["1.4.0", "1.5.2", "1.5.10", "1.6.0"]);
+        assert_eq!(chosen("1.5.0", &three).as_deref(), Some("1.5.10"));
+        assert_eq!(chosen("1.4.3", &three).as_deref(), Some("1.4.0"));
+        assert_eq!(chosen("1.3.0", &three).as_deref(), Some("1.6.0"));
+        assert_eq!(chosen("1.5.0", &[]), None);
+    }
+
+    #[test]
+    fn an_installed_edition_is_one_with_its_command() {
+        let home = std::env::temp_dir().join(format!("mutastic-swift-kept-{}", std::process::id()));
+        std::fs::create_dir_all(home.join("swift-1.5.0")).unwrap();
+        std::fs::write(home.join("swift-1.5.0").join(COMMAND), "").unwrap();
+        std::fs::create_dir_all(home.join("swift-1.6.0")).unwrap();
+        std::fs::create_dir_all(home.join("swift-next")).unwrap();
+        std::fs::write(home.join("swift-next").join(COMMAND), "").unwrap();
+        let found = kept(&home);
+        std::fs::remove_dir_all(&home).unwrap();
+        assert_eq!(found, ["1.5.0"]);
     }
 }

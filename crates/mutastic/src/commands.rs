@@ -750,7 +750,7 @@ pub const ENVIRONMENT: &[Entry] = &[
     },
     Entry {
         name: "MUTASTIC_HOME",
-        meaning: "Where the Java edition's releases are kept",
+        meaning: "Where the Java edition's releases, and the Swift edition installed, are kept",
         detail: "`~/.mutastic` unless set.",
     },
     Entry {
@@ -780,8 +780,10 @@ pub const ENVIRONMENT: &[Entry] = &[
         name: "MUTASTIC_SWIFT_ENGINE",
         meaning: "A Swift edition's mutastic to run in a Swift project, such as one built from \
                   its source",
-        detail: "The Swift edition isn't released yet: without this, a Swift package or Xcode \
-                 project is refused.",
+        detail: "Unless set, the Swift edition installed in `~/.mutastic/swift-<version>/`, by \
+                 `just install` in its checkout: the newest of this mutastic's minor version, or \
+                 else the newest. The Swift edition isn't released yet: with neither, a Swift \
+                 package or Xcode project is refused.",
     },
     Entry {
         name: "MUTASTIC_JAVA_HOME",

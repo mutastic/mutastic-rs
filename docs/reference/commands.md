@@ -514,12 +514,12 @@ mutastic verify mb2f8ae57 --edition=rust
 - `RUSTC`: The rustc Cargo builds with, as for any Cargo build. The result names its version.
 - `MUTASTIC_VERSION`: In a Maven or Gradle project, the Java edition's release to use. Such as `0.5.0`, fetched if it isn't kept. Unset, from 1.0.0 it's the newest release of this mutastic's own major and minor version.
 - `MUTASTIC_INCREMENTAL`: 0 to build the mutants without Cargo's incremental compilation. 1 unless set: Cargo's `CARGO_INCREMENTAL` for the build mutastic makes with the mutants in, which keeps the next run's build quick. 0 saves the disk it takes.
-- `MUTASTIC_HOME`: Where the Java edition's releases are kept. `~/.mutastic` unless set.
+- `MUTASTIC_HOME`: Where the Java edition's releases, and the Swift edition installed, are kept. `~/.mutastic` unless set.
 - `MUTASTIC_STDERR_TTY`: Whether stderr is a terminal, 1 or 0, for the Java edition. The JDK can't tell, so `mutastic` sets it when it runs the Java edition, unless it's set already.
 - `MUTASTIC_COLUMNS`: The terminal's width, for the Java edition. The JDK can't ask the terminal, so `mutastic` sets it when it runs the Java edition on a terminal, unless it's set already.
 - `MUTASTIC_JAVA_ENGINE`: A Java edition's `bin/mutastic` to run instead, such as one built from its source. Nothing is fetched.
 - `MUTASTIC_JAVA_RELEASES`: Where the Java edition's releases are downloaded from, for a mirror. GitHub's releases of `mutastic/mutastic` unless set.
-- `MUTASTIC_SWIFT_ENGINE`: A Swift edition's mutastic to run in a Swift project, such as one built from its source. The Swift edition isn't released yet: without this, a Swift package or Xcode project is refused.
+- `MUTASTIC_SWIFT_ENGINE`: A Swift edition's mutastic to run in a Swift project, such as one built from its source. Unless set, the Swift edition installed in `~/.mutastic/swift-<version>/`, by `just install` in its checkout: the newest of this mutastic's minor version, or else the newest. The Swift edition isn't released yet: with neither, a Swift package or Xcode project is refused.
 - `MUTASTIC_JAVA_HOME`: The JDK mutastic runs on, 25 or later. Unless set, the newest JDK 25 or later of `JAVA_HOME` and those installed where SDKMAN, asdf, mise, Gradle, IntelliJ, Homebrew, macOS and Linux keep them. Your build and its tests keep the `JAVA_HOME` and `PATH` you gave them.
 - `JAVA_HOME`: In a Maven or Gradle project, the JDK the build runs on. `java` on the `PATH` unless set. mutastic leaves it as it is for the build and its tests, and runs on it too when it's the newest JDK 25 or later found.
 

@@ -124,12 +124,15 @@ mutastic: shop is a Swift package, and the Swift edition isn't released yet: it'
   MUTASTIC_SWIFT_ENGINE=<path to its mutastic> mutastic run
 ```
 
-To try a Swift edition built from its source, name its `mutastic` in `MUTASTIC_SWIFT_ENGINE`.
-mutastic hands it the command exactly as it was typed, without `--edition`, as it does the Java
-edition, and its output and exit status are the command's. Nothing is fetched.
+To try a Swift edition built from its source, install it with `just install` in its checkout,
+which puts it in `~/.mutastic/swift-<version>/`. `mutastic` in a Swift package or an Xcode project
+then runs it, with no setting: the newest installed of this `mutastic`'s minor version, or else the
+newest. It hands it the command exactly as it was typed, without `--edition`, as it does the Java
+edition, and its output and exit status are the command's. Nothing is fetched. To run another, name
+its `mutastic-swift` in `MUTASTIC_SWIFT_ENGINE`:
 
 ```sh
-MUTASTIC_SWIFT_ENGINE=~/Code/mutastic-swift/.build/release/mutastic mutastic run
+MUTASTIC_SWIFT_ENGINE=~/Code/mutastic-swift/target/release/mutastic-swift mutastic run
 ```
 
 ## Which versions
