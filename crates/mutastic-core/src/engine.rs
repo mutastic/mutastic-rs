@@ -330,11 +330,11 @@ fn every_test_left_out<E: Running>(
     ))
 }
 
-/// Whether the name `given` is `test`, or a module above it: the one rule for what a name leaves
-/// out, wherever a run leaves tests out.
+/// Whether the name `given` leaves out `test`: one of the names the edition gives it
+/// ([`Configuring::test_names`]), the one rule for what a name leaves out, wherever a run leaves
+/// tests out.
 fn names<E: Configuring>(given: &str, test: &str) -> bool {
-    test.strip_prefix(given)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with(<E as Configuring>::SEPARATOR))
+    E::test_names(test).iter().any(|name| name == given)
 }
 
 /// The tests the run leaves out, each checked against `tests`, every test the project has by the
@@ -358,18 +358,9 @@ pub fn checked<E: Configuring>(left_out: &[LeftOut], tests: &BTreeSet<String>) -
         .collect()
 }
 
-/// Every name that leaves out some of `tests`: each test, and each module above one.
+/// Every name that leaves out some of `tests`, as [`Configuring::test_names`] gives each's.
 fn named<E: Configuring>(tests: &BTreeSet<String>) -> BTreeSet<String> {
-    let mut forms = BTreeSet::new();
-    for test in tests {
-        let mut module = test.as_str();
-        forms.insert(test.clone());
-        while let Some((above, _)) = module.rsplit_once(<E as Configuring>::SEPARATOR) {
-            forms.insert(above.to_string());
-            module = above;
-        }
-    }
-    forms
+    tests.iter().flat_map(|test| E::test_names(test)).collect()
 }
 
 /// What the coverage pass found for one test.
@@ -2517,6 +2508,63 @@ pub fn parallel_on<T: Sync, R: Send>(
 mod tests {
     use super::*;
     use std::cell::{Cell, RefCell};
+
+    /// An edition whose tests are named by `.`, with the default names, and one that also takes a
+    /// suite's name without its module, as its own names say.
+    struct Dotted;
+    struct Suites;
+
+    macro_rules! configuring {
+        () => {
+            const SEPARATOR: &'static str = ".";
+            const ROOT: &'static str = "";
+            const NO_FILTERS: &'static str = "";
+            fn arid_rule(_: &str) -> Option<&'static str> {
+                None
+            }
+            fn arid_ids() -> Vec<&'static str> {
+                Vec::new()
+            }
+            fn set(_: &str) -> Vec<&'static str> {
+                Vec::new()
+            }
+            fn operators() -> Vec<&'static str> {
+                Vec::new()
+            }
+        };
+    }
+
+    impl Configuring for Dotted {
+        configuring!();
+    }
+
+    impl Configuring for Suites {
+        configuring!();
+        fn test_names(test: &str) -> Vec<String> {
+            let mut names = vec![test.to_string()];
+            names.extend(test.split_once('.').map(|(_, rest)| rest.to_string()));
+            names
+        }
+    }
+
+    fn left_out(test: &str) -> LeftOut {
+        LeftOut {
+            test: test.into(),
+            reason: None,
+            matched: true,
+            maybe: None,
+        }
+    }
+
+    #[test]
+    fn a_name_leaves_out_what_the_editions_names_for_a_test_say() {
+        assert_eq!(Dotted::test_names("a.b.c"), ["a.b.c", "a.b", "a"]);
+        let tests: BTreeSet<String> = ["Module.Suite"].map(String::from).into();
+        assert!(!checked::<Dotted>(&[left_out("Suite")], &tests)[0].matched);
+        assert!(checked::<Suites>(&[left_out("Suite")], &tests)[0].matched);
+        assert!(leaves_out::<Suites>(&[left_out("Suite")], "Module.Suite"));
+        assert!(!leaves_out::<Dotted>(&[left_out("Suite")], "Module.Suite"));
+    }
 
     /// A run with no mutant in that fails `failures`, or passes with none.
     fn outcome(failures: &[&str]) -> Outcome {
