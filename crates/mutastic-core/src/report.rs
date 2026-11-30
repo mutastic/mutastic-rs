@@ -1248,6 +1248,7 @@ fn warnings<E: Reporting>(out: &mut String, report: &Report<E>, style: Style) {
         && report.order_dependent.is_empty()
         && unrelated.is_empty()
         && report.left_out.iter().all(|name| name.matched)
+        && !none_reached(report)
     {
         return;
     }
@@ -1321,6 +1322,26 @@ fn warnings<E: Reporting>(out: &mut String, report: &Report<E>, style: Style) {
             unmatched_line(none, report)
         );
     }
+    if none_reached(report) {
+        let _ = writeln!(out, " {} {}", style.amber("!"), none_reached_line(report));
+    }
+}
+
+/// Whether the tests ran and reached none of the mutants the run scores: it has a score, and none
+/// where tests reach (decision 43). A whole run whose coverage recorded nothing is refused before
+/// it gets here; a part of one may rightly reach none of its code, so it's said, not refused.
+pub fn none_reached<E: Reporting>(report: &Report<E>) -> bool {
+    report.tests > 0 && report.score().is_some() && report.covered_score().is_none()
+}
+
+/// `no test reached any of the 102 mutants, …`: what every format says of a run
+/// [`none_reached`] is true of, as the Java edition says it.
+pub fn none_reached_line<E: Reporting>(report: &Report<E>) -> String {
+    let mutants = report.count(Status::NoCoverage);
+    format!(
+        "no test reached any of the {mutants} mutant{}, so the score says nothing of the tests. If the tests do run this code, mutastic's coverage didn't record it: see nothing-covered.",
+        if mutants == 1 { "" } else { "s" }
+    )
 }
 
 /// The tests the run was told to leave out that name none of its tests (decision 28).
@@ -2781,6 +2802,9 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
     for none in unmatched(report) {
         let _ = writeln!(out, "left out nothing: {}", unmatched_line(none, report));
     }
+    if none_reached(report) {
+        let _ = writeln!(out, "{}", none_reached_line(report));
+    }
     if let Some(not_compared) = report
         .comparison
         .as_ref()
@@ -3225,6 +3249,9 @@ fn jsonl<E: Reporting>(report: &Report<E>) -> String {
     finished["coveredScore"] = report
         .covered_score()
         .map_or(Value::Null, |s| json!(round1(s)));
+    if none_reached(report) {
+        finished["noTestReached"] = json!(true);
+    }
     finished["tests"] = json!(report.tests);
     finished["workers"] = json!(report.workers);
     // A Rust worker is a thread, never stopped and started again: as many start as run.

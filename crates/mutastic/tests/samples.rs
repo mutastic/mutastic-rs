@@ -6875,4 +6875,34 @@ fn a_pass_with_mutants_no_test_reaches_counts_them() {
         )),
         "{out}"
     );
+    // No test reached any of them, which every format says (decision 43).
+    let none = "no test reached any of the 3 mutants, so the score says nothing of the tests. If \
+                the tests do run this code, mutastic's coverage didn't record it: see \
+                nothing-covered.";
+    assert!(
+        out.lines().any(|line| line == format!(" ! {none}")),
+        "{out}"
+    );
+    let (_, agent) = mutastic_in(
+        &dir,
+        &[
+            "run",
+            "--since=HEAD",
+            "--threshold=0",
+            "--format=agent",
+            "--report=none",
+        ],
+    );
+    assert!(agent.lines().any(|line| line == none), "{agent}");
+    let (_, jsonl) = mutastic_in(
+        &dir,
+        &[
+            "run",
+            "--since=HEAD",
+            "--threshold=0",
+            "--format=jsonl",
+            "--report=none",
+        ],
+    );
+    assert_eq!(run_finished(&jsonl)["noTestReached"], true, "{jsonl}");
 }
