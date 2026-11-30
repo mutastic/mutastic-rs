@@ -52,6 +52,20 @@ pub trait Configuring {
     fn set(name: &str) -> Vec<&'static str>;
     /// Every operator, by id, its rules files' among them.
     fn operators() -> Vec<&'static str>;
+
+    /// Every name that leaves out `test`, as a run shows it, for `--exclude-tests` and
+    /// `exclude-tests:` (decision 28): the test, and each module above it, `pricing::tests` for
+    /// `pricing::tests::big_orders`, as a class named to the Java edition leaves out its methods.
+    /// An edition whose tests are named otherwise gives its own.
+    fn test_names(test: &str) -> Vec<String> {
+        let mut names = vec![test.to_string()];
+        let mut module = test;
+        while let Some((above, _)) = module.rsplit_once(Self::SEPARATOR) {
+            names.push(above.to_string());
+            module = above;
+        }
+        names
+    }
 }
 
 pub const FILE: &str = "mutastic.yaml";
