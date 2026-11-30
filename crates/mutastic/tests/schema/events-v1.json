@@ -706,6 +706,10 @@
           "$ref": "#/$defs/score",
           "description": "The score of the code some test reaches: how well the tests check what they run."
         },
+        "noTestReached": {
+          "const": true,
+          "description": "The tests ran and reached none of the mutants the run scored: every one is not covered, so the score says nothing of the tests. A whole run whose coverage recorded nothing at all is refused (`nothing-covered`); a part of one may rightly reach none of its code, so it's said. Only for such a run. Optional."
+        },
         "tests": { "$ref": "#/$defs/count", "description": "How many tests the project has." },
         "workers": { "$ref": "#/$defs/count", "description": "How many test workers ran side by side: in the Java edition each is a JVM, in Rust's a thread." },
         "workersStarted": { "$ref": "#/$defs/count", "description": "How many test workers started in all: one for each worker, and one more after each was stopped for taking too long. The Rust edition never stops one, so it's `workers` there." },
