@@ -61,6 +61,13 @@ pub const ONLY_WRITES_OUTPUT: &str = "arid: only writes output";
 /// edition's words.
 pub const ONLY_FEEDS_A_LOG_LINE: &str = "arid: only feeds a log line";
 
+/// The arid skip of a statement that calls a function of the crate's own whose body only writes
+/// output, as the Java edition skips a call to such a method (contract decision 42).
+pub const ONLY_CALLS_AN_OUTPUT_FN: &str = "arid: only calls a function that only writes output";
+
+/// The arid skip of a change to a value only such a call is given.
+pub const ONLY_FEEDS_AN_OUTPUT_FN: &str = "arid: only feeds a function that only writes output";
+
 /// The arid skip of a log level's check around a body that only writes output.
 pub const ONLY_GUARDS_OUTPUT: &str = "arid: only decides whether output is written";
 
@@ -98,6 +105,8 @@ pub const RULES: &[Rule] = &[
             ONLY_FEEDS_A_LOG_LINE,
             ONLY_GUARDS_OUTPUT,
             ONLY_CALLS,
+            ONLY_CALLS_AN_OUTPUT_FN,
+            ONLY_FEEDS_AN_OUTPUT_FN,
         ],
         example: "println!(\"saved {id}\");",
     },
