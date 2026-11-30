@@ -3618,6 +3618,20 @@ fn a_flaky_test_is_left_out_and_one_that_always_fails_stops_the_run() {
         "{agent}"
     );
     assert!(agent.contains("\"exitCode\":3"), "{agent}");
+    // A name meant to leave it out that names no test: its tests ran, so the refusal says so,
+    // before where their output is (decision 28), as that may be why the test still failed.
+    let (code, out) = mutastic_in(
+        &dir,
+        &["run", "--report=none", "--exclude-tests=a_draw_is_a_plaice"],
+    );
+    assert_eq!(code, 3, "{out}");
+    assert!(
+        out.contains("\nleft out nothing: a_draw_is_a_plaice names no test of raffle.\n"),
+        "{out}"
+    );
+    let before = out.find("left out nothing:").unwrap_or(usize::MAX);
+    let output = out.find("Its output is in").unwrap_or(0);
+    assert!(before < output, "{out}");
     // The way past it holds: left out with its reason, the run goes on.
     std::fs::write(
         dir.join("mutastic.yaml"),
