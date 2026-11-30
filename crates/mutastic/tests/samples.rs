@@ -626,6 +626,13 @@ fn an_exit_is_caught_by_the_test_that_ran_it_unless_its_status_is_zero() {
     assert!(exits_0.get("caughtBy").is_none(), "{exits_0}");
     let hangs = finished("`total >= 10` is always true");
     assert_eq!(hangs["status"], "Timeout", "{hangs}");
+    // What its tests were stopped at, beside how long they ran: no run is stopped before 10 s.
+    let limit = hangs["limitMs"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("no limitMs: {hangs}"));
+    assert!(limit >= 10_000, "{hangs}");
+    assert!(hangs["durationMs"].as_u64().unwrap() >= limit, "{hangs}");
+    assert!(exits_0.get("limitMs").is_none(), "{exits_0}");
 
     let id = exits_2["id"].as_str().unwrap();
     let (_, explained) = mutastic(&["explain", id, &dir]);

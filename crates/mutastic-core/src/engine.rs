@@ -997,6 +997,7 @@ fn skipped(index: usize, reason: String) -> MutantResult {
         false_catch_by: None,
         flaky_catch_by: None,
         tests_run: 0,
+        limit: None,
         took: Duration::ZERO,
         inputs: BTreeMap::new(),
         suggestion: None,
@@ -1961,6 +1962,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         }
         if outcome.timed_out {
             result.status = Status::Timeout;
+            result.limit = Some(timeout);
             if ceilinged {
                 result.reason = Some(crate::limits::ceiling_note(limits.ceiling));
             }
