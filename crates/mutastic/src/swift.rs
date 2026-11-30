@@ -49,9 +49,36 @@ pub fn engine(route: &Route) -> Result<PathBuf, Failure> {
 
 /// The installed Swift edition's command, if there's one where releases are kept.
 pub fn installed() -> Option<PathBuf> {
+    installed_version().map(|(_, command)| command)
+}
+
+/// The installed Swift edition that runs, if there's one where releases are kept: its version and
+/// its command.
+fn installed_version() -> Option<(String, PathBuf)> {
     let home = crate::java::home().ok()?;
     let version = chosen(env!("CARGO_PKG_VERSION"), &kept(&home))?;
-    Some(command(&home, &version))
+    let command = command(&home, &version);
+    Some((version, command))
+}
+
+/// The Swift edition that runs, found without running it on a project: its version and its
+/// command: the one `MUTASTIC_SWIFT_ENGINE` names, by the version it says it is, or else the one
+/// installed.
+pub fn version() -> Option<(String, PathBuf)> {
+    let Some(given) = std::env::var_os(ENGINE).filter(|given| !given.is_empty()) else {
+        return installed_version();
+    };
+    let given = PathBuf::from(given);
+    let output = Command::new(&given).arg("--version").output().ok()?;
+    let printed = String::from_utf8_lossy(&output.stdout);
+    // `mutastic-swift 1.5.0`: the version is its last word.
+    let version = printed
+        .lines()
+        .next()?
+        .split_whitespace()
+        .last()?
+        .to_string();
+    Some((version, given))
 }
 
 /// The command of the Swift edition `version` installed in `home`.

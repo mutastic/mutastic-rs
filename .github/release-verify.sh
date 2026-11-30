@@ -71,7 +71,9 @@ check_version() {
     failed "\`mutastic --version\` doesn't say \`Rust edition $version, built in\`: $said"
   grep -q '^Java edition: not fetched yet' <<< "$said" ||
     failed "\`mutastic --version\` says a Java edition is there before one was fetched: $said"
-  note "- ✓ \`mutastic --version\`: mutastic $version, its Rust edition built in, no Java edition yet"
+  grep -qxF 'Swift edition: not installed' <<< "$said" ||
+    failed "\`mutastic --version\` says a Swift edition is there before one was installed: $said"
+  note "- ✓ \`mutastic --version\`: mutastic $version, its Rust edition built in, no Java or Swift edition yet"
 }
 
 # A copy of a project, so its reports are this run's.

@@ -556,13 +556,14 @@ fn reference(work: &Path, shown: &mut BTreeMap<String, String>) {
         "commands/mutants".into(),
         ran(work, &["mutants", "fixtures/pricing"]).stdout,
     );
-    // Before the Java edition is fetched: a home with nothing kept in it.
+    // Before the Java edition is fetched or a Swift edition installed: an empty home.
     let home = scratch("no-java-edition");
     std::fs::create_dir_all(&home).unwrap();
     let version = Command::new(env!("CARGO_BIN_EXE_mutastic"))
         .arg("--version")
         .env("MUTASTIC_HOME", &home)
         .env_remove("MUTASTIC_JAVA_ENGINE")
+        .env_remove("MUTASTIC_SWIFT_ENGINE")
         .env_remove("MUTASTIC_VERSION")
         .output()
         .unwrap();

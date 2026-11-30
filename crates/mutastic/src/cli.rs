@@ -185,8 +185,8 @@ fn front_door(
     Ok(Some(java::forward(&java::engine()?, &line)))
 }
 
-/// This command's version, and each edition's: the Rust edition is this one, and the Java
-/// edition is there once it's been fetched.
+/// This command's version, and each edition's: the Rust edition is this one, the Java edition is
+/// there once it's been fetched, and the Swift edition once it's installed.
 fn versions() -> String {
     let own = env!("CARGO_PKG_VERSION");
     let java = match java::present() {
@@ -195,7 +195,11 @@ fn versions() -> String {
                  Maven or Gradle project"
             .to_string(),
     };
-    format!("mutastic {own}\nRust edition {own}, built in\n{java}")
+    let swift = match swift::version() {
+        Some((version, command)) => format!("Swift edition {version}, at {}", command.display()),
+        None => "Swift edition: not installed".to_string(),
+    };
+    format!("mutastic {own}\nRust edition {own}, built in\n{java}\n{swift}")
 }
 
 /// Whether `args` (without the program's name) is a command mutastic takes, with options it knows,
