@@ -2609,23 +2609,28 @@ fn verdict<E: Reporting>(report: &Report<E>, style: Style) -> String {
     } else if let Some(none) = no_tests(report, style.words) {
         format!("{} {}", style.label("FAIL", RED), style.red(&none))
     } else if report.passed() {
+        // Every mutant was caught only when none was missed and none is out of the tests' reach: a
+        // mutant no test reaches wasn't caught either, so a pass with some says how many.
+        let not_covered = report.count(Status::NoCoverage);
+        let counted = if not_covered == 0 {
+            format!("{missed} {}", style.words.undetected())
+        } else {
+            format!(
+                "{missed} {}, {not_covered} {}",
+                style.words.undetected(),
+                style.words.not_covered()
+            )
+        };
         format!(
             "{} {}",
             style.label("PASS", GREEN),
-            style.green(&if missed == 0 {
+            style.green(&if missed == 0 && not_covered == 0 {
                 style.words.all_detected().to_string()
             } else if report.threshold <= 0.0 {
                 // A threshold of 0 passes every run: there's nothing to be above.
-                format!(
-                    "{missed} {}, with no threshold set.",
-                    style.words.undetected()
-                )
+                format!("{counted}, with no threshold set.")
             } else {
-                format!(
-                    "{missed} {}, above the threshold of {}.",
-                    style.words.undetected(),
-                    report.threshold
-                )
+                format!("{counted}, above the threshold of {}.", report.threshold)
             })
         )
     } else {

@@ -6811,3 +6811,54 @@ fn a_mutant_only_a_left_out_test_reached_says_so_in_a_merge_too() {
     assert!(whole.contains(&format!("  {left_out}\n")), "{whole}");
     assert!(whole.contains(&format!("  {caught}\n")), "{whole}");
 }
+
+/// A pass that missed nothing says every mutant was caught only when every one was: a mutant no
+/// test reaches wasn't caught, so a pass with some counts them, as a failing run does. Here the
+/// only line changed is one no test reaches, so every mutant on it is not covered, and the run
+/// passes at no threshold.
+#[test]
+fn a_pass_with_mutants_no_test_reaches_counts_them() {
+    let dir = copy_of("unreached", "unreached-pass");
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(&dir)
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@t")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@t")
+            .output()
+            .unwrap()
+            .status;
+        assert!(status.success(), "git {args:?}");
+    };
+    git(&["init", "-q"]);
+    std::fs::write(dir.join(".gitignore"), "target\n").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "start"]);
+    let lib = dir.join("src/lib.rs");
+    let text = std::fs::read_to_string(&lib).unwrap();
+    std::fs::write(
+        &lib,
+        text.replace("    grams > 30_000\n", "    grams > 30_000 \n"),
+    )
+    .unwrap();
+    let (code, out) = mutastic_in(
+        &dir,
+        &[
+            "run",
+            "--since=HEAD",
+            "--threshold=0",
+            "--format=full",
+            "--report=none",
+        ],
+    );
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("Every mutant was caught"), "{out}");
+    assert!(
+        out.lines().last().is_some_and(|last| last.starts_with(
+            "     Score  0.0%  [PASS] 0 missed, 3 not covered, with no threshold set."
+        )),
+        "{out}"
+    );
+}
