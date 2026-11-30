@@ -3836,8 +3836,10 @@ impl<E: Reporting> About<E> {
             operator_description,
             fingerprint: mutant.fingerprint.clone(),
             id: format!(
-                "{}: `m` and the first 8 hex digits of its fingerprint, {}, a SHA-256 of the crate, function, operator, site and change",
-                mutant.id, mutant.fingerprint
+                "{}: `m` and the first 8 hex digits of its fingerprint, {}, a SHA-256 of the {}, function, operator, site and change",
+                mutant.id,
+                mutant.fingerprint,
+                E::PACKAGE
             ),
             id_note: "no line number goes in, so the id stays the same when code above it moves",
             function: function.path.clone(),

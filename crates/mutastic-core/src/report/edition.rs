@@ -26,6 +26,9 @@ pub trait Reporting: Edition + Extension + Sized + 'static {
     /// What a run that found no tests says after the count: what the edition runs, and what to
     /// write.
     const NO_TESTS: &'static str;
+    /// What the edition calls the code a mutant's id is made from, as `explain` says it: the Rust
+    /// edition's `crate`, the Swift edition's `package`.
+    const PACKAGE: &'static str = "crate";
     /// What a card says of a mutant in the shapes only the edition's language has.
     type Idioms: Idioms;
     /// One of the edition's arid rules: what it skips, and how to run it anyway.
