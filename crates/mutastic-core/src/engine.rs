@@ -2125,7 +2125,8 @@ enum Checked {
 }
 
 /// Whether the catch by the first of `failed`, of the mutant at `index` in the group `group` of
-/// `artifact`, run by the names `names` within `timeout`, holds when they run with no mutant in
+/// `artifact`, run by the names `names` within `timeout`, holds when they run with no mutant in, up
+/// to the catcher, as the tests after it never decide its catch, or all of them on the full suite
 /// (up to [`CLEAN_RUNS`] times for each selection). Of `failed`, those that fail there too are no
 /// catch, and are taken out. On the full suite (`whole`), that's all. Otherwise, when the test that
 /// caught it, or one listed before it, fails there too, and passes in the full suite with no mutant
@@ -2144,8 +2145,27 @@ fn clean_check<E: Running>(
     let Some(catcher) = failed.first().map(|test| test.name.clone()) else {
         return Checked::Stands;
     };
-    let asked: Vec<&str> = failed.iter().map(|test| test.name.as_str()).collect();
-    let Some(failing) = clean_failures(suite, artifact, names, &asked, timeout) else {
+    let caught_at = group
+        .iter()
+        .position(|&t| tests[t].name == catcher)
+        .unwrap_or(group.len());
+    // Off the full suite, only the tests up to the catcher decide its catch: they run alone.
+    let prefix: Vec<&str> = if whole {
+        names.to_vec()
+    } else {
+        group
+            .iter()
+            .take(caught_at + 1)
+            .map(|&t| tests[t].name.as_str())
+            .chain(names.iter().copied().filter(|name| name.starts_with("--")))
+            .collect()
+    };
+    let asked: Vec<&str> = failed
+        .iter()
+        .map(|test| test.name.as_str())
+        .filter(|name| prefix.contains(name))
+        .collect();
+    let Some(failing) = clean_failures(suite, artifact, &prefix, &asked, timeout) else {
         return Checked::Stands;
     };
     // Of `failed`, the tests that fail with no mutant in too are no catch: the others decide.
@@ -2160,10 +2180,6 @@ fn clean_check<E: Running>(
     if failing.is_empty() {
         return Checked::Stands;
     }
-    let caught_at = group
-        .iter()
-        .position(|&t| tests[t].name == catcher)
-        .unwrap_or(group.len());
     let before: Vec<usize> = group
         .iter()
         .take(caught_at + 1)
