@@ -363,7 +363,9 @@ fn the_java_edition_is_fetched_once_checked_and_kept() {
     let version = mutastic(&shop, &["--version"]).output().unwrap();
     assert_eq!(
         text(&version.stdout).lines().nth(2),
-        Some("Java edition: not fetched yet, which happens the first time mutastic runs in a Maven or Gradle project")
+        Some(
+            "Java edition: not fetched yet, which happens the first time mutastic runs in a Maven or Gradle project"
+        )
     );
 
     let (output, given) = releases.run(&shop, &["verify", "m855c8e3c"], &java);
@@ -488,7 +490,10 @@ fn install_version(root: &Path, sum: Option<&str>, version: &str) -> (Output, Pa
         ("linux-x86_64", "x86_64-unknown-linux-musl"),
         ("linux-arm64", "aarch64-unknown-linux-musl"),
     ] {
-        let name = format!("mutastic-{version}-{}", if before { target } else { system });
+        let name = format!(
+            "mutastic-{version}-{}",
+            if before { target } else { system }
+        );
         let stage = root.join("stage");
         executable(
             &stage.join(&name).join("mutastic"),
