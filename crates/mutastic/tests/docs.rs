@@ -1842,6 +1842,7 @@ fn errors(work: &Path, shown: &mut BTreeMap<String, String>) {
             .current_dir(work)
             .env("MUTASTIC_FORMAT", "jsonl")
             .env("NO_COLOR", "1")
+            .env("MUTASTIC_HOME", "/dev/null/mutastic-home")
             .env_remove("FORCE_COLOR")
             .env_remove("MUTASTIC_AGENT");
         for (key, value) in *env {
