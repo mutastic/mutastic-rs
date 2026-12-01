@@ -136,11 +136,17 @@ fn declared() -> Vec<String> {
         .filter_map(Module::cast)
         .filter_map(|module| module.name())
         .map(|name| name.text().to_string())
+        .filter(|name| name != RUNTIME)
         .collect();
     declared.extend(reexported(&text, KIT));
     declared.extend(reexported(&text, CORE));
     declared
 }
+
+/// The module a run appends to each crate root in its copy, with the switches (`schema::runtime`):
+/// when mutastic runs on itself, this test runs in that copy, where `lib.rs` declares it too. The
+/// source never does, and it uses nothing of the crate's.
+const RUNTIME: &str = "__mutastic";
 
 /// The output kit's crate, as `lib.rs` names it.
 const KIT: &str = "mutastic_output";
