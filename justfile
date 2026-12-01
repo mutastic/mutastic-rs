@@ -76,18 +76,23 @@ msrv:
 # Checks the dependencies' advisories, licences and sources with cargo-deny
 [group('check')]
 audit:
+    @cargo deny --version > /dev/null 2>&1 || { echo "audit: cargo-deny isn't installed: brew install cargo-deny, or cargo install --locked cargo-deny" >&2; exit 2; }
     cargo deny check
 
 # Fuzzes one target on nightly: just fuzz config -- -max_total_time=300
 [env('ASAN_OPTIONS', 'detect_leaks=0')]
 [group('unsafe')]
 fuzz TARGET *args:
+    @rustup run nightly rustc --version > /dev/null 2>&1 || { echo "fuzz: it needs Rust nightly: rustup toolchain install nightly" >&2; exit 2; }
+    @cargo +nightly fuzz --version > /dev/null 2>&1 || { echo "fuzz: cargo-fuzz isn't installed: cargo install --locked cargo-fuzz" >&2; exit 2; }
     cargo +nightly fuzz run "$@"
 
 # Runs the unsafe code's tests under a sanitizer, on nightly: just sanitize miri, or just sanitize
 # address (AddressSanitizer, from a terminal). Each edition's `sanitize` names its own tools.
 [group('unsafe')]
 sanitize TOOL *args:
+    @rustup run nightly rustc --version > /dev/null 2>&1 || { echo "sanitize: it needs Rust nightly: rustup toolchain install nightly" >&2; exit 2; }
+    @[ "$1" != miri ] || cargo +nightly miri --version > /dev/null 2>&1 || { echo "sanitize: Miri isn't installed: rustup +nightly component add miri" >&2; exit 2; }
     case "$1" in \
       miri) shift; cargo +nightly miri test -p mutastic-terminal --locked "$@" ;; \
       address) shift; RUSTFLAGS=-Zsanitizer=address cargo +nightly test -p mutastic-terminal --locked --lib --target "$(rustc -vV | sed -n 's/^host: //p')" "$@" ;; \
