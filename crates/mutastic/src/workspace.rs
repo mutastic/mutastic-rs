@@ -559,4 +559,46 @@ mod tests {
             "a member stays a member: {app}"
         );
     }
+
+    /// A source renamed or deleted since the last sync is gone from the copy, so the old file
+    /// isn't built beside the new; the copy's `Cargo.lock`, which Cargo writes there, stays.
+    #[test]
+    fn a_renamed_or_deleted_source_is_gone_from_the_copy() {
+        let root = std::env::temp_dir().join(format!("mutastic-renamed-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let write = |path: &str, text: &str| {
+            let file = root.join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        write(
+            "Cargo.toml",
+            "[package]\nname = \"renamed\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        );
+        write("src/lib.rs", "mod prices;\n");
+        write("src/prices.rs", "");
+        write("src/gone/mod.rs", "");
+
+        let project = read(&root.display().to_string()).unwrap();
+        sync(&project, &Overrides::new()).unwrap();
+        let copy = project.copy_dir();
+        std::fs::write(copy.join("Cargo.lock"), "# written by Cargo\n").unwrap();
+        std::fs::rename(root.join("src/prices.rs"), root.join("src/pricing.rs")).unwrap();
+        std::fs::remove_dir_all(root.join("src/gone")).unwrap();
+        sync(&project, &Overrides::new()).unwrap();
+        let has = |path: &str| copy.join(path).exists();
+        let (renamed, old, gone, lock) = (
+            has("src/pricing.rs"),
+            has("src/prices.rs"),
+            has("src/gone/mod.rs"),
+            has("Cargo.lock"),
+        );
+        std::fs::remove_dir_all(&root).ok();
+        assert!(
+            renamed && !old,
+            "the renamed source is there under its new name alone"
+        );
+        assert!(!gone, "a deleted source is gone");
+        assert!(lock, "the copy's Cargo.lock stays");
+    }
 }
