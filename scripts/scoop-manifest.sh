@@ -16,8 +16,8 @@ sum() {
   printf '%s\n' "$found"
 }
 
-x64=$(sum "mutastic-$version-x86_64-pc-windows-msvc.zip")
-arm64=$(sum "mutastic-$version-aarch64-pc-windows-msvc.zip")
+x64=$(sum "mutastic-$version-windows-x86_64.zip")
+arm64=$(sum "mutastic-$version-windows-arm64.zip")
 jq --arg version "$version" --arg x64 "$x64" --arg arm64 "$arm64" '
   def release($arch; $hash):
     .autoupdate.architecture[$arch] | map_values(gsub("\\$version"; $version)) + {hash: $hash};

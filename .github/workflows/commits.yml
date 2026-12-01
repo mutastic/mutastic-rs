@@ -103,6 +103,7 @@ jobs:
       # release-status and release-prepare's preflight, against a stand-in for gh.
       - run: sh scripts/test-release-status.sh
       - run: sh scripts/test-release-prepare.sh
+      - run: sh scripts/test-scoop-manifest.sh
       - name: A release is ready to tag
         if: github.event_name != 'push'
         run: sh scripts/release-check.sh --no-build --subject "${TITLE:-$(git log -1 --format=%s "$HEAD_SHA")}"

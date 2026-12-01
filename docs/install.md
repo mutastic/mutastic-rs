@@ -122,21 +122,21 @@ scripts/install.sh` runs the installer itself.
 
 ## How a release is laid out
 
-Each release, tagged `v<version>`, holds an archive for each target, named for it, `SHA256SUMS`,
-and Scoop's manifest:
+Each release, tagged `v<version>`, holds an archive for each system, named for its os and
+architecture, `SHA256SUMS`, and Scoop's manifest:
 
 ```text
-mutastic-<version>-aarch64-apple-darwin.tar.gz
-mutastic-<version>-x86_64-apple-darwin.tar.gz
-mutastic-<version>-x86_64-unknown-linux-musl.tar.gz
-mutastic-<version>-aarch64-unknown-linux-musl.tar.gz
-mutastic-<version>-x86_64-pc-windows-msvc.zip
-mutastic-<version>-aarch64-pc-windows-msvc.zip
+mutastic-<version>-macos-arm64.tar.gz
+mutastic-<version>-macos-x86_64.tar.gz
+mutastic-<version>-linux-x86_64.tar.gz
+mutastic-<version>-linux-arm64.tar.gz
+mutastic-<version>-windows-x86_64.zip
+mutastic-<version>-windows-arm64.zip
 SHA256SUMS
 mutastic.json
 ```
 
-Each archive holds one directory, `mutastic-<version>-<target>/`, with `mutastic` and
+Each archive holds one directory, `mutastic-<version>-<os>-<arch>/`, with `mutastic` and
 `cargo-mutastic` (`.exe` on Windows), the licence and the README. The Windows builds need nothing
 else installed. The release workflow builds them from the tag, and installs the Windows builds with
 both installers on Windows before the release is drafted.
