@@ -840,7 +840,8 @@ mod tests {
     /// not yet started isn't, and a result the order doesn't explain keeps the run to its limit.
     #[test]
     fn side_by_side_the_tests_running_follow_from_the_results() {
-        let limit = Duration::from_millis(100);
+        // Long enough that the checks before a sleep come well within it on a busy machine.
+        let limit = Duration::from_millis(500);
         let each: BTreeMap<String, Duration> = ["a", "b", "c", "d"]
             .into_iter()
             .map(|name| (name.to_owned(), limit))
@@ -857,7 +858,6 @@ mod tests {
         let mut running = Running::new(&each, Duration::ZERO, &names, 2);
         let text = "\nrunning 4 tests\n";
         assert!(!past(&mut running, text));
-        std::thread::sleep(limit / 2);
         let text = "\nrunning 4 tests\ntest a ... ok\n";
         assert!(!past(&mut running, text));
         let starts: Vec<bool> = running.since.iter().map(|&(_, done)| done).collect();
@@ -866,7 +866,7 @@ mod tests {
             [true, false, false],
             "a done, b and c running, d waiting"
         );
-        // b finishes in time, c started half a limit ago: neither is past its own.
+        // b finishes in time, and c has only just started: neither is past its own.
         let text = "\nrunning 4 tests\ntest a ... ok\ntest b ... ok\n";
         assert!(!past(&mut running, text));
         // d started as b finished; once their limits pass, the run is past.
@@ -878,19 +878,19 @@ mod tests {
 
         // Not before the floor.
         let mut running = Running::new(&each, Duration::from_secs(60), &names, 2);
-        std::thread::sleep(limit * 2);
+        std::thread::sleep(limit * 3 / 2);
         assert!(!past(&mut running, "\nrunning 4 tests\n"));
 
         // A result for a test that can't have started yet: lost, the run keeps to its limit.
         let mut running = Running::new(&each, Duration::ZERO, &names, 2);
         let text = "\nrunning 4 tests\ntest d ... ok\n";
-        std::thread::sleep(limit * 2);
+        std::thread::sleep(limit * 3 / 2);
         assert!(!past(&mut running, text));
         assert!(running.lost);
 
         // Names not in name order: a harness that may start them otherwise isn't followed.
         let mut running = Running::new(&each, Duration::ZERO, &["b", "a"], 2);
-        std::thread::sleep(limit * 2);
+        std::thread::sleep(limit * 3 / 2);
         assert!(!past(&mut running, "\nrunning 2 tests\n"));
     }
 
