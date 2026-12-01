@@ -40,7 +40,7 @@
         if (-not $mutasticHome) { $mutasticHome = Join-Path $env:USERPROFILE '.mutastic' }
         $bin = $env:MUTASTIC_BIN_DIR
         if (-not $bin) { $bin = Join-Path $mutasticHome 'bin' }
-        $name = "mutastic-$version-$target"
+        $name = "mutastic-$version-$(Get-MutasticArchiveSystem $version $target)"
 
         $work = Join-Path ([IO.Path]::GetTempPath()) "mutastic-install-$([Guid]::NewGuid())"
         New-Item -ItemType Directory -Path $work | Out-Null
@@ -87,16 +87,28 @@
         Write-Host "mutastic: $message"
     }
 
-    # The release target for this machine, as Rust names it: the machine's own processor, from the
+    # This machine's release, as its archive names it: the machine's own processor, from the
     # system environment, as an x64 PowerShell runs on Arm64 too and says AMD64 in its own.
     function Get-MutasticTarget {
         $arch = [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE', 'Machine')
         if (-not $arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
         switch ($arch) {
-            'AMD64' { return 'x86_64-pc-windows-msvc' }
-            'ARM64' { return 'aarch64-pc-windows-msvc' }
+            'AMD64' { return 'windows-x86_64' }
+            'ARM64' { return 'windows-arm64' }
             default { throw "mutastic: there's no mutastic release for Windows on $arch yet: build it from source, as the install page says" }
         }
+    }
+
+    # The archive's name for a system in a release: by os and architecture, or, before 1.5.0, by
+    # Rust's target.
+    function Get-MutasticArchiveSystem([string] $version, [string] $system) {
+        if ($version -match '^(0\.|1\.[0-4]\.)') {
+            switch ($system) {
+                'windows-x86_64' { return 'x86_64-pc-windows-msvc' }
+                'windows-arm64' { return 'aarch64-pc-windows-msvc' }
+            }
+        }
+        return $system
     }
 
     # The newest release's version, from where GitHub's "latest release" page redirects to.

@@ -8,7 +8,7 @@
 //! release each minor together; with none of it, the newest installed.
 //!
 //! With neither, and a release published for this machine, it's fetched the first time, as the Java
-//! edition is: `mutastic-swift-<version>-<target>.tar.gz` from the Swift edition's releases,
+//! edition is: `mutastic-swift-<version>-<os>-<arch>.tar.gz` from the Swift edition's releases,
 //! checked against the release's `SHA256SUMS` when it has one, and kept, its top directory's
 //! contents, `mutastic-swift` and `synsites` side by side, in `swift-<version>/`.
 //!
@@ -38,15 +38,15 @@ const SHELF: crate::java::Shelf = crate::java::Shelf {
     kept,
 };
 
-/// The machine a Swift edition is released for, by the name its archive has: the Rust target its
-/// release is built on. On Linux that's glibc's, whichever libc this mutastic was built for, as
-/// the site finder carries the Swift runtime in it.
+/// The machine a Swift edition is released for, by the name its archive has: `<os>-<arch>`. On
+/// Linux its build is glibc's, whichever libc this mutastic was built for, as the site finder
+/// carries the Swift runtime in it.
 fn target() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("linux", "x86_64") => Some("x86_64-unknown-linux-gnu"),
-        ("linux", "aarch64") => Some("aarch64-unknown-linux-gnu"),
-        ("macos", "aarch64") => Some("aarch64-apple-darwin"),
-        ("macos", "x86_64") => Some("x86_64-apple-darwin"),
+        ("linux", "x86_64") => Some("linux-x86_64"),
+        ("linux", "aarch64") => Some("linux-arm64"),
+        ("macos", "aarch64") => Some("macos-arm64"),
+        ("macos", "x86_64") => Some("macos-x86_64"),
         _ => None,
     }
 }

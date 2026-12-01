@@ -1,8 +1,12 @@
 # The native `mutastic` command for each target, on a version tag (`v0.2.1`), as a draft release
 # with a summary for its approver, then published as the latest release once they approve the
-# `release` environment's deployment, the one step a person takes after the tag. Each target is `mutastic-<version>-<target>.tar.gz`, or `.zip` on
-# Windows, holding `mutastic-<version>-<target>/` with `mutastic` and `cargo-mutastic` (`.exe` on
-# Windows), the licence and the README; and `SHA256SUMS` lists them all. `scripts/install.sh` and
+# `release` environment's deployment, the one step a person takes after the tag. Each target is
+# `mutastic-<version>-<os>-<arch>.tar.gz` (`macos`, `linux` or `windows`; `arm64` or `x86_64`), or
+# `.zip` on Windows, holding `mutastic-<version>-<os>-<arch>/` with `mutastic` and `cargo-mutastic`
+# (`.exe` on Windows), the licence and the README; and `SHA256SUMS` lists them all. For 1.5.0
+# alone, each is attached under its old name too, by Rust's target
+# (`mutastic-1.5.0-x86_64-pc-windows-msvc.zip`), for installers and Scoop buckets that still ask
+# for it. `scripts/install.sh` and
 # `scripts/install.ps1` install from that layout, as does cargo-binstall; `mutastic.json` is Scoop's
 # manifest for the release, from `scoop/mutastic.json`. Before the release is drafted, both
 # installers install the Windows builds on Windows, and the installed command runs a crate and
@@ -67,13 +71,13 @@ jobs:
     strategy:
       matrix:
         include:
-          - { target: aarch64-apple-darwin, os: macos-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
-          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
-          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
-          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+          - { target: aarch64-apple-darwin, asset: macos-arm64, os: macos-latest }
+          - { target: x86_64-apple-darwin, asset: macos-x86_64, os: macos-latest }
+          - { target: x86_64-unknown-linux-musl, asset: linux-x86_64, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, asset: linux-arm64, os: ubuntu-24.04-arm }
+          - { target: x86_64-pc-windows-msvc, asset: windows-x86_64, os: windows-latest }
           # Cross-compiled with the MSVC Arm64 tools the runner has.
-          - { target: aarch64-pc-windows-msvc, os: windows-latest }
+          - { target: aarch64-pc-windows-msvc, asset: windows-arm64, os: windows-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 16 Oct 2026
@@ -103,16 +107,22 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          name="mutastic-${{ steps.version.outputs.version }}-${{ matrix.target }}"
+          version="${{ steps.version.outputs.version }}"
           built="target/${{ matrix.target }}/release"
-          mkdir "$name"
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            cp "$built/mutastic.exe" "$built/cargo-mutastic.exe" LICENSE README.md "$name/"
-            7z a -tzip "$name.zip" "$name"
-          else
-            cp "$built/mutastic" "$built/cargo-mutastic" LICENSE README.md "$name/"
-            tar -czf "$name.tar.gz" "$name"
-          fi
+          # By os and architecture; for 1.5.0 alone, by Rust's target too, the name installers
+          # and Scoop buckets from before it ask for. Drop the second after 1.5.0.
+          names="mutastic-$version-${{ matrix.asset }}"
+          [[ "$version" != 1.5.0 ]] || names="$names mutastic-$version-${{ matrix.target }}"
+          for name in $names; do
+            mkdir "$name"
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              cp "$built/mutastic.exe" "$built/cargo-mutastic.exe" LICENSE README.md "$name/"
+              7z a -tzip "$name.zip" "$name"
+            else
+              cp "$built/mutastic" "$built/cargo-mutastic" LICENSE README.md "$name/"
+              tar -czf "$name.tar.gz" "$name"
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}

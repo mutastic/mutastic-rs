@@ -7,14 +7,14 @@
     "notes": "In a Maven or Gradle project, mutastic fetches its Java edition the first time it runs there, which needs JDK 25.",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/mutastic/mutastic-rs/releases/download/v0.0.0/mutastic-0.0.0-x86_64-pc-windows-msvc.zip",
+            "url": "https://github.com/mutastic/mutastic-rs/releases/download/v0.0.0/mutastic-0.0.0-windows-x86_64.zip",
             "hash": "0000000000000000000000000000000000000000000000000000000000000000",
-            "extract_dir": "mutastic-0.0.0-x86_64-pc-windows-msvc"
+            "extract_dir": "mutastic-0.0.0-windows-x86_64"
         },
         "arm64": {
-            "url": "https://github.com/mutastic/mutastic-rs/releases/download/v0.0.0/mutastic-0.0.0-aarch64-pc-windows-msvc.zip",
+            "url": "https://github.com/mutastic/mutastic-rs/releases/download/v0.0.0/mutastic-0.0.0-windows-arm64.zip",
             "hash": "0000000000000000000000000000000000000000000000000000000000000000",
-            "extract_dir": "mutastic-0.0.0-aarch64-pc-windows-msvc"
+            "extract_dir": "mutastic-0.0.0-windows-arm64"
         }
     },
     "bin": [
@@ -27,12 +27,12 @@
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/mutastic/mutastic-rs/releases/download/v$version/mutastic-$version-x86_64-pc-windows-msvc.zip",
-                "extract_dir": "mutastic-$version-x86_64-pc-windows-msvc"
+                "url": "https://github.com/mutastic/mutastic-rs/releases/download/v$version/mutastic-$version-windows-x86_64.zip",
+                "extract_dir": "mutastic-$version-windows-x86_64"
             },
             "arm64": {
-                "url": "https://github.com/mutastic/mutastic-rs/releases/download/v$version/mutastic-$version-aarch64-pc-windows-msvc.zip",
-                "extract_dir": "mutastic-$version-aarch64-pc-windows-msvc"
+                "url": "https://github.com/mutastic/mutastic-rs/releases/download/v$version/mutastic-$version-windows-arm64.zip",
+                "extract_dir": "mutastic-$version-windows-arm64"
             }
         },
         "hash": {

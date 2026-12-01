@@ -363,7 +363,9 @@ fn the_java_edition_is_fetched_once_checked_and_kept() {
     let version = mutastic(&shop, &["--version"]).output().unwrap();
     assert_eq!(
         text(&version.stdout).lines().nth(2),
-        Some("Java edition: not fetched yet, which happens the first time mutastic runs in a Maven or Gradle project")
+        Some(
+            "Java edition: not fetched yet, which happens the first time mutastic runs in a Maven or Gradle project"
+        )
     );
 
     let (output, given) = releases.run(&shop, &["verify", "m855c8e3c"], &java);
@@ -470,23 +472,32 @@ fn mutastic_java_home_runs_the_java_edition_and_the_build_keeps_its_own() {
 }
 
 /// The installer, `scripts/install.sh`, on releases on disk as the release workflow lays them out:
-/// one archive a target, and SHA256SUMS.
+/// one archive a system, by its os and architecture, and SHA256SUMS; before 1.5.0, by Rust's
+/// target.
 fn install(root: &Path, sum: Option<&str>) -> (Output, PathBuf) {
+    install_version(root, sum, "9.9.9")
+}
+
+fn install_version(root: &Path, sum: Option<&str>, version: &str) -> (Output, PathBuf) {
     let releases = root.join("releases");
-    let at = releases.join("download/v9.9.9");
+    let at = releases.join(format!("download/v{version}"));
     std::fs::create_dir_all(&at).unwrap();
     let mut sums = String::new();
-    for target in [
-        "aarch64-apple-darwin",
-        "x86_64-apple-darwin",
-        "x86_64-unknown-linux-musl",
-        "aarch64-unknown-linux-musl",
+    let before = version.starts_with("0.") || version.starts_with("1.4.");
+    for (system, target) in [
+        ("macos-arm64", "aarch64-apple-darwin"),
+        ("macos-x86_64", "x86_64-apple-darwin"),
+        ("linux-x86_64", "x86_64-unknown-linux-musl"),
+        ("linux-arm64", "aarch64-unknown-linux-musl"),
     ] {
-        let name = format!("mutastic-9.9.9-{target}");
+        let name = format!(
+            "mutastic-{version}-{}",
+            if before { target } else { system }
+        );
         let stage = root.join("stage");
         executable(
             &stage.join(&name).join("mutastic"),
-            "#!/bin/sh\necho native 9.9.9\n",
+            &format!("#!/bin/sh\necho native {version}\n"),
         );
         executable(&stage.join(&name).join("cargo-mutastic"), "#!/bin/sh\n");
         let archive = at.join(format!("{name}.tar.gz"));
@@ -512,7 +523,7 @@ fn install(root: &Path, sum: Option<&str>) -> (Output, PathBuf) {
         .env("HOME", root)
         .env("MUTASTIC_HOME", root.join("home"))
         .env("MUTASTIC_BIN_DIR", &bin)
-        .env("MUTASTIC_NATIVE_VERSION", "9.9.9")
+        .env("MUTASTIC_NATIVE_VERSION", version)
         .env(
             "MUTASTIC_NATIVE_RELEASES",
             format!("file://{}", releases.display()),
@@ -537,6 +548,14 @@ fn the_installer_checks_the_native_command_and_links_it() {
     assert_eq!(output.status.code(), Some(1));
     assert!(text(&output.stderr).contains("doesn't match its checksum: not installed"));
     assert!(!bin.join("mutastic").exists());
+
+    // A release from before 1.5.0 named its archives by Rust's target, which the installer asks
+    // for there.
+    let root = scratch("install-before");
+    let (output, bin) = install_version(&root, None, "1.4.0");
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    let ran = Command::new(bin.join("mutastic")).output().unwrap();
+    assert_eq!(text(&ran.stdout), "native 1.4.0\n");
 }
 
 /// A Swift package or an Xcode project is the Swift edition's, which isn't released: refused with
@@ -729,10 +748,10 @@ fn publish_swift(root: &Path, version: &str, target: &str) -> String {
 /// This machine's Swift release target, as the Swift edition's archives are named.
 fn swift_target() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("linux", "x86_64") => Some("x86_64-unknown-linux-gnu"),
-        ("linux", "aarch64") => Some("aarch64-unknown-linux-gnu"),
-        ("macos", "aarch64") => Some("aarch64-apple-darwin"),
-        ("macos", "x86_64") => Some("x86_64-apple-darwin"),
+        ("linux", "x86_64") => Some("linux-x86_64"),
+        ("linux", "aarch64") => Some("linux-arm64"),
+        ("macos", "aarch64") => Some("macos-arm64"),
+        ("macos", "x86_64") => Some("macos-x86_64"),
         _ => None,
     }
 }
@@ -788,7 +807,7 @@ fn the_swift_edition_is_fetched_once_checked_and_kept() {
     // A release with no archive for this machine says so.
     let other = root.join("other");
     write(&other.join("Package.swift"), "// swift-tools-version:6.0\n");
-    let elsewhere = publish_swift(&root, &version, "riscv64gc-unknown-linux-gnu");
+    let elsewhere = publish_swift(&root, &version, "linux-riscv64");
     let missing = output_of(
         mutastic(&other, &["run"])
             .env_remove("MUTASTIC_SWIFT_ENGINE")

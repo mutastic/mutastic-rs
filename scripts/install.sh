@@ -50,13 +50,13 @@ windows() {
   esac
 }
 
-# The release target for this machine, as Rust names it. On Windows, the processor is Windows' own
-# word for it: a shell built for x86-64 runs on Arm64 too, and says x86_64.
+# This machine's release, as its archive names it: <os>-<arch>. On Windows, the processor is
+# Windows' own word for it: a shell built for x86-64 runs on Arm64 too, and says x86_64.
 target() {
   if windows; then
     case "${PROCESSOR_ARCHITEW6432:-${PROCESSOR_ARCHITECTURE:-}}" in
-      ARM64) echo aarch64-pc-windows-msvc ;;
-      AMD64) echo x86_64-pc-windows-msvc ;;
+      ARM64) echo windows-arm64 ;;
+      AMD64) echo windows-x86_64 ;;
       *) fail "there's no mutastic release for Windows on ${PROCESSOR_ARCHITECTURE:-this processor}: build it from source, as the install page says" ;;
     esac
     return
@@ -64,11 +64,29 @@ target() {
   os=$(uname -s)
   arch=$(uname -m)
   case "$os/$arch" in
-    Darwin/arm64 | Darwin/aarch64) echo aarch64-apple-darwin ;;
-    Darwin/x86_64) echo x86_64-apple-darwin ;;
-    Linux/x86_64 | Linux/amd64) echo x86_64-unknown-linux-musl ;;
-    Linux/aarch64 | Linux/arm64) echo aarch64-unknown-linux-musl ;;
+    Darwin/arm64 | Darwin/aarch64) echo macos-arm64 ;;
+    Darwin/x86_64) echo macos-x86_64 ;;
+    Linux/x86_64 | Linux/amd64) echo linux-x86_64 ;;
+    Linux/aarch64 | Linux/arm64) echo linux-arm64 ;;
     *) fail "there's no mutastic release for $os on $arch yet: build it from source, as the install page says" ;;
+  esac
+}
+
+# The archive's name for a system in a release: by os and architecture, or, before 1.5.0, by Rust's
+# target.
+archive_system() {
+  case $1 in
+    0.* | 1.[0-4].*)
+      case $2 in
+        macos-arm64) echo aarch64-apple-darwin ;;
+        macos-x86_64) echo x86_64-apple-darwin ;;
+        linux-x86_64) echo x86_64-unknown-linux-musl ;;
+        linux-arm64) echo aarch64-unknown-linux-musl ;;
+        windows-x86_64) echo x86_64-pc-windows-msvc ;;
+        windows-arm64) echo aarch64-pc-windows-msvc ;;
+      esac
+      ;;
+    *) echo "$2" ;;
   esac
 }
 
@@ -131,7 +149,7 @@ main() {
   TARGET=$(target)
   VERSION=${MUTASTIC_NATIVE_VERSION:-$(latest)}
   home=${MUTASTIC_HOME:-$(user_home)/.mutastic}
-  name="mutastic-$VERSION-$TARGET"
+  name="mutastic-$VERSION-$(archive_system "$VERSION" "$TARGET")"
   if windows; then
     bin=${MUTASTIC_BIN_DIR:-$home/bin}
     archive="$name.zip" exe=.exe
