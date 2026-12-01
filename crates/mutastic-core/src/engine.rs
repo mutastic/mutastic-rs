@@ -1696,6 +1696,9 @@ fn clean_runs(suspects: &BTreeSet<String>, flaky: usize, watched: &BTreeSet<Stri
 /// A selection's runs with no mutant in so far.
 #[derive(Default)]
 struct Samples {
+    /// How many of the selection's tests they ran, from the first: a later ask that needs more
+    /// starts again from no runs.
+    reach: usize,
     runs: usize,
     /// The tests that failed in any of them, by the name the test library runs each by.
     failing: BTreeSet<String>,
@@ -1731,6 +1734,7 @@ impl Clean {
     fn failing(
         &self,
         selection: Selection,
+        reach: usize,
         asked: &[&str],
         most: usize,
         run: impl Fn() -> Outcome,
@@ -1744,6 +1748,12 @@ impl Clean {
         let Ok(mut samples) = samples.lock() else {
             return None;
         };
+        if samples.reach < reach {
+            *samples = Samples {
+                reach,
+                ..Samples::default()
+            };
+        }
         while samples.runs < most
             && !samples.stopped
             && !asked.iter().all(|test| samples.failing.contains(*test))
@@ -2125,7 +2135,8 @@ enum Checked {
 }
 
 /// Whether the catch by the first of `failed`, of the mutant at `index` in the group `group` of
-/// `artifact`, run by the names `names` within `timeout`, holds when they run with no mutant in
+/// `artifact`, run by the names `names` within `timeout`, holds when they run with no mutant in, up
+/// to the catcher, as the tests after it never decide its catch, or all of them on the full suite
 /// (up to [`CLEAN_RUNS`] times for each selection). Of `failed`, those that fail there too are no
 /// catch, and are taken out. On the full suite (`whole`), that's all. Otherwise, when the test that
 /// caught it, or one listed before it, fails there too, and passes in the full suite with no mutant
@@ -2144,8 +2155,19 @@ fn clean_check<E: Running>(
     let Some(catcher) = failed.first().map(|test| test.name.clone()) else {
         return Checked::Stands;
     };
-    let asked: Vec<&str> = failed.iter().map(|test| test.name.as_str()).collect();
-    let Some(failing) = clean_failures(suite, artifact, names, &asked, timeout) else {
+    let caught_at = group
+        .iter()
+        .position(|&t| tests[t].name == catcher)
+        .unwrap_or(group.len());
+    // Off the full suite, only the tests up to the catcher decide its catch: only they run.
+    let reach = if whole { usize::MAX } else { caught_at + 1 };
+    let decides = |name: &&str| group.iter().take(reach).any(|&t| tests[t].name == **name);
+    let asked: Vec<&str> = failed
+        .iter()
+        .map(|test| test.name.as_str())
+        .filter(|name| decides(name))
+        .collect();
+    let Some(failing) = clean_failures(suite, artifact, names, reach, &asked, timeout) else {
         return Checked::Stands;
     };
     // Of `failed`, the tests that fail with no mutant in too are no catch: the others decide.
@@ -2160,10 +2182,6 @@ fn clean_check<E: Running>(
     if failing.is_empty() {
         return Checked::Stands;
     }
-    let caught_at = group
-        .iter()
-        .position(|&t| tests[t].name == catcher)
-        .unwrap_or(group.len());
     let before: Vec<usize> = group
         .iter()
         .take(caught_at + 1)
@@ -2181,7 +2199,14 @@ fn clean_check<E: Running>(
     let own = full.iter().map(|&t| suite.reach[t].own());
     let full_timeout = suite.limits.group(own, one_at_a_time);
     let before_names: Vec<&str> = before.iter().map(|&t| tests[t].name.as_str()).collect();
-    let failing_there = clean_failures(suite, artifact, &full_names, &before_names, full_timeout);
+    let failing_there = clean_failures(
+        suite,
+        artifact,
+        &full_names,
+        usize::MAX,
+        &before_names,
+        full_timeout,
+    );
     let dependent: Vec<usize> = match &failing_there {
         Some(failing_there) => before
             .into_iter()
@@ -2199,9 +2224,15 @@ fn clean_check<E: Running>(
             .filter(|&&t| tests[t].name == catcher)
             .map(|&t| suite.reach[t].own());
         let alone_timeout = suite.limits.group(own, true);
-        let fails_alone =
-            clean_failures(suite, artifact, &alone, &[catcher.as_str()], alone_timeout)
-                .is_none_or(|fails| fails.contains(&catcher));
+        let fails_alone = clean_failures(
+            suite,
+            artifact,
+            &alone,
+            usize::MAX,
+            &[catcher.as_str()],
+            alone_timeout,
+        )
+        .is_none_or(|fails| fails.contains(&catcher));
         return if fails_alone {
             Checked::Stands
         } else {
@@ -2250,6 +2281,7 @@ fn clean_failures<E: Running>(
     suite: &Suite<E>,
     artifact: usize,
     names: &[&str],
+    reach: usize,
     asked: &[&str],
     timeout: Duration,
 ) -> Option<BTreeSet<String>> {
@@ -2257,15 +2289,21 @@ fn clean_failures<E: Running>(
         artifact,
         names.iter().map(|name| name.to_string()).collect(),
     );
-    suite.clean.failing(selection, asked, suite.clean_runs, || {
-        suite.edition.run(
-            &suite.artifacts[artifact],
-            suite.cwd,
-            names,
-            Switches::Off,
-            timeout,
-        )
-    })
+    let (flags, tests): (Vec<&str>, Vec<&str>) =
+        names.iter().partition(|name| name.starts_with("--"));
+    let reach = reach.min(tests.len());
+    let ran: Vec<&str> = tests[..reach].iter().chain(&flags).copied().collect();
+    suite
+        .clean
+        .failing(selection, reach, asked, suite.clean_runs, || {
+            suite.edition.run(
+                &suite.artifacts[artifact],
+                suite.cwd,
+                &ran,
+                Switches::Off,
+                timeout,
+            )
+        })
 }
 
 /// The full suite a mutant whose tests in `group` failed without it is judged on instead, by
@@ -2596,7 +2634,13 @@ mod tests {
         let clean = Clean::default();
         let script = RefCell::new(vec![outcome(&["b"])]);
         let runs = Cell::new(0);
-        let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        let failing = clean.failing(
+            selection(),
+            usize::MAX,
+            &["b"],
+            CLEAN_RUNS,
+            scripted(&script, &runs),
+        );
         assert_eq!(failing, Some(BTreeSet::from(["b".to_string()])));
         assert_eq!(runs.get(), 1);
     }
@@ -2609,9 +2653,31 @@ mod tests {
         let clean = Clean::default();
         let script = RefCell::new(vec![outcome(&[]), outcome(&[]), outcome(&["b"])]);
         let runs = Cell::new(0);
-        let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        let failing = clean.failing(
+            selection(),
+            usize::MAX,
+            &["b"],
+            CLEAN_RUNS,
+            scripted(&script, &runs),
+        );
         assert_eq!(failing, Some(BTreeSet::from(["b".to_string()])));
         assert_eq!(runs.get(), 3);
+    }
+
+    /// A selection's runs reach only as far as a catcher asks, and are kept: a catcher no further
+    /// runs nothing more, and one further runs the selection again that far.
+    #[test]
+    fn a_selection_runs_as_far_as_its_furthest_catcher() {
+        let clean = Clean::default();
+        let script = RefCell::new(vec![outcome(&[]), outcome(&[])]);
+        let runs = Cell::new(0);
+        let up_to = |reach| clean.failing(selection(), reach, &["a"], 1, scripted(&script, &runs));
+        assert_eq!(up_to(1), Some(BTreeSet::new()));
+        assert_eq!(up_to(1), Some(BTreeSet::new()));
+        assert_eq!(runs.get(), 1);
+        assert_eq!(up_to(2), Some(BTreeSet::new()));
+        assert_eq!(up_to(1), Some(BTreeSet::new()));
+        assert_eq!(runs.get(), 2);
     }
 
     /// A run whose order can change a result checks each selection up to [`CLEAN_RUNS`] times: one
@@ -2633,9 +2699,21 @@ mod tests {
         let clean = Clean::default();
         let script = RefCell::new(vec![outcome(&[]); CLEAN_RUNS]);
         let runs = Cell::new(0);
-        let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        let failing = clean.failing(
+            selection(),
+            usize::MAX,
+            &["b"],
+            CLEAN_RUNS,
+            scripted(&script, &runs),
+        );
         assert_eq!(failing, Some(BTreeSet::new()));
-        let again = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        let again = clean.failing(
+            selection(),
+            usize::MAX,
+            &["b"],
+            CLEAN_RUNS,
+            scripted(&script, &runs),
+        );
         assert_eq!(again, Some(BTreeSet::new()));
         assert_eq!(runs.get(), CLEAN_RUNS);
     }
@@ -2650,7 +2728,13 @@ mod tests {
         };
         let script = RefCell::new(vec![timed_out]);
         let runs = Cell::new(0);
-        let failing = clean.failing(selection(), &["b"], CLEAN_RUNS, scripted(&script, &runs));
+        let failing = clean.failing(
+            selection(),
+            usize::MAX,
+            &["b"],
+            CLEAN_RUNS,
+            scripted(&script, &runs),
+        );
         assert_eq!(failing, None);
         assert_eq!(runs.get(), 1);
     }
