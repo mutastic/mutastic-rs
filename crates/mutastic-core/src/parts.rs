@@ -183,9 +183,10 @@ pub trait TestRunner {
     ) -> Outcome;
 
     /// [`run`](Self::run), with each test also stopped at its own limit in `each`, by name, once
-    /// the run has gone on for [`FLOOR`](crate::limits::FLOOR): asked only of tests run one at a
-    /// time, as each then starts as the last ends. A runner that can't tell which test is running
-    /// keeps to `timeout` alone.
+    /// the run has gone on for [`FLOOR`](crate::limits::FLOOR), where the runner can tell which
+    /// tests are running and since when: one at a time, or side by side when the test library
+    /// starts them in an order the runner knows. A runner that can't tell keeps to `timeout`
+    /// alone.
     fn run_each(
         &self,
         artifact: &Self::Artifact,

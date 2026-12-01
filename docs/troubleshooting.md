@@ -106,10 +106,11 @@ arithmetic that hang loops.
 The time limit comes from each test's own time: how long it takes with no mutant in. Each test may
 take five times that, and a second. A test binary's tests run side by side, as `cargo test` runs
 them, so its limit is the longest test's, with the others' shared out between the tests that run at
-once, rather than every test's added up; and a run is never stopped before ten seconds. Twenty tests
-of a second and one fast test, which a mutant makes loop for ever, are stopped after about 20
-seconds when that mutant runs on its own on 8 cores, where their limits added up come to two
-minutes.
+once, rather than every test's added up; and a run is never stopped before ten seconds. A test that
+runs past its own limit stops the run there, once those ten seconds are up: libtest starts a
+binary's tests in name order, the next as each finishes, so its results say which are running. Twenty
+tests of a second and one fast test, which a mutant makes loop for ever, are stopped after ten
+seconds, where their limits added up come to two minutes.
 
 Some tests take far longer in the coverage pass than on their own, as it records every call's whole
 numbers: a test that makes millions of calls is run again on its own, without the recording, to

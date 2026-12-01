@@ -236,7 +236,7 @@ fn run_watched(
     };
     let (printed, reader) = read_shared(child.stdout.take());
     let errors = read_all(child.stderr.take());
-    let mut running = Running::new(each, floor);
+    let mut running = Running::new(each, floor, names, crate::limits::test_threads());
     let mut pause = Duration::from_micros(200);
     let status = loop {
         match child.try_wait() {
@@ -436,33 +436,75 @@ fn descendants(pid: u32) -> Vec<u32> {
     found.split_off(1)
 }
 
-/// The test running in a run of tests one at a time, and since when, to stop it at its own limit.
+/// The tests running in a run, and since when, to stop one at its own limit. One at a time,
+/// libtest says each test as it starts, `test NAME ... `. Side by side it says a test only as it
+/// finishes, but starts them in name order: as many as it has threads, then the next as each
+/// finishes. So from the results it has printed, the tests running, and since when, follow.
 struct Running<'a> {
     each: &'a BTreeMap<String, Duration>,
     /// No test is stopped before the run has gone on this long.
     floor: Duration,
+    /// One at a time: the test running, by the line that started it, and since when.
     test: Option<(String, Instant)>,
+    /// Side by side: the tests in the order libtest starts them, and how many run at once; none
+    /// one at a time.
+    order: Option<(Vec<String>, usize)>,
+    /// Side by side: when each test started, by its place in `order`, as far as any has, and
+    /// whether it has finished.
+    since: Vec<(Instant, bool)>,
+    /// How much of what libtest printed has been read, in whole lines.
+    read: usize,
+    /// A result the order doesn't explain: this run keeps to its own limit.
+    lost: bool,
 }
 
 impl<'a> Running<'a> {
-    fn new(each: &'a BTreeMap<String, Duration>, floor: Duration) -> Self {
+    /// For a run of `names`, on `threads` threads unless the names say one at a time.
+    fn new(
+        each: &'a BTreeMap<String, Duration>,
+        floor: Duration,
+        names: &[&str],
+        threads: usize,
+    ) -> Self {
+        let one_at_a_time = threads <= 1 || names.contains(&"--test-threads=1");
+        let tests: Vec<String> = names
+            .iter()
+            .filter(|name| !name.starts_with("--"))
+            .map(|name| (*name).to_owned())
+            .collect();
+        // libtest's own tests are listed in name order; a harness that lists them otherwise may
+        // start them otherwise too, so its order isn't followed.
+        let in_name_order = tests.is_sorted();
+        let order = (!one_at_a_time && !each.is_empty()).then(|| {
+            let mut tests = tests;
+            tests.dedup();
+            (tests, threads)
+        });
         Running {
             each,
             floor,
             test: None,
+            order,
+            since: Vec::new(),
+            read: 0,
+            lost: !in_name_order,
         }
     }
 
-    /// Whether the test running now, as `printed` says, has run past its limit, once the run that
+    /// Whether a test running now, as `printed` says, has run past its limit, once the run that
     /// `started` is past the floor.
     fn over(&mut self, printed: &Mutex<Vec<u8>>, started: Instant) -> bool {
         if self.each.is_empty() {
             return false;
         }
-        let now = {
-            let printed = printed.lock().unwrap_or_else(PoisonError::into_inner);
-            started_last(&printed)
-        };
+        let printed = printed.lock().unwrap_or_else(PoisonError::into_inner);
+        if self.order.is_some() {
+            self.follow(&printed);
+            drop(printed);
+            return !self.lost && started.elapsed() >= self.floor && self.side_by_side_over();
+        }
+        let now = started_last(&printed);
+        drop(printed);
         match (now, &self.test) {
             (None, _) => self.test = None,
             (Some(name), Some((running, _))) if *running == name => {}
@@ -477,6 +519,59 @@ impl<'a> Running<'a> {
                 .get(name)
                 .is_some_and(|limit| since.elapsed() > *limit)
     }
+
+    /// Reads the whole lines printed since the last look: `running N tests` starts the first
+    /// tests, as many as run at once, and each result starts the next.
+    fn follow(&mut self, printed: &[u8]) {
+        let Some((order, threads)) = &self.order else {
+            return;
+        };
+        let Some(end) = printed.iter().rposition(|&byte| byte == b'\n') else {
+            return;
+        };
+        if end < self.read {
+            return;
+        }
+        let lines = String::from_utf8_lossy(&printed[self.read..=end]).into_owned();
+        self.read = end + 1;
+        let now = Instant::now();
+        for line in lines.lines() {
+            if line.starts_with("running ") && self.since.is_empty() {
+                self.since = vec![(now, false); (*threads).min(order.len())];
+            } else if let Some(name) = finished(line) {
+                match order.iter().position(|test| test == name) {
+                    Some(at) if at < self.since.len() && !self.since[at].1 => {
+                        self.since[at].1 = true;
+                        if self.since.len() < order.len() {
+                            self.since.push((now, false));
+                        }
+                    }
+                    _ => self.lost = true,
+                }
+            }
+        }
+    }
+
+    /// Side by side, whether a test started and unfinished has run past its own limit.
+    fn side_by_side_over(&self) -> bool {
+        let Some((order, _)) = &self.order else {
+            return false;
+        };
+        self.since.iter().zip(order).any(|(&(since, done), name)| {
+            !done
+                && self
+                    .each
+                    .get(name)
+                    .is_some_and(|limit| since.elapsed() > *limit)
+        })
+    }
+}
+
+/// The test a line of libtest's says finished, `test NAME ... ok`: none for any other line, such
+/// as `test NAME has been running for over 60 seconds`.
+fn finished(line: &str) -> Option<&str> {
+    let (name, result) = line.strip_prefix("test ")?.split_once(" ... ")?;
+    (!result.is_empty()).then_some(name)
 }
 
 /// The test libtest started last and hasn't finished: the last line, `test NAME ... `, with no
@@ -738,6 +833,83 @@ mod tests {
         assert!(waited.timed_out, "{waited:?}");
         assert!(took >= Duration::from_secs(3), "{took:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Side by side, libtest starts as many tests as it has threads, in name order, and the next
+    /// as each finishes: a test that started and hasn't finished is stopped at its own limit, one
+    /// not yet started isn't, and a result the order doesn't explain keeps the run to its limit.
+    #[test]
+    fn side_by_side_the_tests_running_follow_from_the_results() {
+        let limit = Duration::from_millis(100);
+        let each: BTreeMap<String, Duration> = ["a", "b", "c", "d"]
+            .into_iter()
+            .map(|name| (name.to_owned(), limit))
+            .collect();
+        let started = Instant::now();
+        let printed = |text: &str| Mutex::new(text.as_bytes().to_vec());
+        let past = |running: &mut Running<'_>, text: &str| {
+            let printed = printed(text);
+            running.over(&printed, started)
+        };
+        let names = ["a", "b", "c", "d"];
+
+        // a and b start; a finishes, so c starts; b and c run on.
+        let mut running = Running::new(&each, Duration::ZERO, &names, 2);
+        let text = "\nrunning 4 tests\n";
+        assert!(!past(&mut running, text));
+        std::thread::sleep(limit / 2);
+        let text = "\nrunning 4 tests\ntest a ... ok\n";
+        assert!(!past(&mut running, text));
+        let starts: Vec<bool> = running.since.iter().map(|&(_, done)| done).collect();
+        assert_eq!(
+            starts,
+            [true, false, false],
+            "a done, b and c running, d waiting"
+        );
+        // b finishes in time, c started half a limit ago: neither is past its own.
+        let text = "\nrunning 4 tests\ntest a ... ok\ntest b ... ok\n";
+        assert!(!past(&mut running, text));
+        // d started as b finished; once their limits pass, the run is past.
+        std::thread::sleep(limit * 3 / 2);
+        assert!(
+            past(&mut running, text),
+            "c and d ran past their own limits"
+        );
+
+        // Not before the floor.
+        let mut running = Running::new(&each, Duration::from_secs(60), &names, 2);
+        std::thread::sleep(limit * 2);
+        assert!(!past(&mut running, "\nrunning 4 tests\n"));
+
+        // A result for a test that can't have started yet: lost, the run keeps to its limit.
+        let mut running = Running::new(&each, Duration::ZERO, &names, 2);
+        let text = "\nrunning 4 tests\ntest d ... ok\n";
+        std::thread::sleep(limit * 2);
+        assert!(!past(&mut running, text));
+        assert!(running.lost);
+
+        // Names not in name order: a harness that may start them otherwise isn't followed.
+        let mut running = Running::new(&each, Duration::ZERO, &["b", "a"], 2);
+        std::thread::sleep(limit * 2);
+        assert!(!past(&mut running, "\nrunning 2 tests\n"));
+    }
+
+    /// Of libtest's lines, a result names the test that finished; a warning that one has run
+    /// long, or a start with no result yet, doesn't.
+    #[test]
+    fn a_result_line_names_the_test_that_finished() {
+        assert_eq!(finished("test tests::a ... ok"), Some("tests::a"));
+        assert_eq!(finished("test tests::a ... FAILED"), Some("tests::a"));
+        assert_eq!(
+            finished("test tests::a ... ignored, slow"),
+            Some("tests::a")
+        );
+        assert_eq!(finished("test tests::a ... "), None);
+        assert_eq!(
+            finished("test tests::a has been running for over 60 seconds"),
+            None
+        );
+        assert_eq!(finished("running 2 tests"), None);
     }
 
     /// Run one at a time, libtest says each test as it starts: the last, with no result after it,
