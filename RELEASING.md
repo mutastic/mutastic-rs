@@ -56,7 +56,11 @@ repository keeps the same script.
 1. `just release-prepare X.Y.Z`, from `main`: the release commit on `release-X.Y.Z` and its pull
    request, `chore(release): version X.Y.Z`. It first refuses on what would stop the release at
    its end, after the builds (`scripts/release-preflight.sh`, [Each release](#each-release), step
-   6). Read the section and the diff.
+   6). Read the section and the diff. Should `main` move before it merges, `just release-prepare
+   --refresh X.Y.Z`, on the branch, merges `main` in, keeping what was edited by hand, gathers the
+   section again with `main`'s new entries, writes again what the release commit writes from the
+   tree, and pushes: the pull request stays open, and nothing is force-pushed. A section edited by
+   hand, or a conflict, stops it, saying so.
 2. `just release-check X.Y.Z` on that branch: ready, or a list of what isn't.
 3. `just candidate`: the native `mutastic` from the release commit over every fixture, then the
    corpus (`gh workflow run corpus.yml --ref release-X.Y.Z`). Then merge the pull request

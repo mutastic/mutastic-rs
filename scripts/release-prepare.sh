@@ -3,6 +3,7 @@
 # remembered by hand: `just release-prepare X.Y.Z` runs it.
 #
 #   scripts/release-prepare.sh [--dry-run] X.Y.Z
+#   scripts/release-prepare.sh --refresh X.Y.Z    once main has moved (release-refresh.sh)
 #
 # First it runs release-preflight.sh, which refuses on what would stop the release at its end:
 # the release environment, the tag ruleset or a secret. Then, on a branch release-X.Y.Z from main
@@ -19,10 +20,15 @@
 # branch and its commit stay, to read. It never tags or releases; `just release` does that.
 set -eu
 usage() {
-  sed -n '5s/^# *//p' "$0" >&2
+  sed -n '5,6s/^# *//p' "$0" >&2
   exit 2
 }
 cd "$(dirname "$0")/.."
+
+if [ "${1:-}" = --refresh ]; then
+  shift
+  exec sh scripts/release-refresh.sh "$@"
+fi
 
 dry_run=false
 if [ "${1:-}" = --dry-run ]; then

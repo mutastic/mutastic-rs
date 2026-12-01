@@ -151,9 +151,9 @@ candidate *args:
 release-status VERSION:
     sh scripts/release-status.sh "$@"
 
-# Makes the release commit on a branch and opens its pull request: just release-prepare 1.4.0
+# The release commit and its pull request: just release-prepare 1.4.0, or --refresh 1.4.0
 [group('release')]
-release-prepare VERSION:
+release-prepare +ARGS:
     sh scripts/release-prepare.sh "$@"
 
 # Checks what a release needs, all at once, writing nothing tracked: just release-check 1.4.0
