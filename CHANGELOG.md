@@ -8,7 +8,7 @@ newest come first.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
-## 1.5.0 (2026-11-30)
+## 1.5.0 (2026-12-02)
 
 ### Card changes
 
@@ -128,9 +128,9 @@ until the next release gathers it here.
 - **A run whose tests reached none of its mutants says so.** When the tests ran but reached none of
   the mutants a run scored, every one not covered, the run says the score says nothing of the
   tests, and that if the tests do run the code, mutastic's coverage didn't record it: a warning in
-  the summary, the same line among the agent format's head lines, and `noTestReached: true` on
-  `run-finished`. A whole run whose coverage recorded nothing is still refused; a shard, `--since`,
-  `--only` or a run with tests left out passed such a run in silence.
+  the summary, the same line after `note: ` among the agent format's head lines, and
+  `noTestReached: true` on `run-finished`. A whole run whose coverage recorded nothing is still
+  refused; a shard, `--since`, `--only` or a run with tests left out passed such a run in silence.
 
 ### Changes
 
@@ -157,6 +157,27 @@ until the next release gathers it here.
   base64's corpus share took 345 s, where 137 s did without it, and every result was the same. Now
   it runs once, and up to 3 times only in a run whose tests depend on their order (decision 40),
   or that has a flaky or watched test. base64's share takes 242 s.
+- **Release archives are named for people.** `mutastic-1.5.0-macos-arm64.tar.gz`, `-linux-x86_64`,
+  `-windows-arm64.zip` and so on, by os and architecture, where they were named by Rust's target
+  (`mutastic-1.4.0-x86_64-unknown-linux-musl.tar.gz`). The installers, Scoop's manifest,
+  cargo-binstall and the Swift edition's first-use fetch take the new names; the installers still
+  find a release from before 1.5.0 by its old ones, and 1.5.0 is attached under both.
+- **A test that hangs beside others is stopped at its own limit.** A mutant's tests run side by
+  side, and one that hung waited out the whole group's limit: on base64, a mutant whose one hung
+  test ran beside 105 others took 250 s to time out. libtest starts a binary's tests in name order,
+  the next as each finishes, so its results say which are running, and the run now stops once one
+  of them passes five times its own time and a second, never before ten seconds. That mutant takes
+  10 s, and is timed out as before. See
+  [How long a mutant's tests may run](docs/troubleshooting.md#how-long-a-mutants-tests-may-run).
+- **The summary's Files row gives its total only beside both counts.** `0 clean | 7 with misses (7)`
+  said the count twice: it's now `0 clean | 7 with misses`, and `3 clean`, while `1 clean | 1 with misses (2)`
+  keeps it. A PASS at `--threshold=0` says `with no threshold to reach.`, not `with no threshold
+  set.`, as the Java edition now does.
+- **Outside git, `--since` and the gate say what to do instead.** They stopped with "--since
+  needs a git repository" and nothing more. Now the message says whether git isn't installed, the
+  directory isn't in a repository, or the repository has no commit yet, gives the commands that
+  fix it, and ends in the command to run without git: yours without `--since`, or `mutastic run`
+  in place of the gate. See [Errors](https://docs.mutastic.io/reference/errors/#git).
 
 ### Fixes
 
@@ -379,6 +400,32 @@ until the next release gathers it here.
   leaves out a test, the test and each module above it by default, so the Swift edition can take a
   suite's name with or without its target, as the Java edition takes a class's name with or
   without its package.
+- **The corpus check takes a run at full marks with code not built here.** Such a run still
+  quotes its `not built here:` lines in a fence, as the agent format's contract says, and the
+  corpus failed thiserror for it. A fence at full marks now passes when it holds only those lines.
+- **Order-dependent catches: the check with no mutant in runs only up to the catching test**
+  (decision 39, as mutastic #341 amends it). The tests after it never decide the catch, and
+  running them added about 16 s to each of base64's caught mutants.
+- **`just audit`, `just fuzz` and `just sanitize` say how to install what they need.** Without
+  cargo-deny, `just audit` stopped with cargo's `no such command: deny`; now it says `brew install
+  cargo-deny`, or `cargo install --locked cargo-deny`, and the nightly recipes name the toolchain,
+  cargo-fuzz and Miri the same way.
+- **A test holds the copy to the workspace after a rename.** A source renamed or deleted since the
+  last run is gone from `target/mutastic`'s copy, as mutastic-swift's copy lacked until a run after
+  a rename failed there.
+- **The corpus runs base64 in 19 shares, not 7.** Its share 1 of 7, 36 mutants, took 557 s of the
+  600 s limit on rustc 1.100.0 and ran past it on 1.100.1, as two of its mutants slowed (one of them
+  the timeout the crate is there for). Share 1 of 19 still holds that mutant.
+- **`just release-prepare --refresh X.Y.Z` brings a release branch up to main.** It merges main in,
+  keeping what was edited by hand on the branch, gathers the release's section again with main's new
+  entries, writes again what the release commit writes from the tree, and pushes, so the pull
+  request stays open and nothing is force-pushed.
+- **mutastic's run on itself passes its baseline again.** The layers test read the `__mutastic`
+  module a run appends to `lib.rs` in its copy as a module the architecture doesn't place, so the
+  weekly run on itself stopped before any mutant. It leaves that module out now.
+- **mutastic's run on itself passes its baseline on GitHub Actions.** The samples tests' own runs
+  of mutastic saw `GITHUB_ACTIONS` and printed annotations among the events they read, so every
+  share failed before any mutant. The workflow turns that off, as the test workflow already does.
 
 ## 1.4.0 (2026-11-26)
 
