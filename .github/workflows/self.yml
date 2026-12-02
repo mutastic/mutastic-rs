@@ -32,6 +32,10 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # The tests run mutastic many times over, as ci.yml's do: none of those runs is this job's, so
+  # none annotates it or adds to its summary. On, they printed `::warning` lines among the events
+  # the samples tests read, and every share's baseline failed (29 Nov and 2 Dec 2026).
+  MUTASTIC_GITHUB: "off"
   # One worker and 16 shares took 2 to 5 hours a share; then two mutants at once and 14 shares,
   # 2 to 3 hours. From 20 Nov 2026 a share of 14 passed the 5 hours it is given (417 of 548
   # mutants after 4h51m), and the runner's own limit is 6: so 28 shares, half the mutants each.
