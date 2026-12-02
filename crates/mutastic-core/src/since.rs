@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::failure::{Code, Failure};
+use crate::failure::{Code, Failure, NeedsGit};
 
 /// The lines changed since a commit, by file (whole paths), and what they're since, as given.
 #[derive(Clone, Debug, Default)]
@@ -39,9 +39,10 @@ pub fn changed_since_in(
     since: &str,
     sources: &[&str],
 ) -> Result<ChangedLines, Failure> {
+    committed(dir, NeedsGit::Since)?;
     let root = PathBuf::from(
         git(dir, &["rev-parse", "--show-toplevel"])
-            .ok_or_else(|| Code::Git.with("--since needs a git repository"))?
+            .ok_or_else(|| unavailable(dir, NeedsGit::Since))?
             .trim(),
     );
     let reference = if since.is_empty() {
@@ -99,6 +100,57 @@ pub fn changed_since_in(
     })
 }
 
+/// The commit checked out in the repository holding `dir`, for `needs`: where a gated task
+/// starts, or proof there's one for `--since` to start from.
+pub fn committed(dir: &Path, needs: NeedsGit) -> Result<String, Failure> {
+    git(dir, &["rev-parse", "--verify", "--quiet", "HEAD"])
+        .map(|head| head.trim().to_string())
+        .ok_or_else(|| unavailable(dir, needs))
+}
+
+/// Why git can't say where a change starts in `dir`, for `needs`, said as what to do: install git,
+/// make the directory a repository, or make the repository's first commit.
+fn unavailable(dir: &Path, needs: NeedsGit) -> Failure {
+    let installed = git(dir, &["--version"]).is_some();
+    let in_repository = installed && git(dir, &["rev-parse", "--show-toplevel"]).is_some();
+    let here = crate::report::files::is_here(dir);
+    let typed = crate::report::files::from_here(dir);
+    unavailable_said(&typed, here, needs, installed, in_repository)
+}
+
+/// What [`unavailable`] says, for `typed`, the directory as typed from here.
+fn unavailable_said(
+    typed: &str,
+    here: bool,
+    needs: NeedsGit,
+    installed: bool,
+    in_repository: bool,
+) -> Failure {
+    let asking = needs.asking();
+    let (named, cd) = if here {
+        ("this directory".to_string(), String::new())
+    } else {
+        (
+            typed.to_string(),
+            format!("cd {} && ", crate::command_line::shell(typed)),
+        )
+    };
+    let said = if !installed {
+        format!("{asking}, and git isn't installed. To install it: https://git-scm.com/downloads")
+    } else if !in_repository {
+        format!(
+            "{asking}, and {named} isn't in a git repository. To make it one, with its files as \
+             the first commit:\n  {cd}git init && git add -A && git commit -m start"
+        )
+    } else {
+        format!(
+            "{asking}, and the git repository {named} is in has no commit yet. To make the \
+             first:\n  {cd}git add -A && git commit -m start"
+        )
+    };
+    Code::Git.with(said).needing_git(needs)
+}
+
 /// The lines a hunk header says it added: `@@ -12,3 +14,5 @@` adds 14 to 18.
 fn added(line: &str) -> Option<std::ops::Range<usize>> {
     let rest = line.strip_prefix("@@ ")?;
@@ -140,6 +192,44 @@ pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn git_missing_is_told_apart_from_no_repository_and_no_commit() {
+        let line = |args: &[&str]| args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>();
+        let since = line(&["run", "fixtures/pricing", "--since", "--threshold=70"]);
+        let gate = line(&["gate", "open", "fixtures/pricing", "--hook=claude"]);
+        let said = |here, needs, installed, in_repository, args: &[String]| {
+            unavailable_said("fixtures/pricing", here, needs, installed, in_repository)
+                .corrected(args)
+                .message
+        };
+        assert_eq!(
+            said(false, NeedsGit::Since, false, false, &since),
+            "--since asks git what changed, and git isn't installed. To install it: \
+             https://git-scm.com/downloads\n\
+             Or to test all the code without --since:\n  \
+             mutastic run fixtures/pricing --threshold=70"
+        );
+        assert_eq!(
+            said(false, NeedsGit::Gate, true, false, &gate),
+            "the gate starts a task from a git commit, and fixtures/pricing isn't in a git \
+             repository. To make it one, with its files as the first commit:\n  \
+             cd fixtures/pricing && git init && git add -A && git commit -m start\n\
+             Or to test all the code without the gate:\n  mutastic run fixtures/pricing"
+        );
+        assert_eq!(
+            said(
+                true,
+                NeedsGit::Since,
+                true,
+                true,
+                &line(&["run", "--since=main"])
+            ),
+            "--since asks git what changed, and the git repository this directory is in has no \
+             commit yet. To make the first:\n  git add -A && git commit -m start\n\
+             Or to test all the code without --since:\n  mutastic run"
+        );
+    }
 
     #[test]
     fn a_hunk_says_which_lines_it_added() {

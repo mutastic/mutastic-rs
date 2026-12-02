@@ -283,7 +283,11 @@ mutastic: --fail-on-new needs a baseline to tell new misses from, and /home/you/
 
 ## `git`
 
-`--since` or the gate outside a git repository, or with a commit git doesn't know.
+`--since` and the gate ask git what changed, so they need git installed and a repository with a
+commit, and the commit named must be one git knows. A plain `mutastic run` needs no git. The
+message says which is missing: git itself, with where to install it; a repository, with the
+commands that make the directory one, its files the first commit; or a first commit. It ends in
+the command to run without git: yours without `--since`, or `mutastic run` in place of the gate.
 
 ```sh
 mutastic run fixtures/pricing --since=main
@@ -291,7 +295,10 @@ mutastic run fixtures/pricing --since=main
 
 <!-- output: errors/git -->
 ```text
-mutastic: --since needs a git repository
+mutastic: --since asks git what changed, and fixtures/pricing isn't in a git repository. To make it one, with its files as the first commit:
+  cd fixtures/pricing && git init && git add -A && git commit -m start
+Or to test all the code without --since:
+  mutastic run fixtures/pricing
 ```
 
 ## `shards`

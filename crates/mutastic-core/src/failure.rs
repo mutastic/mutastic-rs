@@ -181,6 +181,7 @@ impl Code {
             code: self,
             message: message.into(),
             correction: None,
+            needs_git: None,
         }
     }
 }
@@ -193,6 +194,55 @@ pub struct Failure {
     /// A word of the command line, and the close name to write in its place: the line, so
     /// corrected, follows the message, once the line is known.
     pub correction: Option<(String, String)>,
+    /// What asked git where a change starts, when git couldn't say: the command that runs without
+    /// git follows the message, once the line is known.
+    pub needs_git: Option<NeedsGit>,
+}
+
+/// What needs git to say where a change starts: `--since`, or the gate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NeedsGit {
+    Since,
+    Gate,
+}
+
+impl NeedsGit {
+    /// What asks git, and why, as a message about git missing starts.
+    pub fn asking(self) -> &'static str {
+        match self {
+            NeedsGit::Since => "--since asks git what changed",
+            NeedsGit::Gate => "the gate starts a task from a git commit",
+        }
+    }
+
+    /// The command that runs without git, from `args`, the line as typed: the same without
+    /// `--since`, or `run` on the directory typed in place of the gate.
+    fn instead(self, args: &[String]) -> String {
+        let (without, words): (&str, Vec<String>) = match self {
+            NeedsGit::Since => (
+                "--since",
+                args.iter()
+                    .filter(|arg| *arg != "--since" && !arg.starts_with("--since="))
+                    .map(|arg| crate::command_line::shell(arg))
+                    .collect(),
+            ),
+            NeedsGit::Gate => (
+                "the gate",
+                std::iter::once("run".to_string())
+                    .chain(
+                        args.iter()
+                            .skip(2)
+                            .filter(|arg| !arg.starts_with('-'))
+                            .map(|arg| crate::command_line::shell(arg)),
+                    )
+                    .collect(),
+            ),
+        };
+        format!(
+            "Or to test all the code without {without}:\n  mutastic {}",
+            words.join(" ")
+        )
+    }
 }
 
 impl Failure {
@@ -203,9 +253,19 @@ impl Failure {
         self
     }
 
+    /// The failure, from git's not saying where a change starts for `needs`, with the command
+    /// that runs without git to follow it.
+    pub fn needing_git(mut self, needs: NeedsGit) -> Failure {
+        self.needs_git = Some(needs);
+        self
+    }
+
     /// The failure with its correction made in `args`, the line as typed, as the line to copy that
     /// ends its message; as it was when the word isn't in the line.
     pub fn corrected(mut self, args: &[String]) -> Failure {
+        if let Some(needs) = self.needs_git.take() {
+            self.message = format!("{}\n{}", self.message, needs.instead(args));
+        }
         let Some((typed, instead)) = self.correction.take() else {
             return self;
         };
