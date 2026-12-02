@@ -102,7 +102,7 @@ mutastic run fixtures/pricing --since=HEAD
 
  Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
 
-     Files  0 clean | 1 with misses (1)
+     Files  0 clean | 1 with misses
    Mutants  ✓ 3 caught · ✗ 1 missed (4)
    Changed  10 lines in 1 file since HEAD
   Worst at  Pricing::loyalty_credit() 1 ✗
@@ -226,7 +226,7 @@ mutastic run fixtures/pricing --since=HEAD
 
  Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
 
-     Files  0 clean | 1 with misses (1)
+     Files  0 clean | 1 with misses
    Mutants  ✓ 3 caught · ✗ 1 missed (4)
    Changed  10 lines in 1 file since HEAD
   Worst at  Pricing::loyalty_credit() 1 ✗
@@ -278,7 +278,7 @@ mutastic run fixtures/pricing --since=HEAD
 <!-- output: test-first-refactor/before -->
 ```text
 
-     Files  1 clean (1)
+     Files  1 clean
    Mutants  ✓ 4 caught (4)
    Changed  15 lines in 1 file since HEAD
      Build  one build of every mutant, 2 rounds (check and build)
@@ -325,7 +325,7 @@ mutastic run fixtures/pricing --since=HEAD
 <!-- output: test-first-refactor/after -->
 ```text
 
-     Files  1 clean (1)
+     Files  1 clean
    Mutants  ✓ 4 caught (4)
    Changed  19 lines in 1 file since HEAD
      Build  one build of every mutant, 2 rounds (check and build)

@@ -124,7 +124,7 @@ mutastic run fixtures/pricing --since=HEAD
 
  Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
 
-     Files  0 clean | 1 with misses (1)
+     Files  0 clean | 1 with misses
    Mutants  ✓ 2 caught · ✗ 2 missed · ○ 1 not covered (5)
    Changed  14 lines in 1 file since HEAD
   Worst at  Pricing::loyalty_credit() 2 ✗
@@ -193,7 +193,7 @@ mutastic run fixtures/pricing --since=HEAD
 <!-- output: test-first/again -->
 ```text
 
-     Files  1 clean (1)
+     Files  1 clean
    Mutants  ✓ 5 caught (5)
    Changed  24 lines in 1 file since HEAD
      Build  one build of every mutant, 2 rounds (check and build)

@@ -148,7 +148,7 @@ mutastic run fixtures/pricing --since=HEAD
 <!-- output: concepts/nothing-to-run -->
 ```text
 
-    Files  0 clean (0)
+    Files  0 clean
   Mutants  ✓ 0 caught (0)
   Changed  0 lines in 0 files since HEAD
     Build  nothing built: no mutant to run

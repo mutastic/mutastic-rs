@@ -2377,8 +2377,8 @@ fn phases<E: Reporting>(report: &Report<E>) -> String {
     parts.join(", ")
 }
 
-/// `0 clean | 1 with misses (1)`: the source files with mutants, by whether any was missed or not
-/// covered.
+/// `1 clean | 1 with misses (2)`: the source files with mutants, by whether any was missed or not
+/// covered, with the total only beside both counts: `0 clean | 1 with misses`, `3 clean`.
 fn files_row<E: Reporting>(report: &Report<E>, style: Style) -> String {
     let mut by_file: BTreeMap<&std::path::Path, bool> = BTreeMap::new();
     for result in &report.results {
@@ -2393,11 +2393,13 @@ fn files_row<E: Reporting>(report: &Report<E>, style: Style) -> String {
     if with_misses > 0 {
         parts.push(style.red(&style.bold(&format!("{with_misses} {}", style.words.with_misses()))));
     }
-    format!(
-        "{}{}",
-        parts.join(&style.dim(" | ")),
+    let clean = by_file.len() - with_misses;
+    let total = if clean > 0 && with_misses > 0 {
         style.dim(&format!(" ({})", by_file.len()))
-    )
+    } else {
+        String::new()
+    };
+    format!("{}{total}", parts.join(&style.dim(" | ")))
 }
 
 fn mutants_row<E: Reporting>(report: &Report<E>, style: Style) -> String {
@@ -2654,7 +2656,7 @@ fn verdict<E: Reporting>(report: &Report<E>, style: Style) -> String {
                 style.words.all_detected().to_string()
             } else if report.threshold <= 0.0 {
                 // A threshold of 0 passes every run: there's nothing to be above.
-                format!("{counted}, with no threshold set.")
+                format!("{counted}, with no threshold to reach.")
             } else {
                 format!("{counted}, above the threshold of {}.", report.threshold)
             })

@@ -1,5 +1,5 @@
 
- [2m    Files[0m  [32m[1m1 clean[0m[0m[2m (1)[0m
+ [2m    Files[0m  [32m[1m1 clean[0m[0m
  [2m  Mutants[0m  [32m✓ [1m10 caught[0m[0m[2m (10)[0m
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  34[2m (40 without coverage selection)[0m
