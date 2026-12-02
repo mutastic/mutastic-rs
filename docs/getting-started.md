@@ -69,7 +69,7 @@ against the tests that reach it. One mutant gets past them:
 
  Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
 
-     Files  0 clean | 1 with misses (1)
+     Files  0 clean | 1 with misses
    Mutants  ✓ 10 caught · ✗ 1 missed (11)
   Worst at  Pricing::discount() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
@@ -145,7 +145,7 @@ mutastic run fixtures/pricing
 <!-- output: getting-started/run-again -->
 ```text
 
-     Files  1 clean (1)
+     Files  1 clean
    Mutants  ✓ 11 caught (11)
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  15 (44 without coverage selection)

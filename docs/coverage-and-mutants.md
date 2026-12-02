@@ -145,7 +145,7 @@ mutastic run fixtures/checkout --format=concise
 
  Next: mutastic verify <id> fixtures/checkout · mutastic run --only=<id> fixtures/checkout · mutastic explain <id> fixtures/checkout
 
-     Files  0 clean | 1 with misses (1)
+     Files  0 clean | 1 with misses
    Mutants  ✓ 4 caught · ✗ 6 missed (10)
   Worst at  discount() 3 ✗ · pay() 3 ✗
      Build  one build of every mutant, 2 rounds (check and build)
@@ -208,7 +208,7 @@ mutastic run fixtures/checkout
 
  Next: mutastic verify <id> fixtures/checkout · mutastic run --only=<id> fixtures/checkout · mutastic explain <id> fixtures/checkout
 
-     Files  0 clean | 1 with misses (1)
+     Files  0 clean | 1 with misses
    Mutants  ✓ 9 caught · ✗ 1 missed (10)
   Worst at  discount() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
@@ -245,7 +245,7 @@ mutastic run fixtures/checkout
 <!-- output: coverage-and-mutants/edges -->
 ```text
 
-     Files  1 clean (1)
+     Files  1 clean
    Mutants  ✓ 10 caught (10)
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  34 (40 without coverage selection)
@@ -426,7 +426,7 @@ mutastic run fixtures/checkout --operators=stronger
 
  Next: mutastic verify <id> fixtures/checkout · mutastic run --only=<id> fixtures/checkout · mutastic explain <id> fixtures/checkout
 
-     Files  0 clean | 1 with misses (1)
+     Files  0 clean | 1 with misses
    Mutants  ✓ 36 caught · ✗ 1 missed (37)
   Worst at  pay() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)

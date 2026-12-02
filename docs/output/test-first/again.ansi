@@ -1,5 +1,5 @@
 
- [2m    Files[0m  [32m[1m1 clean[0m[0m[2m (1)[0m
+ [2m    Files[0m  [32m[1m1 clean[0m[0m
  [2m  Mutants[0m  [32m✓ [1m5 caught[0m[0m[2m (5)[0m
  [2m  Changed[0m  24 lines in 1 file since HEAD
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)

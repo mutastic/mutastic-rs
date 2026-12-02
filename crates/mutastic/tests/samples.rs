@@ -985,8 +985,8 @@ fn the_full_view_is_coloured_as_the_java_editions() {
     );
     shows(
         &out,
-        "Files: clean bold green, with misses bold red, the total dim",
-        " \x1b[2m    Files\x1b[0m  \x1b[32m\x1b[1m0 clean\x1b[0m\x1b[0m\x1b[2m | \x1b[0m\x1b[1;31m\x1b[1m1 with misses\x1b[0m\x1b[0m\x1b[2m (1)\x1b[0m\n",
+        "Files: clean bold green, with misses bold red, no total beside one count",
+        " \x1b[2m    Files\x1b[0m  \x1b[32m\x1b[1m0 clean\x1b[0m\x1b[0m\x1b[2m | \x1b[0m\x1b[1;31m\x1b[1m1 with misses\x1b[0m\x1b[0m\n",
     );
     shows(
         &out,
@@ -2183,10 +2183,8 @@ fn fail_on_new_judges_a_run_by_its_baseline() {
     let (code, out) = mutastic_in(&dir, &["run", "--threshold=0", "--report=none"]);
     assert_eq!(code, 0, "{out}");
     assert!(
-        out.lines()
-            .last()
-            .is_some_and(|last| last
-                .starts_with("     Score  90.9%  [PASS] 1 missed, with no threshold set.")),
+        out.lines().last().is_some_and(|last| last
+            .starts_with("     Score  90.9%  [PASS] 1 missed, with no threshold to reach.")),
         "{out}"
     );
 
@@ -6871,7 +6869,7 @@ fn a_pass_with_mutants_no_test_reaches_counts_them() {
     assert!(!out.contains("Every mutant was caught"), "{out}");
     assert!(
         out.lines().last().is_some_and(|last| last.starts_with(
-            "     Score  0.0%  [PASS] 0 missed, 3 not covered, with no threshold set."
+            "     Score  0.0%  [PASS] 0 missed, 3 not covered, with no threshold to reach."
         )),
         "{out}"
     );

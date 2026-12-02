@@ -29,7 +29,7 @@ mutastic run fixtures/pricing --since=HEAD
 <!-- output: concepts/nothing-to-run -->
 ```text
 
-    Files  0 clean (0)
+    Files  0 clean
   Mutants  ✓ 0 caught (0)
   Changed  0 lines in 0 files since HEAD
     Build  nothing built: no mutant to run
@@ -134,7 +134,7 @@ report and isn't kept as the last run.
     reproduce  mutastic run --only=mb2f8ae57 fixtures/pricing
     or ignore  mutastic ignore mb2f8ae57 --reason="<why>" fixtures/pricing
 
-     Files  0 clean | 1 with misses (1)
+     Files  0 clean | 1 with misses
    Mutants  ✓ 5 caught · ✗ 1 missed (6)
   Worst at  Pricing::discount() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
