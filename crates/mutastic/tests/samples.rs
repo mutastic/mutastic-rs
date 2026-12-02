@@ -6893,7 +6893,10 @@ fn a_pass_with_mutants_no_test_reaches_counts_them() {
             "--report=none",
         ],
     );
-    assert!(agent.lines().any(|line| line == none), "{agent}");
+    assert!(
+        agent.lines().any(|line| line == format!("note: {none}")),
+        "{agent}"
+    );
     let (_, jsonl) = mutastic_in(
         &dir,
         &[

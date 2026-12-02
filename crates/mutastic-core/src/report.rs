@@ -2803,7 +2803,7 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
         let _ = writeln!(out, "left out nothing: {}", unmatched_line(none, report));
     }
     if none_reached(report) {
-        let _ = writeln!(out, "{}", none_reached_line(report));
+        let _ = writeln!(out, "note: {}", none_reached_line(report));
     }
     if let Some(not_compared) = report
         .comparison
