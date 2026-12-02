@@ -1926,12 +1926,9 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         }
         names
     };
-    // One at a time, each test's own limit too, by name, so one that hangs is stopped at its own
-    // time and not the group's: none otherwise, as tests side by side can't be told apart.
+    // Each test's own limit too, by name, so one that hangs is stopped at its own time and not
+    // the group's, where the runner can tell which tests are running.
     let each_limit = |group: &[usize]| -> BTreeMap<String, Duration> {
-        if !one_at_a_time {
-            return BTreeMap::new();
-        }
         group
             .iter()
             .map(|&t| {
