@@ -2714,7 +2714,12 @@ fn the_gate_holds_a_task_to_its_changed_lines() {
     let (code, out) = mutastic_in(&dir, &["gate", "open"]);
     assert_eq!(code, 2, "outside git: {out}");
     assert!(
-        out.contains("the gate needs a git repository with a commit"),
+        out.contains(
+            "the gate starts a task from a git commit, and this directory isn't in a git \
+             repository. To make it one, with its files as the first commit:\n  \
+             git init && git add -A && git commit -m start\n\
+             Or to test all the code without the gate:\n  mutastic run\n"
+        ),
         "{out}"
     );
     git(&["init", "-q"]);

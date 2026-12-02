@@ -164,10 +164,7 @@ fn gate_open<E: Commanding>(
         }
         return Ok(ExitCode::SUCCESS);
     }
-    let Some(base) = crate::since::git(here, &["rev-parse", "HEAD"]) else {
-        return Err(Code::Git.with("the gate needs a git repository with a commit"));
-    };
-    let base = base.trim().to_string();
+    let base = crate::since::committed(here, crate::failure::NeedsGit::Gate)?;
     let (operators, resolved) = gate_operators::<E>(parsed)?;
     // The tests as the test library lists them, each case its own, are counted in the background, so the
     // agent needn't wait for a build: a check reads the count, and until then the source's test

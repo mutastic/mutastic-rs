@@ -1,1 +1,4 @@
-mutastic: --since needs a git repository
+mutastic: --since asks git what changed, and fixtures/pricing isn't in a git repository. To make it one, with its files as the first commit:
+  cd fixtures/pricing && git init && git add -A && git commit -m start
+Or to test all the code without --since:
+  mutastic run fixtures/pricing
