@@ -1843,6 +1843,9 @@ fn errors(work: &Path, shown: &mut BTreeMap<String, String>) {
             .env("MUTASTIC_FORMAT", "jsonl")
             .env("NO_COLOR", "1")
             .env("MUTASTIC_HOME", "/dev/null/mutastic-home")
+            // No Swift edition is published here, whatever GitHub has: a Swift project is refused,
+            // as the page shows, not fetched. Nothing listens on port 9, so the look fails at once.
+            .env("MUTASTIC_SWIFT_RELEASES", "http://127.0.0.1:9/no-releases")
             .env_remove("FORCE_COLOR")
             .env_remove("MUTASTIC_AGENT");
         for (key, value) in *env {
