@@ -558,9 +558,9 @@ fn the_installer_checks_the_native_command_and_links_it() {
     assert_eq!(text(&ran.stdout), "native 1.4.0\n");
 }
 
-/// A Swift package or an Xcode project is the Swift edition's, which isn't released: refused with
-/// what to do, unless `MUTASTIC_SWIFT_ENGINE` names one or one is installed, which gets the command
-/// as the Java edition does.
+/// A Swift package or an Xcode project is the Swift edition's: with none named, installed or found
+/// to fetch, refused with what to do; `MUTASTIC_SWIFT_ENGINE` naming one, or one installed, gets the
+/// command as the Java edition does.
 #[test]
 fn a_swift_project_is_refused_until_a_swift_edition_is_named_or_installed() {
     let root = scratch("swift");
@@ -577,15 +577,15 @@ fn a_swift_project_is_refused_until_a_swift_edition_is_named_or_installed() {
     for (dir, said_first) in [
         (
             &package,
-            "mutastic: shop is a Swift package, and the Swift edition isn't released yet",
+            "mutastic: shop is a Swift package, but no Swift edition is installed",
         ),
         (
             &app,
-            "mutastic: App is an Xcode project, and the Swift edition isn't released yet",
+            "mutastic: App is an Xcode project, but no Swift edition is installed",
         ),
         (
             &workspace,
-            "mutastic: Suite is an Xcode workspace, and the Swift edition isn't released yet",
+            "mutastic: Suite is an Xcode workspace, but no Swift edition is installed",
         ),
     ] {
         let output = output_of(mutastic(dir, &["run"]).env_remove("MUTASTIC_SWIFT_ENGINE"));
@@ -899,7 +899,7 @@ fn a_rust_crate_beside_a_swift_package_is_the_persons_to_choose() {
     let swift =
         output_of(mutastic(&both, &["run", "--edition=swift"]).env_remove("MUTASTIC_SWIFT_ENGINE"));
     assert!(
-        text(&swift.stderr).starts_with("mutastic: the Swift edition isn't released yet"),
+        text(&swift.stderr).starts_with("mutastic: no Swift edition is installed"),
         "{}",
         said(&swift)
     );

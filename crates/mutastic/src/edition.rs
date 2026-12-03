@@ -226,7 +226,7 @@ pub fn nested_note(given: &str, route: &Route) -> Option<String> {
         Edition::Java if route.build == Some("pom.xml") => ("a Maven project", "Rust", "crate"),
         Edition::Java => ("a Gradle build", "Rust", "crate"),
         Edition::Rust => ("a Cargo project", "Java", "project"),
-        // The Swift edition isn't released, so a run there is refused before any note.
+        // A Swift project is handed to the Swift edition as typed, which says what it finds itself.
         Edition::Swift => return None,
     };
     let edition = match route.edition {
