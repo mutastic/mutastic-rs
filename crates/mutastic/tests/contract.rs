@@ -327,7 +327,7 @@ struct Run {
 /// mutastic as a person runs it, from a directory with no project, and with only `env` of
 /// mutastic's own variables set.
 fn mutastic(args: &[String], env: &[(String, String)]) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mutastic"));
+    let mut command = common::mutastic_command();
     command
         .args(args)
         .current_dir(&place().here)

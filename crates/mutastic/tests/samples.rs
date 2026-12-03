@@ -25,7 +25,7 @@ fn fixture(name: &str) -> String {
 }
 
 fn mutastic(args: &[&str]) -> (i32, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .env_remove("MUTASTIC_FORMAT")
         .env_remove("MUTASTIC_AGENT")
@@ -43,7 +43,7 @@ fn mutastic(args: &[&str]) -> (i32, String) {
 
 /// [`mutastic`], with stderr too.
 fn mutastic_err(args: &[&str]) -> (i32, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .env_remove("MUTASTIC_FORMAT")
         .env_remove("MUTASTIC_AGENT")
@@ -285,7 +285,7 @@ fn a_file_one_mutant_leaves_isnt_there_for_the_next() {
     let temp = std::path::PathBuf::from(&dir).with_extension("tmp");
     let _ = std::fs::remove_dir_all(&temp);
     std::fs::create_dir_all(&temp).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         // One worker, mutants in the order found, and only the removals: any other mutant of
         // `measure` runs it whole, and its delete would tidy up before its write's mutant runs.
         .args([
@@ -763,7 +763,7 @@ fn a_word_a_command_doesnt_take_stops_it() {
     let copy = copy_of("pricing", "words");
     let dir = copy.display().to_string();
     let stopped = |args: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+        let output = common::mutastic_command()
             .args(args)
             .env("NO_COLOR", "1")
             .output()
@@ -879,7 +879,7 @@ fn unsafe_code_is_fenced_off_and_crashes_are_told_apart() {
 
 /// `mutastic run` on pricing with `env`, as a person runs it: stdout and stderr.
 fn run_with(dir: &str, format: &str, colour: bool) -> (String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mutastic"));
+    let mut command = common::mutastic_command();
     command
         .args(["run", dir, format])
         .env_remove("MUTASTIC_FORMAT")
@@ -1520,7 +1520,7 @@ fn a_run_of_mutants_by_id_is_judged_on_each_ones_fate() {
 /// `mutastic` run in `dir`, with stderr: for a run that must stop, as one with `--at` on lines
 /// with no mutant does.
 fn mutastic_in_err(dir: &Path, args: &[&str]) -> (i32, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .current_dir(dir)
         .env_remove("MUTASTIC_FORMAT")
@@ -1768,7 +1768,7 @@ fn mutastic_in_env(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> (i32, Str
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .current_dir(dir)
         .env(
@@ -2038,7 +2038,7 @@ fn a_refusal_is_on_stderr() {
         (&["baseline", "--prune"], 1),
         (&["gate", "check"], 2),
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+        let output = common::mutastic_command()
             .args(words)
             .current_dir(&dir)
             .env("MUTASTIC_PROGRESS", "none")
@@ -2597,7 +2597,7 @@ fn mutastic_yaml_is_read_as_the_java_editions() {
     );
     // What mutastic doesn't understand is an error that names the line.
     std::fs::write(copy.join("mutastic.yaml"), "rules:\n  - skip: x::**\n").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(["mutants", &dir])
         .output()
         .unwrap();
@@ -2667,7 +2667,7 @@ fn mutastic_with_input_and_env(
     env: &[(&str, &str)],
 ) -> (i32, String) {
     use std::io::Write as _;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let mut child = common::mutastic_command()
         .args(args)
         .current_dir(dir)
         .envs(env.iter().copied())
@@ -2964,10 +2964,10 @@ fn as_a_hook_the_gate_keeps_within_its_budget() {
     let session = r#"{"session_id":"s1"}"#;
     let (code, _) = mutastic_with_input(&dir, &["gate", "open", ".", "--hook=claude"], session);
     assert_eq!(code, 0);
-    // A count that never finishes: the one started is stopped, and its result never comes.
-    let work = mutastic::workspace::read(&dir.display().to_string())
-        .unwrap()
-        .mutastic_dir();
+    // A count that never finishes: the one started is stopped, and its result never comes. The
+    // gate keeps it in the copy's own `target`, where `common::mutastic_command` runs build:
+    // reading the workspace here would name the `CARGO_TARGET_DIR` these tests ran under.
+    let work = dir.join("target/mutastic");
     mutastic::gate_count::stop(&work);
     // No run before this test's: a kept build keeps the gate's directory.
     let _ = std::fs::remove_file(work.join("gate-check.properties"));
@@ -2988,7 +2988,7 @@ fn as_a_hook_the_gate_keeps_within_its_budget() {
     // A run longer than the budget: a warm build of the fixture takes less than a second.
     mutastic::gate_budget::ran(&work, Duration::from_secs(5));
     let (_, handed_over) = mutastic_with_input_and_env(&dir, &check, session, &env);
-    let own = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let own = common::mutastic_command()
         .args(["gate", "check"])
         .current_dir(&dir)
         .envs(env)
@@ -4595,7 +4595,7 @@ fn the_words_colour_and_links_are_chosen_as_the_java_edition_chooses_them() {
         ("--color", "sometimes"),
         ("--hyperlinks", "yes"),
     ] {
-        let refused = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+        let refused = common::mutastic_command()
             .args(["run", &dir, &format!("{option}={value}")])
             .output()
             .unwrap();
@@ -4833,7 +4833,7 @@ fn a_closed_stderr_loses_no_results() {
     let kept = copy.join("target/mutastic/last-run.tsv");
     let run = |stderr: Stdio| {
         std::fs::remove_file(&kept).ok();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+        let mut child = common::mutastic_command()
             .args(["run", copy.to_str().unwrap(), "--progress=counter"])
             .env("NO_COLOR", "1")
             .env_remove("MUTASTIC_FORMAT")
@@ -4863,7 +4863,7 @@ fn a_closed_stderr_loses_no_results() {
 fn a_closed_stdout_ends_the_run_as_an_open_one() {
     let copy = copy_of("pricing", "closed-stdout");
     let run = |format: &str, stdout: Stdio| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+        let mut child = common::mutastic_command()
             .args(["run", copy.to_str().unwrap(), "--report=none"])
             .arg(format!("--format={format}"))
             .env("NO_COLOR", "1")
@@ -4886,7 +4886,7 @@ fn a_closed_stdout_ends_the_run_as_an_open_one() {
         assert_eq!(open, (Some(0), false), "--format={format}");
     }
     for words in [&["--help"][..], &["run", "--help"], &["mutants", "."]] {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+        let mut child = common::mutastic_command()
             .args(words)
             .current_dir(&copy)
             .stdout(Stdio::piped())
@@ -5223,7 +5223,7 @@ mod loyalty {
 fn two_runs_at_once_each_get_the_whole_result() {
     let dir = copy_of("pricing", "at-once");
     let start = || {
-        Command::new(env!("CARGO_BIN_EXE_mutastic"))
+        common::mutastic_command()
             .args(["run", "--format=jsonl"])
             .current_dir(&dir)
             .env_remove("MUTASTIC_FORMAT")
@@ -5336,7 +5336,7 @@ fn a_command_run_in_the_wrong_place_ends_in_the_one_to_run() {
     .unwrap();
     let real = std::fs::canonicalize(&root).unwrap();
     let ran = |dir: &Path, args: &[&str], env: &[(&str, &Path)]| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mutastic"));
+        let mut command = common::mutastic_command();
         command.args(args).current_dir(dir).env("NO_COLOR", "1");
         for (name, value) in env {
             command.env(name, value);
@@ -5539,7 +5539,7 @@ fn a_command_run_in_the_wrong_place_ends_in_the_one_to_run() {
 #[cfg(unix)]
 #[test]
 fn no_cargo_on_the_path_is_said_with_how_to_get_one() {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(["mutants", &fixture("pricing")])
         .env_remove("CARGO")
         .env("PATH", "/nonexistent")
@@ -5560,7 +5560,7 @@ fn no_cargo_on_the_path_is_said_with_how_to_get_one() {
 #[test]
 fn a_piped_run_is_never_quiet_for_longer_than_its_heartbeat() {
     let dir = fixture("sleepy");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let mut child = common::mutastic_command()
         .args(["run", &dir, "--format=concise", "--report=none"])
         .env("MUTASTIC_HEARTBEAT", "1")
         .env("NO_COLOR", "1")
@@ -5605,7 +5605,7 @@ fn a_piped_run_is_never_quiet_for_longer_than_its_heartbeat() {
 #[test]
 fn sigusr1_says_whats_running() {
     let dir = copy_of("sleepy", "sigusr1");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let mut child = common::mutastic_command()
         .args(["run", &dir.display().to_string(), "--report=none"])
         .env("MUTASTIC_PROGRESS", "counter")
         .env("MUTASTIC_HEARTBEAT", "0.5")
@@ -5645,7 +5645,7 @@ fn sigusr1_says_whats_running() {
 fn jsonl_streams_phases_and_progress_as_they_happen() {
     let dir = copy_of("sleepy", "live-events");
     let started = std::time::Instant::now();
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args([
             "run",
             &dir.display().to_string(),
@@ -6371,7 +6371,7 @@ fn a_run_on_github_actions_annotates_its_misses_and_summarises_the_job() {
     let summary = dir.join("target").join("summary.md");
     let _ = std::fs::remove_file(&summary);
     let run = |format: &str, env: &[(&str, &str)]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+        let output = common::mutastic_command()
             .args(["run", "--report=none", format])
             .current_dir(&dir)
             .env_remove("MUTASTIC_FORMAT")

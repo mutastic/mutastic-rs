@@ -196,6 +196,23 @@ pub fn own_copy(name: &str, label: &str) -> PathBuf {
     dir
 }
 
+/// The mutastic these tests built, to run on a project: its build in the project's own `target`.
+/// A `CARGO_TARGET_DIR` the tests ran under, as a developer's own or one a run of mutastic on
+/// itself sets, would put every project's build, and mutastic's lock and run record with it, in
+/// that one directory: two tests on copies of one package then wait for each other, and one
+/// reads the other's runs. A test that wants a target directory sets its own.
+#[allow(
+    dead_code,
+    reason = "only some test crates run mutastic, and an `expect` would fail in the others"
+)]
+pub fn mutastic_command() -> std::process::Command {
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_mutastic"));
+    command
+        .env_remove("CARGO_TARGET_DIR")
+        .env_remove("CARGO_BUILD_TARGET_DIR");
+    command
+}
+
 /// A fixture in the repository, as it is checked in.
 #[allow(dead_code, reason = "only some test crates read the fixtures")]
 pub fn fixture(name: &str) -> PathBuf {

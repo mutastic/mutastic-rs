@@ -59,6 +59,9 @@ fn mutastic(dir: &Path, args: &[&str]) -> Command {
         .env_remove("MUTASTIC_VERSION")
         .env_remove("MUTASTIC_JAVA_RELEASES")
         .env_remove("MUTASTIC_JAVA_HOME")
+        // A Cargo project's build goes in its own `target`, as `common::mutastic_command` says.
+        .env_remove("CARGO_TARGET_DIR")
+        .env_remove("CARGO_BUILD_TARGET_DIR")
         // No Swift edition is published here: a Swift project is refused, not fetched from GitHub.
         .env(
             "MUTASTIC_SWIFT_RELEASES",

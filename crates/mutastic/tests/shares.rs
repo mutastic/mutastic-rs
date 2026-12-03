@@ -50,7 +50,7 @@ fn settled(text: &str) -> String {
 
 /// `mutastic` run in `dir`: its exit status, stdout and stderr.
 fn mutastic(dir: &Path, args: &[&str]) -> (i32, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .current_dir(dir)
         .env_remove("MUTASTIC_FORMAT")
@@ -547,7 +547,7 @@ fn a_share_stopped_part_way_keeps_what_it_finished() {
     let dir = common::own_copy("sleepy", "shares-stopped");
     let kept = dir.join("target/mutastic/shares/1-of-1/events.jsonl");
     // One worker, so the fixture's three-second test finishes one mutant at a time.
-    let mut run = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let mut run = common::mutastic_command()
         .args(["run", ".", "--shard=1/1", "--workers=1"])
         .current_dir(&dir)
         .env("MUTASTIC_PROGRESS", "none")

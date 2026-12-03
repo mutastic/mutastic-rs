@@ -14,7 +14,6 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::{json, Value};
 
@@ -34,7 +33,7 @@ fn copy(label: &str) -> PathBuf {
 
 /// mutastic's exit code, stdout and stderr, with `env` set besides.
 fn mutastic(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> (i32, String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mutastic"));
+    let mut command = common::mutastic_command();
     command
         .args(args)
         .current_dir(dir)

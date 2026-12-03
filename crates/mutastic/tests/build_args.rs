@@ -2,19 +2,17 @@
 //! choose the code mutated with its features, and are told apart in the run record; only those typed
 //! are repeated.
 
-#![expect(clippy::disallowed_methods, reason = "runs mutastic as a user does")]
 #![allow(
     clippy::unwrap_used,
     reason = "a helper here asserts as the tests it serves do: a value that isn't there fails the test"
 )]
 
 use std::path::Path;
-use std::process::Command;
 
 mod common;
 
 fn mutastic(dir: &Path, variable: &str, args: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .current_dir(dir)
         .env_remove("MUTASTIC_FORMAT")
