@@ -49,7 +49,7 @@ pub const COMMANDS: &[Command] = &[
                 when every mutant no test catches is in the baseline, 1 when one isn't; with \
                 --only or --at, 0 when each mutant named is caught or skipped, as verify judges \
                 it, and 1 while one is still missed or not covered.",
-        takes_mutant_id: false,
+        takes_id: false,
         examples: &[
             "mutastic run",
             "mutastic run fixtures/pricing --threshold=70",
@@ -72,7 +72,7 @@ pub const COMMANDS: &[Command] = &[
                  it, so verify needs no --operators or --unsafe to find one.",
         exits: "0 when it catches each mutant named, or the mutant is skipped or crashed where a \
                 crash proves nothing; 1 while one is still missed or not covered.",
-        takes_mutant_id: true,
+        takes_id: true,
         examples: &[
             "mutastic verify mb2f8ae57",
             "mutastic verify mb2f8ae57 fixtures/pricing",
@@ -88,7 +88,7 @@ pub const COMMANDS: &[Command] = &[
                  is, its operator, how its id is made, where it is, and how the last run of every \
                  mutant, by run or next, went for it, from that run's mutation.json.",
         exits: "0 whatever the mutant's result: it explains, it doesn't judge.",
-        takes_mutant_id: true,
+        takes_id: true,
         examples: &[
             "mutastic explain mb2f8ae57",
             "mutastic explain mb2f8ae57 fixtures/pricing",
@@ -110,7 +110,7 @@ pub const COMMANDS: &[Command] = &[
                  how to undo it.",
         exits: "0 when the decision is recorded, proposed, accepted or removed; 1 when --accept \
                 names a mutant that isn't proposed, or --remove one that isn't ignored.",
-        takes_mutant_id: true,
+        takes_id: true,
         examples: &[
             "mutastic ignore mb2f8ae57 --reason=\"totals are rounded to tens\"",
             "mutastic ignore mb2f8ae57 --propose --as=unreachable --reason=\"Differs only when total is 100. That can't happen because prices end in 9.\"",
@@ -134,7 +134,7 @@ pub const COMMANDS: &[Command] = &[
                  run next again after it.",
         exits: "0 when nothing missed is left, or only mutants proposed for ignoring; 1 while \
                 something is queued.",
-        takes_mutant_id: false,
+        takes_id: false,
         examples: &[
             "mutastic next",
             "mutastic next --top=5",
@@ -153,7 +153,7 @@ pub const COMMANDS: &[Command] = &[
                  misses: --prune runs the mutants and drops the baseline's that are caught now.",
         exits: "0 when the baseline is written or pruned; 1 when there's one already and --prune \
                 isn't given, or --prune is given and there's none.",
-        takes_mutant_id: false,
+        takes_id: false,
         examples: &["mutastic baseline", "mutastic baseline --prune"],
     },
     Command {
@@ -167,7 +167,7 @@ pub const COMMANDS: &[Command] = &[
                  the ignores made since the agent stopped.",
         exits: "0 once it has kept where the task starts; 2 outside a git repository with a \
                 commit.",
-        takes_mutant_id: false,
+        takes_id: false,
         examples: &["mutastic gate open", "mutastic gate open --hook=claude"],
     },
     Command {
@@ -186,7 +186,7 @@ pub const COMMANDS: &[Command] = &[
         exits: "0 when the task is done, 1 when it isn't, 2 when no task is open. With --hook, 0 \
                 either way: the answer is what it prints, a block or a message, as the agent's \
                 hooks read it, and with nothing open the agent may stop.",
-        takes_mutant_id: false,
+        takes_id: false,
         examples: &["mutastic gate check", "mutastic gate check --hook=claude"],
     },
     Command {
@@ -196,7 +196,7 @@ pub const COMMANDS: &[Command] = &[
         summary: "Stop gating a task: forget where it started",
         detail: "The next gate open starts a new task.",
         exits: "0 whether a task was open or not: it says which, or with --hook says nothing.",
-        takes_mutant_id: false,
+        takes_id: false,
         examples: &["mutastic gate close"],
     },
     Command {
@@ -210,7 +210,7 @@ pub const COMMANDS: &[Command] = &[
                  run. With --operators and a recorded run, the line before the count estimates \
                  what the set adds to the tests' time; --estimate measures the tests first.",
         exits: "0 once they're listed.",
-        takes_mutant_id: false,
+        takes_id: false,
         examples: &[
             "mutastic mutants",
             "mutastic mutants fixtures/pricing --operators=stronger",
@@ -841,6 +841,12 @@ pub const EXIT_CODES: &[Entry] = &[
 ];
 
 impl Declaring for Rust {
+    const TOOL: &'static str = "mutastic";
+    const TAGLINE: &'static str = mutastic_core::commands::TAGLINE;
+    const SCHEMA: &'static str = mutastic_core::commands::SCHEMA;
+    const TAKES_ID_KEY: &'static str = mutastic_core::commands::TAKES_ID_KEY;
+    const WITHOUT_ID: &'static [&'static str] = mutastic_core::commands::WITHOUT_ID;
+    const SAY_WHAT_THEY_NEED: &'static [&'static str] = mutastic_core::commands::SAY_WHAT_THEY_NEED;
     const DOCS: &'static str = DOCS;
     const EXAMPLE_ID: &'static str = ID;
     const COMMANDS: &'static [Command] = COMMANDS;
@@ -852,6 +858,10 @@ impl Declaring for Rust {
     const PAGE_HEAD: &'static str = PAGE_HEAD;
     const WORDS: &'static [&'static str] = WORDS;
     const EXAMPLES: &'static [&'static str] = EXAMPLES;
+
+    fn value_meant(name: &str, value: &str) -> String {
+        mutastic_core::commands::value_meant(name, value)
+    }
 }
 
 /// The commands, as typed after `mutastic`.
@@ -891,7 +901,7 @@ pub fn options_for(command: &str) -> Vec<&'static CliOption> {
 
 /// Whether `command` takes `--name`, given `value` (`None` without an `=`).
 pub fn accepts(command: Option<&Command>, name: &str, value: Option<&str>) -> Result<(), Failure> {
-    mutastic_core::commands::accepts::<Rust>(command, name, value)
+    mutastic_core::commands::accepts::<Rust>(command, name, value).map_err(Failure::from)
 }
 
 /// `commands.json`, the commands and options as the docs site's reference pages read them. Each

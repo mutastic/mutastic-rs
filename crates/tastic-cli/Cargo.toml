@@ -1,0 +1,24 @@
+[package]
+name = "tastic-cli"
+description = "The family's command line: commands declared once, help written from them, close names for a mistyped word, the errors' shape and which edition reads a directory, for any tool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+publish = false
+
+# The kit alone of the workspace's crates: the command line is what a sibling tool shares, so it
+# knows no mutants, operators or scores. `mutastic`'s `tests/layers.rs` holds it to that.
+[dependencies]
+tastic-output = { path = "../tastic-output" }
+# `commands.json`'s fields in the order they're declared.
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints]
+workspace = true

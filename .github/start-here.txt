@@ -12,8 +12,9 @@ Try it:
 Where things are:
   crates/mutastic/           the mutastic command: sites, mutants, runs, cards
   crates/mutastic-core/      what every edition shares and no language owns
-  crates/mutastic-output/    the output kit the family's tools draw with
-  crates/mutastic-terminal/  the one crate with unsafe code: the terminal
+  crates/tastic-output/      the output kit the family's tools draw with
+  crates/tastic-cli/         the family's command line: declarations, help, errors, routing
+  crates/tastic-terminal/    the one crate with unsafe code: the terminal
   fixtures/                  the small crates the tests run mutastic on
   contract/                  the pins of the editions' contract
 

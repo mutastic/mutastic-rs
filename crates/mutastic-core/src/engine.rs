@@ -2485,7 +2485,7 @@ pub fn not_a_mutant<X: crate::edition::Extension>(
             .correcting(id, close),
         None => Code::UnknownId.with(format!(
             "{id} isn't a mutant of {package}. To see its mutants:\n  mutastic mutants {}",
-            mutastic_output::untrusted::shell_word(dir)
+            tastic_output::untrusted::shell_word(dir)
         )),
     }
 }

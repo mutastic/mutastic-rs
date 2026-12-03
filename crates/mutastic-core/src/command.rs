@@ -18,7 +18,7 @@ use std::io::IsTerminal;
 use std::path::Path;
 use std::process::ExitCode;
 
-use mutastic_output::untrusted;
+use tastic_output::untrusted;
 
 use crate::at::{At, Lines};
 use crate::baseline;
@@ -955,7 +955,7 @@ pub fn ignore<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     let after = if crate::report::files::is_here(here) {
         String::new()
     } else {
-        format!(" {}", mutastic_output::untrusted::shell_word(&dir))
+        format!(" {}", tastic_output::untrusted::shell_word(&dir))
     };
     let command = |words: &[&str]| {
         let words: Vec<String> = words.iter().map(|word| shell(word)).collect();
@@ -1216,7 +1216,7 @@ pub fn prune<E: Commanding>(dir: &str) -> Result<ExitCode, Failure> {
         if stale.len() == 1 { "holds" } else { "hold" },
         ids.join(", "),
         from_here(here, ignores::FILE),
-        mutastic_output::untrusted::shell_word(&from_here(here, ignores::FILE))
+        tastic_output::untrusted::shell_word(&from_here(here, ignores::FILE))
     );
     Ok(ExitCode::SUCCESS)
 }

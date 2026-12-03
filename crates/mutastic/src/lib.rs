@@ -78,5 +78,5 @@ pub mod workspace;
 pub mod wrapper;
 
 pub use mutastic_core::{amounts, guard, ignores, likely, records, slept};
-pub use mutastic_output::{similar, untrusted};
-pub use mutastic_terminal as terminal;
+pub use tastic_output::{similar, untrusted};
+pub use tastic_terminal as terminal;

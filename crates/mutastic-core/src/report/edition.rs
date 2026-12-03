@@ -128,7 +128,7 @@ pub struct Case {
 impl Case {
     /// ` (case #[case(30, 0, 30)])`, as a line says it after the test, its text shown as text.
     pub fn said(&self) -> String {
-        format!(" (case {})", mutastic_output::untrusted::value(&self.name))
+        format!(" (case {})", tastic_output::untrusted::value(&self.name))
     }
 }
 

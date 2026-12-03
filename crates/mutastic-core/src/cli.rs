@@ -21,7 +21,7 @@ pub mod mistyped;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
-use mutastic_output::untrusted;
+use tastic_output::untrusted;
 
 use crate::at::At;
 use crate::commands::{self, Command, Declaring};
@@ -411,7 +411,7 @@ pub fn parse<D: Parsing>(command: &str, args: &[String]) -> Result<Parsed<D::Own
             };
             commands::accepts::<D>(declared, name, value)?;
             if value.is_none() {
-                if let Some(error) = mistyped::value(declared_option, &line, at) {
+                if let Some(error) = mistyped::value::<D>(declared_option, &line, at) {
                     return Err(Code::OptionValue.with(error));
                 }
             }
@@ -420,7 +420,7 @@ pub fn parse<D: Parsing>(command: &str, args: &[String]) -> Result<Parsed<D::Own
                 let chosen = if name == "report" { kind } else { value };
                 if !declared_option.choices.is_empty() && !declared_option.choices.contains(&chosen)
                 {
-                    return Err(Code::OptionValue.with(mistyped::choice(
+                    return Err(Code::OptionValue.with(mistyped::choice::<D>(
                         declared_option,
                         &line,
                         at,
@@ -1034,7 +1034,7 @@ mod tests {
         summary: "Runs the mutants",
         detail: "Every one.",
         exits: "0 when the score is met.",
-        takes_mutant_id: false,
+        takes_id: false,
         examples: &["mutastic run"],
     };
 
@@ -1063,6 +1063,9 @@ mod tests {
     };
 
     impl Declaring for Plain {
+        const TOOL: &'static str = "mutastic";
+        const TAGLINE: &'static str = crate::commands::TAGLINE;
+        const SCHEMA: &'static str = crate::commands::SCHEMA;
         const DOCS: &'static str = "https://example.com/docs/";
         const EXAMPLE_ID: &'static str = "m00000001";
         const COMMANDS: &'static [Command] = &[RUN];

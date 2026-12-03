@@ -276,12 +276,12 @@ pub fn heartbeat() -> Duration {
     std::env::var("MUTASTIC_HEARTBEAT")
         .ok()
         .and_then(|value| seconds(&value))
-        .unwrap_or(mutastic_output::progress::HEARTBEAT)
+        .unwrap_or(tastic_output::progress::HEARTBEAT)
 }
 
 /// `value` as a number of seconds above 0, as `MUTASTIC_HEARTBEAT` takes it: `30`, `0.5`.
 pub fn seconds(value: &str) -> Option<Duration> {
-    mutastic_output::progress::seconds(value)
+    tastic_output::progress::seconds(value)
 }
 
 impl Counts {
@@ -801,7 +801,7 @@ impl<E: Progressing> Inner<E> {
             return;
         }
         if let Some((phase, at)) = state.event_phase.take() {
-            self.event(&mutastic_output::envelope::event(
+            self.event(&tastic_output::envelope::event(
                 report::SCHEMA,
                 E::NAME,
                 "phase-finished",
@@ -812,7 +812,7 @@ impl<E: Progressing> Inner<E> {
             ));
         }
         if let Some(phase) = next {
-            self.event(&mutastic_output::envelope::event(
+            self.event(&tastic_output::envelope::event(
                 report::SCHEMA,
                 E::NAME,
                 "phase-started",
@@ -829,7 +829,7 @@ impl<E: Progressing> Inner<E> {
     fn progress_event(state: &State<E::Started>) -> Option<serde_json::Value> {
         let (phase, at) = state.event_phase?;
         let millis = |took: Duration| u64::try_from(took.as_millis()).unwrap_or(u64::MAX);
-        let mut event = mutastic_output::envelope::event(
+        let mut event = tastic_output::envelope::event(
             report::SCHEMA,
             E::NAME,
             "progress",

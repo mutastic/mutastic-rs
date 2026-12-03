@@ -1,4 +1,4 @@
-# The unsafe code in crates/mutastic-terminal, nightly, checked where the build can't: Miri runs the
+# The unsafe code in crates/tastic-terminal, nightly, checked where the build can't: Miri runs the
 # crate's tests in an interpreter that stops at undefined behaviour, and AddressSanitizer runs them
 # natively, the C calls included. Both need nightly. Actions are pinned to a commit: a tag can be
 # moved.
@@ -17,7 +17,7 @@ on:
     - cron: "0 3 * * *" # 03:00 UTC
   workflow_dispatch:
   pull_request:
-    paths: [".github/workflows/unsafe.yml", "crates/mutastic-terminal/**", "justfile"]
+    paths: [".github/workflows/unsafe.yml", "crates/tastic-terminal/**", "justfile"]
 
 permissions:
   contents: read

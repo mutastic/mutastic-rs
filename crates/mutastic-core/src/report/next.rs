@@ -217,7 +217,7 @@ fn nothing_left<E: Reporting>(asked: &Asked, waiting: usize) -> String {
     let words = format!(
         "nothing {} is left in {}{}",
         asked.style.words.undetected(),
-        mutastic_output::untrusted::value(asked.project),
+        tastic_output::untrusted::value(asked.project),
         waiting_on_a_person(waiting, " but ")
     );
     match asked.format {
@@ -284,7 +284,7 @@ fn agent<E: Reporting>(view: &View<E>, queue: &Queue, asked: &Asked) -> String {
     );
     let _ = writeln!(out, "decline: {DECLINE} ({})", propose(view, &ids));
     // The card quotes the code and the test run: fenced, so none of it reads as an instruction.
-    out.push_str(&mutastic_output::untrusted::fence(&format!(
+    out.push_str(&tastic_output::untrusted::fence(&format!(
         "\n{}",
         agent_entry(view, head, asked.style.words)
     )));
@@ -345,7 +345,7 @@ fn finished<E: Reporting>(
     legacy: usize,
     waiting: usize,
 ) -> Value {
-    mutastic_output::envelope::event(
+    tastic_output::envelope::event(
         SCHEMA,
         E::NAME,
         "next-finished",
@@ -381,7 +381,7 @@ fn header(queue: &Queue, asked: &Asked, shown: usize) -> String {
         },
         if all == 1 { "" } else { "s" },
         asked.style.words.undetected(),
-        mutastic_output::untrusted::value(asked.project),
+        tastic_output::untrusted::value(asked.project),
         waiting_on_a_person(queue.waiting, "; ")
     )
 }

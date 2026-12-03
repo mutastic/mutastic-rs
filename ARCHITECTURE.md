@@ -95,7 +95,7 @@ All the code is in `crates/mutastic/src`:
 | `nextrun` | What the last `mutastic next` left uncaught, and the hash of the code under test, its test code taken out, that says whether only those run again |
 | `shares` | A run split across machines, the core's (`shares`), with the Rust edition's: its code is its Rust files and Cargo manifests, a share's includes the features its build's arguments turned on, and the whole run's mutants are found as a Rust run finds them |
 
-`crates/mutastic-terminal` is mutastic's one crate with unsafe code, which `mutastic` reads as
+`crates/tastic-terminal` is mutastic's one crate with unsafe code, which `mutastic` reads as
 `mutastic::terminal`: the terminal's width, its input read a key at a time for `t`, and the signals
 a run listens for and leaves the terminal as it was on. It calls the C library directly rather
 than take a dependency for a handful of calls, so the crate is the audit boundary. The workspace
@@ -109,14 +109,30 @@ terminal, the C calls included. The tests also hold each struct and constant dec
 `libc` and `windows-sys` crates', its only dependencies, and only its tests'. `tests/docs.rs` keeps
 the unsafe code there. It's `publish = false`, as `mutastic` is.
 
-`crates/mutastic-output` is the output kit, carved out for the other tools in the family to share:
+`crates/tastic-output` is the output kit, carved out for the other tools in the family to share:
 colour roles, glyphs and labels (`paint`, `glyphs`), escaping and the agent's fence (`untrusted`),
 the one name close to a mistyped one (`similar`), help's layout (`layout`), and a progress line's
 bar, width and heartbeat (`progress`), and the events' envelope (`envelope`). It knows nothing of mutastic: it depends on none of the
 workspace's crates, so it can't reach up, and `tests/layers.rs` holds it to that. `mutastic`
 re-exports `similar` and `untrusted` whole, as `mutastic::similar` and `mutastic::untrusted`, and
-draws its report, progress and help with the rest. It's `publish = false`, and moves to a library
-of the family's own when a sibling tool first uses it.
+draws its report, progress and help with the rest. It's `publish = false`. Its crates are named
+`tastic-*`, as the family's, not mutastic's: `proptastic/proptastic-rs` takes them from git at a
+commit, as another edition takes the core.
+
+`crates/tastic-cli` is the family's command line, carved out of the core for proptastic's CLI:
+commands, options, environment and exit codes declared once (`commands`, through
+`commands::Declaring`, which names the tool, its tagline and its `commands.json` shape), `--help`
+written from them (`help`), the one close name for a mistyped word with the line again to copy
+(`mistyped`, `command_line`), the errors' shape, a code as a string with its correction and how sure
+a command it offers is (`failure`), and which edition reads a directory by its build files, with
+`--edition` when two are there (`routing`). It knows no tool: each gives its words, and lists its
+own codes. The core re-exports it in the modules it came from (`commands`, `cli::help`,
+`cli::mistyped`, `command_line`) with mutastic's words, keeps its closed list of codes
+(`failure::Code`, which a `tastic_cli::failure::Failure` converts to by name), and keeps what's
+mutation-shaped: `cli::Parsing`, `cli::prepare` and the variables that stand in for options.
+`mutastic`'s `edition` routes with `tastic_cli::routing`, naming the Rust, Java and Swift
+editions' builds. It depends on the kit alone of the workspace's crates, and `tests/layers.rs`
+holds it to that and to naming no tool. It's `publish = false`.
 
 `crates/mutastic-core` is what every edition shares and no language's, carved out for the Swift
 edition to depend on: errors and their codes (`failure`), the command line written back to copy
@@ -243,7 +259,7 @@ names its project, and what it reads of `mutastic.yaml` besides (Rust's rules fi
 build's arguments). The Rust edition's is in `cli`, which then runs the command; its `mistyped`,
 `help` and `environment` name the core's with `Rust`.
 
-The core depends on the output kit alone of the
+The core depends on the output kit and the family's command line alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's
 edition knows. It's `publish = false`.
 
@@ -254,12 +270,17 @@ takes the core and the kit from git, at a release's tag, so it moves to a new co
 
 ```toml
 [dependencies]
-mutastic-core = { git = "https://github.com/mutastic/mutastic-rs", tag = "v1.5.0" }
-mutastic-output = { git = "https://github.com/mutastic/mutastic-rs", tag = "v1.5.0" }
+mutastic-core = { git = "https://github.com/mutastic/mutastic-rs", tag = "vX.Y.Z" }
+tastic-output = { git = "https://github.com/mutastic/mutastic-rs", tag = "vX.Y.Z" }
 ```
 
-Cargo finds each crate in the workspace at that tag by its name. Both at the same tag, as the core
-depends on the kit by path; Cargo.lock then pins the commit the tag named. Until a tag holds what
+Cargo finds each crate in the workspace at that tag by its name. All at the same tag, as the core
+depends on the kit and the command line by path; Cargo.lock then pins the commit the tag named.
+Tags up to v1.5.0 name the kit and the terminal crate `mutastic-output` and `mutastic-terminal`;
+from the commit that carved `tastic-cli`, they're `tastic-output` and `tastic-terminal`, so an
+edition moving its pin past it renames them in its manifest (or keeps its own names with
+`package = "tastic-output"`), and names its tool, tagline and `commands.json` shape in its
+`Declaring`. A sibling tool takes the `tastic-*` crates the same way, by `rev` until it releases. Until a tag holds what
 an edition needs, `rev = "<commit on main>"` in place of `tag`, moved to a tag before that edition
 releases. A change to the core is a change to every edition that takes it: its pull request says
 so, and the next tag carries it.
@@ -286,7 +307,7 @@ that has everything it uses.
 | project | `workspace`, `sites`, `arid`, `callrules`, `cfg`, `config`, `edition`, `locate`, `properties`, `java`, `swift`, `build_args`, `rust_model` | The package, its mutants, its settings and the frameworks it uses |
 | base | `failure`, `commands`, `mistyped`, `id`, `limits`, `since`, `rust_edition` | Errors, the commands' declarations, and text, ids and times as mutastic writes them, with the Rust edition's words for the core's |
 | core | `amounts`, `guard`, `ignores`, `likely`, `records`, `slept` | The editions' core's modules, from `crates/mutastic-core`, which `lib.rs` re-exports |
-| kit | `similar`, `untrusted` | The output kit's modules, from `crates/mutastic-output`, which `lib.rs` re-exports |
+| kit | `similar`, `untrusted` | The output kit's modules, from `crates/tastic-output`, which `lib.rs` re-exports |
 
 `commands` is in the base, not beside `cli`: every error that names an option, and the help, read
 its declarations.

@@ -29,7 +29,7 @@
 
 use std::path::{Path, PathBuf};
 
-use mutastic_output::similar;
+use tastic_output::similar;
 
 use crate::failure::{Code, Failure};
 

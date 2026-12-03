@@ -3,7 +3,7 @@
 //! are the Java edition's; where an edition's own go in (a table's case, a timeout at the
 //! ceiling), [`Reporting`] gives them.
 
-use mutastic_output::untrusted;
+use tastic_output::untrusted;
 
 use crate::report::{self, Reporting};
 use crate::run::{MutantResult, Report};

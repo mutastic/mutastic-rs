@@ -13,7 +13,7 @@ use super::sarif::{from_base, repository};
 use super::Reporting;
 use super::{ranked, Entry, Status, View};
 use crate::run::{MutantResult, Report};
-use mutastic_output::untrusted;
+use tastic_output::untrusted;
 
 /// How many misses get an annotation: as many as the agent format shows.
 pub const LIMIT: usize = 10;

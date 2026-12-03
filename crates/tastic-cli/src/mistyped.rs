@@ -1,0 +1,198 @@
+//! A command line a tool doesn't take, answered in the person's own words: the word as they
+//! typed it, the one name close to it, if there is one, and last the line again with only that word
+//! changed, to copy. With none close, the command that lists what there is, never the whole help.
+//! A close name is offered, never acted on: a guess acted on runs what nobody asked for.
+
+use tastic_output::similar;
+
+use crate::command_line;
+use crate::commands::{self, CliOption, Command, Declaring, Kind};
+
+/// The line to copy: the tool's name and `args`, with `args[at]` replaced by `with` and the
+/// `taken` words after it left out.
+fn line<D: Declaring>(args: &[String], at: usize, with: &str, taken: usize) -> String {
+    command_line::line(D::TOOL, args, at, with, taken)
+}
+
+/// `args[0]` isn't a command: a close one, the command typed after an option, or the commands.
+pub fn command<D: Declaring>(args: &[String]) -> String {
+    command_at::<D>(args, 0)
+}
+
+/// `args[at]` isn't a command, where one goes: first, or after `help`.
+pub fn command_at<D: Declaring>(args: &[String], at: usize) -> String {
+    let word = &args[at];
+    if at == 0 && word.starts_with('-') {
+        let reordered = args.iter().position(|arg| D::WORDS.contains(&arg.as_str()));
+        return match reordered {
+            Some(at) => {
+                let mut words = vec![args[at].clone()];
+                words.extend(
+                    args.iter()
+                        .enumerate()
+                        .filter(|(i, _)| *i != at)
+                        .map(|(_, w)| w.clone()),
+                );
+                format!(
+                    "{} takes its command first, then the command's options.\n{}",
+                    D::TOOL,
+                    line::<D>(&words, 0, &words[0], 0)
+                )
+            }
+            None => format!(
+                "{} takes a command before its options, and {word} isn't one. {}",
+                D::TOOL,
+                commands_usage::<D>()
+            ),
+        };
+    }
+    match similar::closest(word, D::WORDS.iter().copied()) {
+        Some(close) => format!(
+            "{} has no command {word}. There's one called {close}.\n{}",
+            D::TOOL,
+            line::<D>(args, at, close, 0)
+        ),
+        None => format!(
+            "{} has no command {word}. {}",
+            D::TOOL,
+            commands_usage::<D>()
+        ),
+    }
+}
+
+/// Where the commands are listed, for a command the tool doesn't have.
+pub fn commands_usage<D: Declaring>() -> String {
+    format!("To see its commands:\n  {} --help", D::TOOL)
+}
+
+/// The options a command takes, and `help`, every command's; every option for a command that
+/// isn't declared, as `gate` before its action.
+fn options_of<D: Declaring>(command: Option<&Command>) -> Vec<&'static str> {
+    let mut names: Vec<&str> = match command {
+        Some(command) => commands::options_for::<D>(command.name)
+            .iter()
+            .map(|option| option.name)
+            .collect(),
+        None => D::OPTIONS.iter().map(|option| option.name).collect(),
+    };
+    names.push("help");
+    names
+}
+
+/// `--name`, at `args[at]`, is no option the tool has: the close one this command takes, with
+/// the line again using it, or how to list its options.
+pub fn option<D: Declaring>(
+    command: Option<&Command>,
+    args: &[String],
+    at: usize,
+    name: &str,
+    value: Option<&str>,
+) -> String {
+    let typed = command.map_or(args[0].as_str(), |command| command.name);
+    let candidates = options_of::<D>(command);
+    let Some(close) = similar::closest(name, candidates.iter().copied()) else {
+        return format!(
+            "{typed} has no option --{name}. To see its options:\n  {} {typed} --help",
+            D::TOOL
+        );
+    };
+    let (with, taken) = match (commands::option::<D>(close), value) {
+        (_, Some(value)) => (format!("--{close}={value}"), 0),
+        (Some(option), None) if takes_value(option) => match spaced(args, at) {
+            Some(next) => (format!("--{close}={next}"), 1),
+            None => (option.synopsis(), 0),
+        },
+        _ => (format!("--{close}"), 0),
+    };
+    format!(
+        "{typed} has no option --{name}. There's one called --{close}.\n{}",
+        line::<D>(args, at, &with, taken)
+    )
+}
+
+/// Whether the option needs a value after an `=`.
+fn takes_value(option: &CliOption) -> bool {
+    matches!(option.kind, Kind::Value | Kind::Repeated)
+}
+
+/// The word after `args[at]`, when it reads as that option's value given after a space: a word
+/// that isn't an option.
+fn spaced(args: &[String], at: usize) -> Option<&str> {
+    args.get(at + 1)
+        .map(String::as_str)
+        .filter(|next| !next.starts_with('-'))
+}
+
+/// `--name`, at `args[at]`, needs a value and has none: the form it takes, and its choices. One
+/// that must take a value has its value after a space joined to it first
+/// (as mutastic's `cli::joined` does); an optional one's, `--since main`, is said to need its `=`.
+/// Those in [`Declaring::SAY_WHAT_THEY_NEED`] say it themselves.
+pub fn value<D: Declaring>(option: &CliOption, args: &[String], at: usize) -> Option<String> {
+    let name = option.name;
+    match option.kind {
+        Kind::Value | Kind::Repeated => {}
+        // `--since main` reads `main` as the directory: unless there's one, it's the value.
+        Kind::OptionalValue => {
+            let next = spaced(args, at).filter(|next| !std::path::Path::new(next).exists())?;
+            return Some(format!(
+                "--{name} takes its value after an =, not a space: {}write --{name}={next}.\n{}",
+                D::value_meant(name, next),
+                line::<D>(args, at, &format!("--{name}={next}"), 1)
+            ));
+        }
+        Kind::Flag => return None,
+    }
+    // These say what they need in their own words.
+    if D::SAY_WHAT_THEY_NEED.contains(&name) {
+        return None;
+    }
+    let one_of = if option.choices.is_empty() {
+        String::new()
+    } else {
+        format!(", one of {}", listed(option.choices))
+    };
+    Some(format!(
+        "--{name} needs a value{one_of}.\n{}",
+        line::<D>(args, at, &placeholder(option), 0)
+    ))
+}
+
+/// The option with its value to fill in, as an error's command writes it: `--format=<format>`.
+fn placeholder(option: &CliOption) -> String {
+    let synopsis = option.synopsis();
+    match synopsis.split_once('=') {
+        Some((name, value)) => format!("{name}=<{}>", value.to_lowercase()),
+        None => synopsis,
+    }
+}
+
+/// `value`, given to `--name`, isn't one of its choices: they're listed, and a close one is offered,
+/// with the line again using it.
+pub fn choice<D: Declaring>(option: &CliOption, args: &[String], at: usize, value: &str) -> String {
+    let name = option.name;
+    match similar::closest(value, option.choices.iter().copied()) {
+        Some(close) => {
+            let typed = &args[at];
+            let with = typed.replacen(&format!("={value}"), &format!("={close}"), 1);
+            format!(
+                "--{name} has no value {value}. There's one called {close}.\n{}",
+                line::<D>(args, at, &with, 0)
+            )
+        }
+        None => not_one_of(&format!("--{name}"), value, option.choices),
+    }
+}
+
+/// `value` isn't one of `choices`, the values `option` takes, in mutastic's Java edition's words.
+pub fn not_one_of(option: &str, value: &str, choices: &[&str]) -> String {
+    format!("{option} takes {}, not {value}", listed(choices))
+}
+
+/// `a, b or c`.
+pub fn listed(names: &[&str]) -> String {
+    match names {
+        [] => String::new(),
+        [only] => only.to_string(),
+        [rest @ .., last] => format!("{} or {last}", rest.join(", ")),
+    }
+}

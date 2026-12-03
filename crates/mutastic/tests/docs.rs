@@ -2753,16 +2753,16 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Unsafe code lives in one crate, `mutastic-terminal`, the audit boundary. The workspace forbids
+/// Unsafe code lives in one crate, `tastic-terminal`, the audit boundary. The workspace forbids
 /// it, which no `#[allow]` can undo, and every other member takes the workspace's lints. The
 /// terminal crate copies them, unsafe code denied but for its `ffi` modules, with the lints an
 /// audit asks for; and there, every `unsafe` block says why it's sound.
 #[test]
-fn unsafe_code_stays_in_mutastic_terminal() {
+fn unsafe_code_stays_in_tastic_terminal() {
     let workspace = lint_tables(&std::fs::read_to_string(root().join("Cargo.toml")).unwrap());
     let rust = &workspace["[workspace.lints.rust]"];
     assert!(rust.iter().any(|line| line == r#"unsafe_code = "forbid""#));
-    let terminal = root().join("crates/mutastic-terminal");
+    let terminal = root().join("crates/tastic-terminal");
     let allow = regex::Regex::new(r"(?:allow|expect)\(\s*unsafe_code").unwrap();
     let on_ffi =
         regex::Regex::new(r#"#\[allow\(\s*unsafe_code,\s*reason = "[^"]+"\s*\)\]\s*mod ffi \{"#)
@@ -2786,13 +2786,13 @@ fn unsafe_code_stays_in_mutastic_terminal() {
             ] {
                 assert!(
                     clippy.contains(&format!(r#"{lint} = "deny""#)),
-                    "mutastic-terminal doesn't deny {lint}"
+                    "tastic-terminal doesn't deny {lint}"
                 );
             }
             for line in &workspace["[workspace.lints.clippy]"] {
                 assert!(
                     clippy.contains(line),
-                    "mutastic-terminal's lints don't have the workspace's `{line}`"
+                    "tastic-terminal's lints don't have the workspace's `{line}`"
                 );
             }
             for file in files {
@@ -2821,7 +2821,7 @@ fn unsafe_code_stays_in_mutastic_terminal() {
                 let text = std::fs::read_to_string(&file).unwrap();
                 assert!(
                     !allow.is_match(&text),
-                    "{} allows unsafe code: it belongs in crates/mutastic-terminal",
+                    "{} allows unsafe code: it belongs in crates/tastic-terminal",
                     file.display()
                 );
             }
@@ -2842,7 +2842,7 @@ fn every_variable_read_is_declared() {
         "crates/mutastic/src/java.rs",
         "crates/mutastic/src/workspace.rs",
         "crates/mutastic/src/progress.rs",
-        "crates/mutastic-terminal/src/lib.rs",
+        "crates/tastic-terminal/src/lib.rs",
     ] {
         let text = std::fs::read_to_string(root().join(source)).unwrap();
         for found in read.captures_iter(&text) {

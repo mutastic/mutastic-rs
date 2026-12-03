@@ -3,12 +3,10 @@
 
 use mutastic_core::cli::mistyped as core;
 
-use crate::commands::{self, Command};
+use crate::commands::{self, CliOption, Command};
 use crate::rust_edition::Rust;
 
-pub use mutastic_core::cli::mistyped::{
-    choice, commands_usage, line, listed, not_one_of, shell, value,
-};
+pub use mutastic_core::cli::mistyped::{commands_usage, line, listed, not_one_of, shell};
 
 /// The commands, as typed after `mutastic`.
 pub const COMMANDS: &[&str] = commands::WORDS;
@@ -33,6 +31,17 @@ pub fn option(
     value: Option<&str>,
 ) -> String {
     core::option::<Rust>(command, args, at, name, value)
+}
+
+/// `--name`, at `args[at]`, needs a value and has none: the form it takes, and its choices.
+pub fn value(option: &CliOption, args: &[String], at: usize) -> Option<String> {
+    core::value::<Rust>(option, args, at)
+}
+
+/// `value`, given to `--name`, isn't one of its choices: they're listed, and a close one is offered,
+/// with the line again using it.
+pub fn choice(option: &CliOption, args: &[String], at: usize, value: &str) -> String {
+    core::choice::<Rust>(option, args, at, value)
 }
 
 #[cfg(test)]

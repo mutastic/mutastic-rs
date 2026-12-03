@@ -9,7 +9,7 @@ use std::ops::Range;
 
 use serde_json::{json, Value};
 
-use mutastic_output::untrusted::{self, shell_word};
+use tastic_output::untrusted::{self, shell_word};
 
 use crate::amounts::duration;
 use crate::failure::Failure;
@@ -104,7 +104,7 @@ pub struct Style {
 
 /// How a label such as `MISSED` is drawn in colour (`MUTASTIC_PILLS`), as the Java edition draws
 /// it: the output kit's.
-pub use mutastic_output::paint::Labels;
+pub use tastic_output::paint::Labels;
 
 /// The words people read for a mutant's fate, as the Java edition has them. `plain` (caught, missed)
 /// is the default, because "your tests missed this" needs no metaphor explained; `classic` (killed,
@@ -265,7 +265,7 @@ fn link_ids_in(text: &str, pages: &std::path::Path, ids: &BTreeSet<&str>, style:
 }
 
 /// Label backgrounds.
-use mutastic_output::paint::{self, CYAN_LABEL as CYAN, GREEN_LABEL as GREEN, RED_LABEL as RED};
+use tastic_output::paint::{self, CYAN_LABEL as CYAN, GREEN_LABEL as GREEN, RED_LABEL as RED};
 
 impl Style {
     /// `text` linking to `file`, when links are on, as the Java edition writes them: the line
@@ -276,11 +276,11 @@ impl Style {
 
     /// `text` linking to `url`, when links are on.
     fn link_url(self, url: &str, text: &str) -> String {
-        mutastic_output::paint::link(self.links, url, text)
+        tastic_output::paint::link(self.links, url, text)
     }
 
     fn paint(self, code: &str, text: &str) -> String {
-        mutastic_output::paint::paint(self.color, code, text)
+        tastic_output::paint::paint(self.color, code, text)
     }
     fn red(self, text: &str) -> String {
         self.paint(paint::RED, text)
@@ -303,7 +303,7 @@ impl Style {
     /// A label, `MISSED` on red: black bold text on a block of colour, `[MISSED]` without colour.
     /// With rounded ends the ends are drawn in the label's colour; with none, the words are.
     fn label(self, text: &str, background: &str) -> String {
-        mutastic_output::paint::label(self.color, self.labels, text, background)
+        tastic_output::paint::label(self.color, self.labels, text, background)
     }
     /// Backticks mark code in the words; at a terminal code is bold instead.
     fn code(self, text: &str) -> String {
@@ -1014,7 +1014,7 @@ pub fn run_failed<E: Reporting>(failure: &Failure, directory: &str, exit: u8) ->
             })
         })
         .collect();
-    mutastic_output::envelope::event(
+    tastic_output::envelope::event(
         SCHEMA,
         E::NAME,
         "run-failed",
@@ -3155,7 +3155,7 @@ pub fn run_started<E: Reporting>(
     fields.insert("decline".into(), json!(DECLINE));
     fields.extend(own);
     let mut started =
-        mutastic_output::envelope::event(SCHEMA, E::NAME, "run-started", Value::Object(fields));
+        tastic_output::envelope::event(SCHEMA, E::NAME, "run-started", Value::Object(fields));
     if let Some(share) = share {
         started["share"] = share;
     }
@@ -3203,7 +3203,7 @@ fn jsonl<E: Reporting>(report: &Report<E>) -> String {
             lines.push(revised);
         }
     }
-    let mut finished = mutastic_output::envelope::event(
+    let mut finished = tastic_output::envelope::event(
         SCHEMA,
         E::NAME,
         "run-finished",
@@ -3450,7 +3450,7 @@ fn mutant_event<E: Reporting>(view: &View<E>, result: &MutantResult) -> Value {
         "level": "source",
         "text": format!("{} -> {}", sites_plain(&text[mutant.site.clone()]), mutant.replacement),
     });
-    let mut event = mutastic_output::envelope::event(
+    let mut event = tastic_output::envelope::event(
         SCHEMA,
         E::NAME,
         "mutant-finished",
@@ -3965,7 +3965,7 @@ fn about<E: Reporting>(
     // Each row's text wrapped at 100 columns, its indent included, under the first line's text,
     // as the Java edition's `explain` writes it.
     let wrapped =
-        |text: &str| mutastic_output::layout::wrapped(text, EXPLAIN_WIDTH - EXPLAIN_INDENT.len());
+        |text: &str| tastic_output::layout::wrapped(text, EXPLAIN_WIDTH - EXPLAIN_INDENT.len());
     let row_styled = |out: &mut String,
                       label: &str,
                       first: String,
@@ -4033,7 +4033,7 @@ pub fn explained_jsonl<E: Reporting>(report: &Report<E>, last: Option<LastRun>) 
         return out;
     };
     let about = About::of(&view, result, last);
-    let mut event = mutastic_output::envelope::event(
+    let mut event = tastic_output::envelope::event(
         SCHEMA,
         E::NAME,
         "mutant-explained",

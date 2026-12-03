@@ -60,7 +60,7 @@ as you would running that project's tests.
   code whose tests you'd run under the same risk. See
   [Unsafe code](docs/concepts/unsafe.md).
 
-mutastic's unsafe code is all in one crate, `crates/mutastic-terminal`: a handful of C library
+mutastic's unsafe code is all in one crate, `crates/tastic-terminal`: a handful of C library
 calls for the terminal's width, its input mode and signals, each in a block of its own that says
 why it's sound, run nightly under Miri and AddressSanitizer. The rest of the workspace forbids it
 (`unsafe_code = "forbid"`). mutastic runs no network services. Its
