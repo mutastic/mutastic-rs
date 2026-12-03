@@ -112,9 +112,13 @@ mod ffi {
         fn _getwch() -> u16;
     }
 
-    /// Returns FALSE, so the next handler, the default, still ends the process.
+    /// Returns FALSE, so the next handler, the default, still ends the process; TRUE, handled, for
+    /// the first while the run catches interrupts, which it then stops itself.
     extern "system" fn on_leave(_: u32) -> c_int {
-        crate::STOPPING.store(true, std::sync::atomic::Ordering::Relaxed);
+        let before = crate::STOPPING.swap(true, std::sync::atomic::Ordering::Relaxed);
+        if crate::caught(before) {
+            return 1;
+        }
         super::leave(&crate::TAB, &mut std::io::stderr());
         0
     }

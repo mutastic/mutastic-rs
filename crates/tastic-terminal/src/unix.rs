@@ -199,8 +199,12 @@ fn on_ask() {
 /// Ctrl-C, a kill, Ctrl-Z and a continue, the handler `ffi::on_leave`'s.
 fn on_leave(signum: c_int) {
     if signum == SIGINT || signum == SIGTERM {
-        // Only an atomic store, first: the run keeps nothing more once it's stopping.
-        super::STOPPING.store(true, Ordering::Relaxed);
+        // Only atomics, first: the run keeps nothing more once it's stopping. While it catches
+        // interrupts, the first is only said, and the run goes on to stop itself.
+        let before = super::STOPPING.swap(true, Ordering::Relaxed);
+        if super::caught(before) {
+            return;
+        }
     }
     on_signal(&C, &MODES, &super::TAB, signum);
 }
