@@ -176,13 +176,18 @@ On GitHub, upload it after the run. With `--since`, only the lines a pull reques
 mutated, so its alerts are its own; `--threshold=0` keeps the job green, leaving the alerts to say
 what's missed:
 
+<!-- wide: an action's name and the commit it's pinned to don't break -->
 ```yaml
     permissions:
       security-events: write
     steps:
-      # … check out with fetch-depth: 0 and install mutastic, as in Running in CI
-      - run: mutastic run --since=origin/${{ github.base_ref }} --report=sarif --threshold=0
-      - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      # … check out with fetch-depth: 0 and install mutastic,
+      # as in Running in CI
+      - run: >-
+          mutastic run --since=origin/${{ github.base_ref }} --report=sarif
+          --threshold=0
+      # v4.39.1
+      - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370
         with:
           sarif_file: target/mutastic/mutation.sarif
           category: mutastic

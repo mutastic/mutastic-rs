@@ -2528,7 +2528,7 @@ fn mutastic_yaml_is_read_as_the_java_editions() {
             "acme/always-fallback",
             ("port", "set.unwrap_or(8080) -> 8080"),
             ("retries", "set.unwrap_or(3) -> 3"),
-            "no test gives `port()` a value for `.unwrap_or()` to prefer to its fallback",
+            "no test gives `port()` a value `.unwrap_or()` prefers to its fallback",
         ),
         (
             "acme/no-limit",

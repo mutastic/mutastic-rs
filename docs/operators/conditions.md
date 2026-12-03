@@ -104,7 +104,12 @@ that's inferred or generic, or a name a macro is given, and the mutants run.
 
 <!-- from: fixtures/operators/src/conditions.rs -->
 ```rust
-pub fn is_newer(major: u32, minor: u32, than_major: u32, than_minor: u32) -> bool {
+pub fn is_newer(
+    major: u32,
+    minor: u32,
+    than_major: u32,
+    than_minor: u32,
+) -> bool {
     if major != than_major {
         return major > than_major;
     }

@@ -76,7 +76,8 @@ Each release has a [Scoop](https://scoop.sh) manifest, `mutastic.json`, which Sc
 from directly:
 
 ```powershell
-scoop install https://github.com/mutastic/mutastic-rs/releases/latest/download/mutastic.json
+scoop install `
+  https://github.com/mutastic/mutastic-rs/releases/latest/download/mutastic.json
 ```
 
 ## With cargo-binstall

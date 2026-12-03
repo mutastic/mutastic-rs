@@ -108,6 +108,7 @@ The card's test asserts what `discount(100)` gives today, 10. Is that right? The
 `fixtures/pricing/src/lib.rs`:
 
 <!-- added to: fixtures/pricing/src/lib.rs -->
+<!-- wide: the test as mutastic writes it, its comment on the line -->
 ```rust
 #[test]
 fn discount_at_the_total_edge() {
