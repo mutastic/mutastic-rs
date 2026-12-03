@@ -106,6 +106,7 @@ mutastic baseline --prune
 The file is the Java edition's, each entry with where the mutant is and what it changes for
 whoever reads a diff of it:
 
+<!-- wide: the header as `mutastic baseline` writes it -->
 ```yaml
 # The mutants this project missed when its baseline was taken, written by `mutastic baseline`.
 # Commit it. A miss that isn't here is new: the gate holds only new misses. As tests

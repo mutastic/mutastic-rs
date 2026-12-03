@@ -87,6 +87,7 @@ An editor can check the file as you write it: both editions' `mutastic.yaml` fol
 Schema](https://docs.mutastic.io/schemas/mutastic-yaml/v1.json). With the YAML language server, a
 first line names it:
 
+<!-- wide: the language server reads the schema's address from one line -->
 ```yaml
 # yaml-language-server: $schema=https://docs.mutastic.io/schemas/mutastic-yaml/v1.json
 ```
@@ -196,7 +197,7 @@ operator:
 <!-- from: fixtures/configured/rules/trims.yaml -->
 ```yaml
 - id: acme/remove-trim
-  explanation: A call that trims a string is removed. It goes unnoticed when no test passes text with spaces around it.
+  explanation: A trim is removed. It's missed when no test's text has spaces.
   owners: str, String
   methods: trim, trim_start, trim_end
   rewrite: remove
@@ -259,16 +260,16 @@ This rules file asks for the other three, each on a call the fixture makes:
 <!-- from: fixtures/configured/rules/rewrites.yaml -->
 ```yaml
 - id: acme/always-fallback
-  explanation: A call that gives a fallback for a value that may be missing gives the fallback every time. It goes unnoticed when no test has the value there.
+  explanation: The fallback always wins. It's missed when no test has the value.
   owners: Option
   methods: unwrap_or
   rewrite: keep argument
   changed: `.{name}()` always gives its fallback
-  headline: no test gives {method} a value for `.{name}()` to prefer to its fallback
+  headline: no test gives {method} a value `.{name}()` prefers to its fallback
   help: add a test where the value is there, and assert it's the one used
 
 - id: acme/no-limit
-  explanation: A limit on how many items an iterator gives is lifted. It goes unnoticed when no test has more items than the limit.
+  explanation: A take() limit is lifted. It's missed when no test goes over it.
   owners: Iterator
   methods: take
   rewrite: call take(usize) with usize::MAX
@@ -277,7 +278,7 @@ This rules file asks for the other three, each on a call the fixture makes:
   help: add a test with more items than the limit, and assert how many come back
 
 - id: acme/wrap-on-overflow
-  explanation: A checked or saturating operation wraps around instead. It goes unnoticed when no test has a result too big for its type.
+  explanation: Overflow wraps around. It's missed when no test overflows.
   owners: u8, u32
   methods: checked_add, saturating_add
   rewrite: unchecked arithmetic
@@ -341,7 +342,8 @@ line changes, the decision no longer holds, the mutant runs again, and `run-fini
 `.mutastic/proposals.yaml`, for a person to accept.
 
 ```sh
-mutastic ignore mb2f8ae57 --reason="totals are rounded to tens" --as=unreachable fixtures/pricing
+mutastic ignore mb2f8ae57 --reason="totals are rounded to tens" \
+  --as=unreachable fixtures/pricing
 ```
 
 The files are the Java edition's, in the same shape, with the function's path in `at`

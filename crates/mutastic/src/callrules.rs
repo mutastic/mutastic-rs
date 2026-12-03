@@ -3,7 +3,7 @@
 //!
 //! ```yaml
 //! - id: acme/remove-trim
-//!   explanation: A call that trims a string is removed. It goes unnoticed when no test passes text with spaces around it.
+//!   explanation: A trim is removed. It's missed when no test's text has spaces.
 //!   owners: str, String
 //!   methods: trim, trim_start, trim_end
 //!   rewrite: remove

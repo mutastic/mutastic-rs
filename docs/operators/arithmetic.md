@@ -578,7 +578,7 @@ wraps round a ring backwards, a bucket for a negative hash.
 
 <!-- from: fixtures/operators/src/arithmetic.rs -->
 ```rust
-/// The slide shown after moving `steps` from the first, either way, on a carousel that wraps round.
+/// The slide `steps` on from the first, either way, on a carousel that wraps.
 pub fn slide(steps: i32, count: i32) -> i32 {
     steps.rem_euclid(count)
 }

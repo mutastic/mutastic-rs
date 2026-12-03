@@ -1,4 +1,4 @@
- [41;30;1m ✗ MISSED [0m no test gives [1mport()[0m a value for [1m.unwrap_or()[0m to prefer to its fallback
+ [41;30;1m ✗ MISSED [0m no test gives [1mport()[0m a value [1m.unwrap_or()[0m prefers to its fallback
     [2m┌─[0m src/lib.rs:20
     [2m│[0m
  [2m19[0m [2m│[0m pub fn port(set: Option<u16>) -> u16 {

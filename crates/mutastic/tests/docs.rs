@@ -329,7 +329,9 @@ fn ids_in(found: &mutastic::sites::Crate, function: &str, operator: &str) -> BTr
 }
 
 /// The blocks a page marks for checking, by the comment before them: `<!-- output: name -->`,
-/// `<!-- from: path -->` or `<!-- added to: path -->`, and every Rust block.
+/// `<!-- from: path -->` or `<!-- added to: path -->`, and every Rust block. A `<!-- wide: why -->`
+/// between the marker and the block is the docs site's width check's, and leaves the marker as it
+/// is.
 /// A block's marker: its kind (`output`, `from`, `added to`) and what it names.
 type Marker = Option<(String, String)>;
 
@@ -380,9 +382,11 @@ fn blocks(text: &str) -> Vec<Block> {
                     .strip_prefix("<!-- ")
                     .and_then(|rest| rest.strip_suffix(" -->"))
                 {
-                    marker = comment
-                        .split_once(": ")
-                        .map(|(kind, value)| (kind.to_string(), value.to_string()));
+                    if !comment.starts_with("wide: ") {
+                        marker = comment
+                            .split_once(": ")
+                            .map(|(kind, value)| (kind.to_string(), value.to_string()));
+                    }
                 } else if !trimmed.is_empty() {
                     marker = None;
                 }
@@ -2313,6 +2317,29 @@ fn every_link_between_pages_resolves() {
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
 
+/// A block's commands, one each, comments taken off: a line that ends in ` \` goes on on the next.
+fn commands(block: &str) -> Vec<String> {
+    let mut commands = Vec::new();
+    let mut command = String::new();
+    for line in block.lines() {
+        let line = line.split(" #").next().unwrap().trim();
+        match line.strip_suffix(" \\") {
+            Some(start) => {
+                command.push_str(start);
+                command.push(' ');
+            }
+            None => {
+                command.push_str(line);
+                commands.push(std::mem::take(&mut command));
+            }
+        }
+    }
+    if !command.is_empty() {
+        commands.push(command);
+    }
+    commands
+}
+
 /// A command line's words as the shell gives them: split at spaces, except inside double quotes,
 /// which are taken away. Enough for the commands the docs show.
 fn shell_words(line: &str) -> Vec<String> {
@@ -2360,8 +2387,8 @@ fn every_command_shown_parses_and_names_real_mutants() {
             if block.language != "sh" {
                 continue;
             }
-            for line in text[block.text.clone()].lines() {
-                let line = line.split(" #").next().unwrap().trim();
+            for line in commands(&text[block.text.clone()]) {
+                let line = line.as_str();
                 let words = shell_words(line);
                 let args = match words.first().map(String::as_str) {
                     Some("mutastic") => &words[1..],

@@ -138,7 +138,8 @@ A Swift edition built from its source, installed with `just install` in its chec
 `mutastic-swift` in `MUTASTIC_SWIFT_ENGINE`:
 
 ```sh
-MUTASTIC_SWIFT_ENGINE=~/Code/mutastic-swift/target/release/mutastic-swift mutastic run
+MUTASTIC_SWIFT_ENGINE=~/Code/mutastic-swift/target/release/mutastic-swift \
+  mutastic run
 ```
 
 ## Which versions

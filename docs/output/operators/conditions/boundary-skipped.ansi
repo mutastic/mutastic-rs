@@ -9,7 +9,7 @@
   "docs": "https://docs.mutastic.io/rust/operators/conditions/#boundary",
   "location": {
     "file": "src/conditions.rs",
-    "line": 44,
+    "line": 49,
     "column": 22,
     "class": "conditions",
     "method": "is_newer"

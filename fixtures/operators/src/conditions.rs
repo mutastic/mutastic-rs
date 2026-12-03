@@ -39,7 +39,12 @@ pub fn share(total: u32, parts: NonZeroU32) -> u32 {
 
 /// Whether a version is newer than another: by major, then by minor. Once the majors differ, they
 /// can't be equal, so `>` and `>=` agree there.
-pub fn is_newer(major: u32, minor: u32, than_major: u32, than_minor: u32) -> bool {
+pub fn is_newer(
+    major: u32,
+    minor: u32,
+    than_major: u32,
+    than_minor: u32,
+) -> bool {
     if major != than_major {
         return major > than_major;
     }
