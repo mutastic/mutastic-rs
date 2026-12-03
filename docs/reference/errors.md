@@ -332,9 +332,12 @@ mutastic: /home/you/project/both has both Cargo.toml and pom.xml, so either edit
 ## `swift-edition`
 
 A Swift package (`Package.swift`), an Xcode project (`.xcodeproj`) or an Xcode workspace
-(`.xcworkspace`), which the Swift edition reads, and it isn't released yet: it's planned for 1.5.
-`MUTASTIC_SWIFT_ENGINE` names a Swift edition's `mutastic` built from its source, which then runs
-the command, or says why it can't. See [One command, two editions](../editions.md#the-swift-edition).
+(`.xcworkspace`), which the Swift edition reads, and it can't run: none is installed and no release
+of it could be found to fetch, offline say; or a `MUTASTIC_SWIFT_ENGINE` that isn't a file; or a
+machine no Swift edition is released for, such as Windows, which is told to run it in WSL. Check
+the connection, or set `MUTASTIC_SWIFT_RELEASES` to a mirror. `MUTASTIC_SWIFT_ENGINE` names a Swift
+edition's `mutastic` built from its source, which then runs the command, or says why it can't. See
+[One command, two editions](../editions.md#the-swift-edition).
 
 ```sh
 mutastic run shop
@@ -342,7 +345,7 @@ mutastic run shop
 
 <!-- output: errors/swift-edition -->
 ```text
-mutastic: shop is a Swift package, and the Swift edition isn't released yet: it's planned for 1.5. Until then mutastic tests Rust, Maven and Gradle projects. To run a Swift edition built from its source, name its mutastic in MUTASTIC_SWIFT_ENGINE:
+mutastic: shop is a Swift package, but no Swift edition is installed, and mutastic couldn't find a release of it to fetch: check the connection, or set MUTASTIC_SWIFT_RELEASES to a mirror. To run a Swift edition built from its source, name its mutastic in MUTASTIC_SWIFT_ENGINE:
   MUTASTIC_SWIFT_ENGINE=<path to its mutastic> mutastic run
 ```
 

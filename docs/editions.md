@@ -18,8 +18,8 @@ is, or the nearest directory above it with a build file.
 | `build.gradle` | Java |
 | `settings.gradle.kts` | Java |
 | `settings.gradle` | Java |
-| `Package.swift` | Swift, not released yet |
-| an `.xcworkspace` or `.xcodeproj` directory | Swift, not released yet |
+| `Package.swift` | Swift |
+| an `.xcworkspace` or `.xcodeproj` directory | Swift |
 
 With no build file in the directory or above it, the Rust edition answers, and says there's no
 project there. `--edition=rust`, `--edition=java` or `--edition=swift` decides instead, for any
@@ -113,27 +113,29 @@ comes with the `mutastic` of that minor version. To use another, or before 1.0.0
 
 ## The Swift edition
 
-The Swift edition, for SwiftPM packages and Xcode projects, isn't released yet: it's planned for
-1.5. Until then, `mutastic` in a Swift project stops with
+The Swift edition, for SwiftPM packages and Xcode projects on macOS and Linux, is released with
+the others from 1.5.0. `mutastic` in a Swift package or an Xcode project runs it: the newest
+installed in `~/.mutastic/swift-<version>/` of this `mutastic`'s minor version, or else the newest.
+With none installed, it's fetched the first time, as the Java edition is: the release for this
+machine, `mutastic-swift-<version>-<os>-<arch>.tar.gz`, from GitHub's releases of
+`mutastic/mutastic-swift` (`MUTASTIC_SWIFT_RELEASES` for a mirror, serving `releases.atom` beside
+them), checked against its `SHA256SUMS` and kept in `~/.mutastic/swift-<version>/`, with its site
+finder beside it. It's handed the command exactly as it was typed, without `--edition`, as the Java
+edition is, and its output and exit status are the command's.
+
+With none installed and no release found to fetch, offline say, `mutastic` stops with
 [`swift-edition`](reference/errors.md#swift-edition), and says so, rather than look for a Cargo
 project that isn't there:
 
 <!-- output: errors/swift-edition -->
 ```text
-mutastic: shop is a Swift package, and the Swift edition isn't released yet: it's planned for 1.5. Until then mutastic tests Rust, Maven and Gradle projects. To run a Swift edition built from its source, name its mutastic in MUTASTIC_SWIFT_ENGINE:
+mutastic: shop is a Swift package, but no Swift edition is installed, and mutastic couldn't find a release of it to fetch: check the connection, or set MUTASTIC_SWIFT_RELEASES to a mirror. To run a Swift edition built from its source, name its mutastic in MUTASTIC_SWIFT_ENGINE:
   MUTASTIC_SWIFT_ENGINE=<path to its mutastic> mutastic run
 ```
 
-To try a Swift edition built from its source, install it with `just install` in its checkout,
-which puts it in `~/.mutastic/swift-<version>/`. `mutastic` in a Swift package or an Xcode project
-then runs it, with no setting: the newest installed of this `mutastic`'s minor version, or else the
-newest. It hands it the command exactly as it was typed, without `--edition`, as it does the Java
-edition, and its output and exit status are the command's. With none installed, once the Swift
-edition is released, it's fetched the first time, as the Java edition is: the release for this
-machine, `mutastic-swift-<version>-<os>-<arch>.tar.gz`, from GitHub's releases of
-`mutastic/mutastic-swift` (`MUTASTIC_SWIFT_RELEASES` for a mirror, serving `releases.atom` beside
-them), checked against its `SHA256SUMS` and kept in `~/.mutastic/swift-<version>/`, with its site
-finder beside it. To run another, name its `mutastic-swift` in `MUTASTIC_SWIFT_ENGINE`:
+A Swift edition built from its source, installed with `just install` in its checkout, goes in
+`~/.mutastic/swift-<version>/` too, and runs as a release does. To run another, name its
+`mutastic-swift` in `MUTASTIC_SWIFT_ENGINE`:
 
 ```sh
 MUTASTIC_SWIFT_ENGINE=~/Code/mutastic-swift/target/release/mutastic-swift mutastic run

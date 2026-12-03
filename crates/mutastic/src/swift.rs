@@ -1,8 +1,7 @@
 //! The Swift edition, for a SwiftPM package or an Xcode project: the one `MUTASTIC_SWIFT_ENGINE`
 //! names, or else one installed where releases are kept, `~/.mutastic/swift-<version>/` with its
 //! command at `mutastic-swift` (as its `just install` and its release archives lay it out), which
-//! is handed the command unchanged, as [`java`] hands the Java edition its. With neither, a Swift
-//! project is refused with what to do instead: the Swift edition isn't released yet.
+//! is handed the command unchanged, as [`java`] hands the Java edition its.
 //!
 //! Of those installed, the newest of this mutastic's major and minor version runs, as the editions
 //! release each minor together; with none of it, the newest installed.
@@ -21,9 +20,6 @@ use std::process::{Command, ExitCode};
 
 use crate::edition::Route;
 use crate::failure::{Code, Failure};
-
-/// The release the Swift edition is planned for.
-pub const PLANNED: &str = "1.5";
 
 /// The variable naming a Swift edition's command to run.
 pub const ENGINE: &str = "MUTASTIC_SWIFT_ENGINE";
@@ -66,8 +62,8 @@ pub fn present() -> bool {
 }
 
 /// The Swift edition's command: the one `MUTASTIC_SWIFT_ENGINE` names, or else one installed.
-/// Without either, the refusal that says the Swift edition isn't released yet, for the project
-/// `route` found.
+/// Without either, the one fetched, or the refusal that says none could be, for the project `route`
+/// found.
 pub fn engine(route: &Route) -> Result<PathBuf, Failure> {
     let Some(given) = std::env::var_os(ENGINE).filter(|given| !given.is_empty()) else {
         if let Some(installed) = installed() {
@@ -122,9 +118,8 @@ pub fn version() -> Option<(String, PathBuf)> {
 }
 
 /// The Swift edition fetched now: the release for this mutastic, from 1.0.0 the newest of its
-/// major and minor version, else the latest. With no release to fetch, the refusal that says the
-/// Swift edition isn't out, as before one was published; with one that can't be fetched or kept,
-/// why.
+/// major and minor version, else the latest. With no release found to fetch, offline say, the
+/// refusal that says so and what to do; with one that can't be fetched or kept, why.
 fn fetched(route: &Route) -> Result<PathBuf, Failure> {
     let refused = |said: String| Code::SwiftEdition.with(said);
     let home = crate::java::home().map_err(refused)?;
@@ -138,9 +133,9 @@ fn fetched(route: &Route) -> Result<PathBuf, Failure> {
         crate::java::latest(&releases, &SHELF)
     };
     let Ok(version) = version else {
-        return Err(refused(unreleased(route)));
+        return Err(refused(unfetched(route)));
     };
-    // Asked once there's a release: until then, every machine is told the edition isn't out.
+    // Asked once there's a release to fetch.
     let Some(target) = target() else {
         return Err(refused(elsewhere(
             std::env::consts::OS,
@@ -266,23 +261,24 @@ fn chosen(own: &str, kept: &[String]) -> Option<String> {
     })
 }
 
-/// What a Swift project is told: what it is, that the Swift edition isn't out, and how to run one
-/// built from its source meanwhile.
-fn unreleased(route: &Route) -> String {
+/// What a Swift project is told when no Swift edition is installed and no release of it could be
+/// found to fetch: what it is, what to check, and how to run one built from its source.
+fn unfetched(route: &Route) -> String {
     let what = match (&route.project, route.build) {
         (Some(project), Some(build)) => {
             let name = project.file_name().map_or_else(
                 || project.display().to_string(),
                 |name| name.to_string_lossy().into_owned(),
             );
-            format!("{name} is {}, and the", kind(build))
+            format!("{name} is {}, but no", kind(build))
         }
-        _ => "the".to_string(),
+        _ => "no".to_string(),
     };
     format!(
-        "{what} Swift edition isn't released yet: it's planned for {PLANNED}. Until then mutastic \
-         tests Rust, Maven and Gradle projects. To run a Swift edition built from its source, name \
-         its mutastic in {ENGINE}:\n  {ENGINE}=<path to its mutastic> mutastic run"
+        "{what} Swift edition is installed, and mutastic couldn't find a release of it to fetch: \
+         check the connection, or set MUTASTIC_SWIFT_RELEASES to a mirror. To run a Swift edition \
+         built from its source, name its mutastic in {ENGINE}:\n  {ENGINE}=<path to its mutastic> \
+         mutastic run"
     )
 }
 
@@ -338,24 +334,24 @@ mod tests {
     }
 
     #[test]
-    fn a_swift_project_is_told_the_edition_isnt_out_and_what_to_do() {
-        let said = unreleased(&route(Some("/home/you/shop"), Some("Package.swift")));
+    fn a_swift_project_is_told_no_edition_could_be_fetched_and_what_to_do() {
+        let said = unfetched(&route(Some("/home/you/shop"), Some("Package.swift")));
         assert!(
             said.starts_with(
-                "shop is a Swift package, and the Swift edition isn't released yet: it's planned \
-                 for 1.5."
+                "shop is a Swift package, but no Swift edition is installed, and mutastic \
+                 couldn't find a release of it to fetch: check the connection"
             ),
             "{said}"
         );
         assert!(said.ends_with("\n  MUTASTIC_SWIFT_ENGINE=<path to its mutastic> mutastic run"));
-        let xcode = unreleased(&route(Some("/home/you/App"), Some(".xcodeproj")));
+        let xcode = unfetched(&route(Some("/home/you/App"), Some(".xcodeproj")));
         assert!(
-            xcode.starts_with("App is an Xcode project, and the"),
+            xcode.starts_with("App is an Xcode project, but no"),
             "{xcode}"
         );
-        let workspace = unreleased(&route(Some("/w/App"), Some(".xcworkspace")));
-        assert!(workspace.starts_with("App is an Xcode workspace, and the"));
-        assert!(unreleased(&route(None, None)).starts_with("the Swift edition isn't released yet"));
+        let workspace = unfetched(&route(Some("/w/App"), Some(".xcworkspace")));
+        assert!(workspace.starts_with("App is an Xcode workspace, but no"));
+        assert!(unfetched(&route(None, None)).starts_with("no Swift edition is installed"));
     }
 
     #[test]
