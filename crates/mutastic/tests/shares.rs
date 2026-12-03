@@ -1,14 +1,18 @@
 //! A run split across machines with `--shard`, and put back together with `--from-shards`: the
 //! shares together are the whole run, and shares that aren't one run's are refused.
 
-#![expect(clippy::disallowed_methods, reason = "runs mutastic as a user does")]
+// Only on Unix: the one process the file starts itself is `kill`, in a `cfg(unix)` test. mutastic
+// is started by `common::mutastic_command`.
+#![cfg_attr(
+    unix,
+    expect(clippy::disallowed_methods, reason = "stops a share as `timeout` does")
+)]
 #![allow(
     clippy::unwrap_used,
     reason = "a helper here asserts as the tests it serves do: a value that isn't there fails the test"
 )]
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::Value;
 
@@ -565,7 +569,7 @@ fn a_share_stopped_part_way_keeps_what_it_finished() {
         assert!(run.try_wait().unwrap().is_none(), "the run ended first");
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    let killed = Command::new("kill")
+    let killed = std::process::Command::new("kill")
         .args(["-TERM", &run.id().to_string()])
         .status()
         .unwrap();
