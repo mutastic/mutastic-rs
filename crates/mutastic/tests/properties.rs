@@ -2,7 +2,6 @@
 //! inputs at random, so mutastic seeds the frameworks it can, runs a mutant's properties without
 //! shrinking, names the input that caught each mutant, and says which frameworks it can't seed.
 
-#![expect(clippy::disallowed_methods, reason = "runs mutastic as a user does")]
 #![allow(
     clippy::unwrap_used,
     reason = "a helper here asserts as the tests it serves do: a value that isn't there fails the test"
@@ -10,7 +9,6 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::{json, Value};
 
@@ -27,7 +25,7 @@ fn copy(label: &str) -> PathBuf {
 
 /// mutastic's exit code, stdout and stderr, with proptest's seed as `seed` sets it.
 fn mutastic(dir: &Path, args: &[&str], seed: Option<&str>) -> (i32, String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mutastic"));
+    let mut command = common::mutastic_command();
     command
         .args(args)
         .current_dir(dir)

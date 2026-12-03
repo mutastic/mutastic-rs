@@ -1,14 +1,18 @@
 //! A run split across machines with `--shard`, and put back together with `--from-shards`: the
 //! shares together are the whole run, and shares that aren't one run's are refused.
 
-#![expect(clippy::disallowed_methods, reason = "runs mutastic as a user does")]
+// Only on Unix: the one process the file starts itself is `kill`, in a `cfg(unix)` test. mutastic
+// is started by `common::mutastic_command`.
+#![cfg_attr(
+    unix,
+    expect(clippy::disallowed_methods, reason = "stops a share as `timeout` does")
+)]
 #![allow(
     clippy::unwrap_used,
     reason = "a helper here asserts as the tests it serves do: a value that isn't there fails the test"
 )]
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::Value;
 
@@ -50,7 +54,7 @@ fn settled(text: &str) -> String {
 
 /// `mutastic` run in `dir`: its exit status, stdout and stderr.
 fn mutastic(dir: &Path, args: &[&str]) -> (i32, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .current_dir(dir)
         .env_remove("MUTASTIC_FORMAT")
@@ -547,7 +551,7 @@ fn a_share_stopped_part_way_keeps_what_it_finished() {
     let dir = common::own_copy("sleepy", "shares-stopped");
     let kept = dir.join("target/mutastic/shares/1-of-1/events.jsonl");
     // One worker, so the fixture's three-second test finishes one mutant at a time.
-    let mut run = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let mut run = common::mutastic_command()
         .args(["run", ".", "--shard=1/1", "--workers=1"])
         .current_dir(&dir)
         .env("MUTASTIC_PROGRESS", "none")
@@ -565,7 +569,7 @@ fn a_share_stopped_part_way_keeps_what_it_finished() {
         assert!(run.try_wait().unwrap().is_none(), "the run ended first");
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    let killed = Command::new("kill")
+    let killed = std::process::Command::new("kill")
         .args(["-TERM", &run.id().to_string()])
         .status()
         .unwrap();

@@ -519,7 +519,7 @@ fn copy_of(name: &str) -> PathBuf {
 }
 
 fn mutastic_in(dir: &Path, args: &[&str]) -> (i32, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .current_dir(dir)
         .env_remove("MUTASTIC_FORMAT")

@@ -2,19 +2,17 @@
 //! before its count: from the last whole run, or from a coverage pass `--estimate` runs, and never
 //! from a record of other code or other operators.
 
-#![expect(clippy::disallowed_methods, reason = "runs mutastic as a user does")]
 #![allow(
     clippy::unwrap_used,
     reason = "a helper here asserts as the tests it serves do: a value that isn't there fails the test"
 )]
 
 use std::path::Path;
-use std::process::Command;
 
 mod common;
 
 fn mutastic(dir: &Path, args: &[&str]) -> (i32, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .current_dir(dir)
         .env_remove("MUTASTIC_FORMAT")

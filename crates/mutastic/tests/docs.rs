@@ -165,7 +165,7 @@ struct Ran {
 /// `mutastic` in `work`, as a person at a terminal runs it there: cards, unless `--format` says
 /// otherwise, in colour.
 fn mutastic(work: &Path, args: &[&str]) -> Ran {
-    let output = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let output = common::mutastic_command()
         .args(args)
         .current_dir(work)
         .env("MUTASTIC_FORMAT", "full")
@@ -563,7 +563,7 @@ fn reference(work: &Path, shown: &mut BTreeMap<String, String>) {
     // Before the Java edition is fetched or a Swift edition installed: an empty home.
     let home = scratch("no-java-edition");
     std::fs::create_dir_all(&home).unwrap();
-    let version = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let version = common::mutastic_command()
         .arg("--version")
         .env("MUTASTIC_HOME", &home)
         .env_remove("MUTASTIC_JAVA_ENGINE")
@@ -1389,7 +1389,7 @@ fn refactor(work: &Path, shown: &mut BTreeMap<String, String>) {
 /// the agent reads it.
 fn hooked(work: &Path, args: &[&str]) -> Ran {
     use std::io::Write as _;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mutastic"))
+    let mut child = common::mutastic_command()
         .args(args)
         .current_dir(work)
         .env_remove("MUTASTIC_AGENT")
@@ -1840,7 +1840,7 @@ fn errors(work: &Path, shown: &mut BTreeMap<String, String>) {
     let looked = std::fs::canonicalize(work).unwrap().display().to_string();
     let mut codes = BTreeSet::new();
     for (code, args, env) in ERRORS {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mutastic"));
+        let mut command = common::mutastic_command();
         command
             .args(*args)
             .current_dir(work)
@@ -1872,7 +1872,7 @@ fn errors(work: &Path, shown: &mut BTreeMap<String, String>) {
                 continue;
             }
             let words: Vec<&str> = line.split(' ').skip(1).collect();
-            let mut again = Command::new(env!("CARGO_BIN_EXE_mutastic"));
+            let mut again = common::mutastic_command();
             again
                 .args(&words)
                 .current_dir(work)
@@ -2003,7 +2003,7 @@ fn the_docs_show_what_an_agent_sees_test_first() {
 /// progress as `progress` asks: stderr, as it was written.
 fn courier_progress(work: &Path, progress: &str, heartbeat: Option<&str>) -> String {
     forget_last_runs(&work.join("fixtures/courier"));
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mutastic"));
+    let mut command = common::mutastic_command();
     command
         .args(["run", "fixtures/courier", "--workers=1"])
         .arg(format!("--progress={progress}"))
