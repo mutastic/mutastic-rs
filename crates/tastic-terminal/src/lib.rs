@@ -92,6 +92,24 @@ pub fn stopping() -> bool {
     STOPPING.load(Ordering::Relaxed)
 }
 
+/// Set while the run catches Ctrl-C and kills ([`catch_interrupts`]): the first only says so.
+static CATCHING: AtomicBool = AtomicBool::new(false);
+
+/// While `on`, the first Ctrl-C or kill (SIGINT, SIGTERM, Windows's Ctrl-C and close) only sets
+/// [`stopping`], so the run stops what it's doing and says what it found, as proptastic's fuzz
+/// tells its workers to stop and prints what it searched; a second ends the run, as the guard
+/// does. Off, the first ends it. It takes the guard's handlers, so it's a [`Guard`] too, and Ctrl-Z
+/// still leaves the terminal as it was.
+pub fn catch_interrupts(on: bool) {
+    CATCHING.store(on, Ordering::Relaxed);
+    sys::guard(on);
+}
+
+/// Whether an interrupt is only said, given whether one came `before`: the first while catching.
+fn caught(before: bool) -> bool {
+    CATCHING.load(Ordering::Relaxed) && !before
+}
+
 /// Set while the tab shows progress: every way out clears it, Ctrl-C and kills included.
 static TAB: AtomicBool = AtomicBool::new(false);
 
@@ -108,9 +126,13 @@ pub fn tab_shown(shown: bool) {
 /// notification, so it's only sent where it's known. `MUTASTIC_TERM_PROGRESS` (or Cargo's
 /// `CARGO_TERM_PROGRESS_TERM_INTEGRATION`), `true` or `false`, decides instead.
 pub fn tab_progress(var: impl Fn(&str) -> Option<String>) -> bool {
-    if let Some(asked) =
-        var("MUTASTIC_TERM_PROGRESS").or_else(|| var("CARGO_TERM_PROGRESS_TERM_INTEGRATION"))
-    {
+    tab_progress_for("MUTASTIC_TERM_PROGRESS", var)
+}
+
+/// [`tab_progress`], with the tool's own variable, `own`, in place of mutastic's: proptastic's
+/// `PROPTASTIC_TERM_PROGRESS`, before Cargo's.
+pub fn tab_progress_for(own: &str, var: impl Fn(&str) -> Option<String>) -> bool {
+    if let Some(asked) = var(own).or_else(|| var("CARGO_TERM_PROGRESS_TERM_INTEGRATION")) {
         return matches!(asked.as_str(), "true" | "1" | "always");
     }
     var("WT_SESSION").is_some()
@@ -289,6 +311,35 @@ mod tests {
             ("MUTASTIC_TERM_PROGRESS", "true"),
             ("CARGO_TERM_PROGRESS_TERM_INTEGRATION", "false"),
         ]));
+    }
+
+    #[test]
+    fn another_tools_own_variable_decides_its_tab() {
+        let proptastic = |vars: &[(&str, &str)]| {
+            tab_progress_for("PROPTASTIC_TERM_PROGRESS", |name| {
+                vars.iter()
+                    .find(|(var, _)| *var == name)
+                    .map(|(_, value)| value.to_string())
+            })
+        };
+        assert!(proptastic(&[("PROPTASTIC_TERM_PROGRESS", "true")]));
+        assert!(!proptastic(&[
+            ("PROPTASTIC_TERM_PROGRESS", "false"),
+            ("WT_SESSION", "f00")
+        ]));
+        assert!(!proptastic(&[("MUTASTIC_TERM_PROGRESS", "true")]));
+        assert!(proptastic(&[("CARGO_TERM_PROGRESS_TERM_INTEGRATION", "1")]));
+    }
+
+    #[test]
+    fn while_catching_only_the_first_interrupt_is_said() {
+        let _flags = FLAGS.lock().unwrap();
+        assert!(!caught(false));
+        CATCHING.store(true, Ordering::Relaxed);
+        assert!(caught(false));
+        assert!(!caught(true));
+        CATCHING.store(false, Ordering::Relaxed);
+        assert!(!caught(false));
     }
 
     #[test]
