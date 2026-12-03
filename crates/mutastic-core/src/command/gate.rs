@@ -9,7 +9,7 @@
 use std::process::ExitCode;
 
 use super::{Commanding, Parsed, Progress};
-use mutastic_output::untrusted;
+use tastic_output::untrusted;
 
 use crate::cli::{chosen, gate_action};
 use crate::failure::{Code, Failure};

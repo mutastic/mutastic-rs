@@ -121,7 +121,7 @@ mod frames {
 
     use mutastic_core::progress::frames::*;
     use mutastic_core::progress::Progressing as _;
-    use mutastic_output::paint::GREEN;
+    use tastic_output::paint::GREEN;
 
     use crate::report::Style;
     use crate::rust_edition::Rust;

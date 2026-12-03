@@ -461,7 +461,7 @@ mod tests {
         static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir =
-            std::env::temp_dir().join(format!("mutastic-output-fns-{}-{call}", std::process::id()));
+            std::env::temp_dir().join(format!("tastic-output-fns-{}-{call}", std::process::id()));
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(dir.join("src/lib.rs"), source).unwrap();
         let found = find_with(

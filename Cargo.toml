@@ -1,8 +1,9 @@
 [workspace]
 members = [
     "crates/mutastic",
-    "crates/mutastic-terminal",
-    "crates/mutastic-output",
+    "crates/tastic-terminal",
+    "crates/tastic-output",
+    "crates/tastic-cli",
     "crates/mutastic-core",
     "crates/cargo-mutastic",
     "crates/mutastic-rs",
@@ -26,7 +27,7 @@ rust-version = "1.91"
 
 [workspace.lints.rust]
 # Forbidden, not denied: an `#[allow]` further down can't switch it back on. Only
-# crates/mutastic-terminal has unsafe code, which asks the C library for the terminal's width, its
+# crates/tastic-terminal has unsafe code, which asks the C library for the terminal's width, its
 # input mode and signals rather than take a dependency for a handful of calls; it takes these lints
 # as its own, with unsafe code allowed in its `ffi` modules alone, and a test keeps it so.
 unsafe_code = "forbid"

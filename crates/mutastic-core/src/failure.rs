@@ -2,7 +2,10 @@
 //! the agent and jsonl formats, with the same words stderr has. Its `code` names the kind of
 //! failure, stable from release to release, and is the anchor of its entry in
 //! `docs/reference/errors.md`; each command the error ends in is in `help`, with whether it can be
-//! run as it is. Codes never appear in the text a person reads.
+//! run as it is. Codes never appear in the text a person reads. The shape is the family's
+//! (`tastic_cli::failure`); the codes, a closed list, are mutastic's.
+
+pub use tastic_cli::failure::{applicability, help_among};
 
 /// The kind of failure, set where the error is raised (decision 13): an error can't reach a person
 /// without one, and nothing works it out from the words afterwards, so rewording a message never
@@ -119,6 +122,17 @@ impl Code {
     /// raise them: `no-build-tool`, which is Rust's `no-cargo`. Not in [`Code::ALL`] or on the Rust
     /// edition's errors page.
     pub const SHARED: &[Code] = &[Code::NoBuildTool];
+
+    /// The code `name` names, of every code mutastic has: those of the family's command line among
+    /// them.
+    pub fn named(name: &str) -> Option<Code> {
+        Code::ALL
+            .iter()
+            .chain(Code::XCODE)
+            .chain(Code::SHARED)
+            .copied()
+            .find(|code| code.name() == name)
+    }
 
     /// As the event and the errors page write it: `no-directory`.
     pub fn name(self) -> &'static str {
@@ -266,40 +280,26 @@ impl Failure {
         if let Some(needs) = self.needs_git.take() {
             self.message = format!("{}\n{}", self.message, needs.instead(args));
         }
-        let Some((typed, instead)) = self.correction.take() else {
-            return self;
-        };
-        let at = args
-            .iter()
-            .position(|arg| arg == &typed || arg.split(['=', ',']).any(|part| part == typed));
-        if let Some(at) = at {
-            let with = if args[at] == typed {
-                instead
-            } else {
-                let (option, list) = args[at].split_once('=').unwrap_or(("", &args[at]));
-                let list: Vec<&str> = list
-                    .split(',')
-                    .map(|part| {
-                        if part == typed {
-                            instead.as_str()
-                        } else {
-                            part
-                        }
-                    })
-                    .collect();
-                if option.is_empty() {
-                    list.join(",")
-                } else {
-                    format!("{option}={}", list.join(","))
-                }
-            };
-            self.message = format!(
-                "{}\n{}",
-                self.message,
-                crate::command_line::line(args, at, &with, 0)
-            );
+        if let Some((typed, instead)) = self.correction.take() {
+            if let Some(line) =
+                tastic_cli::failure::corrected_line("mutastic", args, &typed, &instead)
+            {
+                self.message = format!("{}\n{line}", self.message);
+            }
         }
         self
+    }
+}
+
+/// A failure the family's command line raised, by its code's name, which is one of mutastic's.
+impl From<tastic_cli::failure::Failure> for Failure {
+    fn from(failure: tastic_cli::failure::Failure) -> Failure {
+        Failure {
+            code: Code::named(failure.code).unwrap_or(Code::Other),
+            message: failure.message,
+            correction: failure.correction,
+            needs_git: None,
+        }
     }
 }
 
@@ -343,80 +343,12 @@ fn disk_advice(reason: &str) -> &'static str {
 /// The failure a panic is: a bug in mutastic, with where it panicked and where to report it, the
 /// edition's issues (`https://github.com/mutastic/mutastic-rs/issues`).
 pub fn internal_at(panic: &std::panic::PanicHookInfo<'_>, issues: &str) -> Failure {
-    let payload = panic.payload();
-    let said = payload
-        .downcast_ref::<&str>()
-        .copied()
-        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-        .unwrap_or("a panic");
-    let place = panic.location().map_or(String::new(), |at| {
-        format!(", at {}:{}", at.file(), at.line())
-    });
-    Code::Internal.with(internal_message(said, &place, issues))
+    let (said, place) = tastic_cli::failure::panicked(panic);
+    Code::Internal.with(internal_message(&said, &place, issues))
 }
 
 fn internal_message(said: &str, place: &str, issues: &str) -> String {
-    format!(
-        "internal error: {said}{place}. That's a bug in mutastic, not in your code. To report it, \
-         with the error above:\n  {issues}"
-    )
-}
-
-/// How sure mutastic is of a command it offers, as a compiler grades a suggestion: `exact` runs as
-/// it is; `placeholders` has a part to fill in, `<…>`; `maybe` is a guess at what was meant, a
-/// close name, for a person or an agent to check before running it.
-pub fn applicability(command: &str, message: &str) -> &'static str {
-    let guessed = offered(message).into_iter().any(|name| {
-        command.split(' ').any(|word| {
-            word == name
-                || word.starts_with(&format!("{name}="))
-                || word.ends_with(&format!("={name}"))
-        })
-    });
-    if command.contains('<') || command.contains('…') {
-        "placeholders"
-    } else if guessed {
-        "maybe"
-    } else {
-        "exact"
-    }
-}
-
-/// The close names `message` offers: `There's one called --format.`, `There's a package called
-/// shop, in crates/shop.`, without their punctuation; for a package, its directory too.
-fn offered(message: &str) -> Vec<&str> {
-    let mut names = Vec::new();
-    for lead in [
-        "There's one called ",
-        "There's a package called ",
-        "There's a directory called ",
-    ] {
-        for (_, rest) in message
-            .match_indices(lead)
-            .map(|(at, _)| message.split_at(at + lead.len()))
-        {
-            let name = rest.split(['.', ',', ' ', '\n']).next().unwrap_or_default();
-            let name = name.trim_end_matches(':');
-            names.push(name);
-            if let Some((_, after)) = rest.split_once(", in ") {
-                names.push(after.split(['.', ' ', '\n']).next().unwrap_or_default());
-            }
-        }
-    }
-    names.retain(|name| !name.is_empty());
-    names
-}
-
-/// The commands `message` ends in: each line of it set in by two spaces that runs one of `tools`,
-/// each as a command line starts with it (`mutastic `, `git `, and the edition's build tool's).
-pub fn help_among(message: &str, tools: &[&str]) -> Vec<String> {
-    message
-        .lines()
-        .filter_map(|line| line.strip_prefix("  "))
-        .filter(|line| !line.starts_with(' '))
-        .filter(|line| tools.iter().any(|tool| line.starts_with(tool)))
-        .map(str::to_string)
-        .collect()
+    tastic_cli::failure::internal_message("mutastic", said, place, issues)
 }
 
 #[cfg(test)]
@@ -474,6 +406,21 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), all);
+    }
+
+    #[test]
+    fn each_code_the_command_line_raises_is_one_of_mutastics() {
+        for name in tastic_cli::failure::RAISED {
+            let code = Code::named(name).map(Code::name);
+            assert_eq!(code, Some(*name));
+            assert!(Code::ALL.iter().any(|code| code.name() == *name), "{name}");
+        }
+        let raised = tastic_cli::failure::Failure::new("option-value", "--x takes no value")
+            .correcting("x", "y");
+        let failure = Failure::from(raised);
+        assert_eq!(failure.code, Code::OptionValue);
+        assert_eq!(failure.message, "--x takes no value");
+        assert_eq!(failure.correction, Some(("x".to_string(), "y".to_string())));
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 use std::process::ExitCode;
 
-use mutastic_output::untrusted;
+use tastic_output::untrusted;
 
 use super::{Commanding, Options, Parsed};
 use crate::failure::Failure;

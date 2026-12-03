@@ -530,41 +530,28 @@ version = "1.5.0"
 dependencies = [
  "jsonschema",
  "mutastic-core",
- "mutastic-output",
- "mutastic-terminal",
  "ra_ap_syntax",
  "regex",
  "serde_json",
  "sha2",
+ "tastic-cli",
+ "tastic-output",
+ "tastic-terminal",
 ]
 
 [[package]]
 name = "mutastic-core"
 version = "1.5.0"
 dependencies = [
- "mutastic-output",
  "serde_json",
  "sha2",
-]
-
-[[package]]
-name = "mutastic-output"
-version = "1.5.0"
-dependencies = [
- "serde_json",
+ "tastic-cli",
+ "tastic-output",
 ]
 
 [[package]]
 name = "mutastic-rs"
 version = "1.5.0"
-
-[[package]]
-name = "mutastic-terminal"
-version = "1.5.0"
-dependencies = [
- "libc",
- "windows-sys",
-]
 
 [[package]]
 name = "num"
@@ -1020,6 +1007,29 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "tastic-cli"
+version = "1.5.0"
+dependencies = [
+ "serde_json",
+ "tastic-output",
+]
+
+[[package]]
+name = "tastic-output"
+version = "1.5.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "tastic-terminal"
+version = "1.5.0"
+dependencies = [
+ "libc",
+ "windows-sys",
 ]
 
 [[package]]

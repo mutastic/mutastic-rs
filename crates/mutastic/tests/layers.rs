@@ -8,8 +8,8 @@
 //! names a module in a higher layer, with its file and line. It fails too on a module `lib.rs`
 //! declares that the table doesn't place, and on one the table names that isn't there.
 //!
-//! The output kit, `crates/mutastic-output`, is a crate of its own so that it can't reach up at
-//! all: `lib.rs` re-exports its modules (`pub use mutastic_output::{…}`), which count as declared,
+//! The output kit, `crates/tastic-output`, is a crate of its own so that it can't reach up at
+//! all: `lib.rs` re-exports its modules (`pub use tastic_output::{…}`), which count as declared,
 //! and the table places them in the lowest layer, `kit`. This holds the kit to knowing nothing of
 //! mutastic's: no dependency on another of the workspace's crates, and no path into one.
 //!
@@ -18,6 +18,12 @@
 //! modules `lib.rs` re-exports from it (`pub use mutastic_core::{…}`) are the `core` layer, just
 //! above the kit. This holds it to depending on the kit alone of the workspace's crates, and on
 //! nothing of Cargo's, rustc's or Rust's own: no parser, no build tool run, no Rust source file.
+//!
+//! The family's command line, `crates/tastic-cli`, is a crate of its own for every tool in the
+//! family to share: commands declared once, help, close names, the errors' shape and which edition
+//! reads a directory. The core builds on it, and `mutastic` routes with it. This holds it to
+//! depending on the kit alone of the workspace's crates, and to naming no tool: each gives its
+//! own words.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -149,12 +155,12 @@ fn declared() -> Vec<String> {
 const RUNTIME: &str = "__mutastic";
 
 /// The output kit's crate, as `lib.rs` names it.
-const KIT: &str = "mutastic_output";
+const KIT: &str = "tastic_output";
 
 /// The editions' core's crate, as `lib.rs` names it.
 const CORE: &str = "mutastic_core";
 
-/// The modules `text` re-exports from `from`, a crate: `pub use mutastic_output::{similar,
+/// The modules `text` re-exports from `from`, a crate: `pub use tastic_output::{similar,
 /// untrusted};`.
 fn reexported(text: &str, from: &str) -> Vec<String> {
     let lead = format!("pub use {from}::");
@@ -207,13 +213,13 @@ fn the_core_is_the_layer_above_the_kit() {
 
 /// What the core may depend on: the kit, of the workspace's crates, and crates that know no
 /// language.
-const CORE_DEPENDENCIES: &[&str] = &["mutastic-output", "sha2", "serde_json"];
+const CORE_DEPENDENCIES: &[&str] = &["tastic-cli", "tastic-output", "sha2", "serde_json"];
 
 /// Words in the core's code that only one language's edition has: Cargo, rustc and its tests, the
 /// Rust parser, and Rust source files.
 const LANGUAGE_WORDS: &[&str] = &[
     "mutastic::",
-    "mutastic_terminal",
+    "tastic_terminal",
     "ra_ap_syntax",
     "Cargo.toml",
     "rustc",
@@ -272,7 +278,7 @@ fn the_core_knows_no_language() {
 
 #[test]
 fn the_kit_knows_nothing_of_mutastic() {
-    let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mutastic-output");
+    let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tastic-output");
     let manifest = std::fs::read_to_string(kit.join("Cargo.toml")).expect("the kit's manifest");
     let mut tables = Vec::new();
     let mut table = String::new();
@@ -302,7 +308,7 @@ fn the_kit_knows_nothing_of_mutastic() {
             } else if path.extension().is_some_and(|extension| extension == "rs") {
                 let text = std::fs::read_to_string(&path).expect("a kit file reads");
                 for (at, line) in text.lines().enumerate() {
-                    if line.contains("mutastic::") || line.contains("mutastic_terminal::") {
+                    if line.contains("mutastic::") || line.contains("tastic_terminal::") {
                         paths.push(format!("{}:{}", path.display(), at + 1));
                     }
                 }
@@ -312,6 +318,72 @@ fn the_kit_knows_nothing_of_mutastic() {
     assert!(
         paths.is_empty(),
         "the kit names mutastic's crates: {paths:?}"
+    );
+}
+
+/// What the family's command line may depend on: the kit, of the workspace's crates, and crates
+/// that know no tool.
+const CLI_DEPENDENCIES: &[&str] = &["tastic-output", "serde_json"];
+
+/// Words in code that only mutastic has: its name, its crates, and what it tests.
+const TOOL_WORDS: &[&str] = &[
+    "mutastic",
+    "mutastic_core",
+    "tastic_terminal",
+    "mutant",
+    "operator",
+];
+
+#[test]
+fn the_cli_knows_no_tool() {
+    let cli = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tastic-cli");
+    let manifest = std::fs::read_to_string(cli.join("Cargo.toml")).expect("the cli's manifest");
+    let mut table = String::new();
+    let mut taken = Vec::new();
+    for line in manifest.lines().map(str::trim) {
+        if line.starts_with('[') {
+            table = line.to_string();
+        } else if table.ends_with("dependencies]") && !line.is_empty() && !line.starts_with('#') {
+            let name = line.split(['=', ' ', '.']).next().unwrap_or_default();
+            if !CLI_DEPENDENCIES.contains(&name) {
+                taken.push(format!("{table} {line}"));
+            }
+        }
+    }
+    assert!(
+        taken.is_empty(),
+        "the family's command line depends only on the kit and crates that know no tool, \
+         {CLI_DEPENDENCIES:?}, so any tool can take it: {taken:?}"
+    );
+    let mut said = Vec::new();
+    let mut dirs = vec![cli.join("src")];
+    while let Some(dir) = dirs.pop() {
+        for path in std::fs::read_dir(&dir)
+            .expect("the cli's directory lists")
+            .map(|entry| entry.expect("a directory lists").path())
+        {
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                let text = std::fs::read_to_string(&path).expect("a cli file reads");
+                // A comment may name mutastic as an example; the code may not.
+                let code = text
+                    .lines()
+                    .enumerate()
+                    .filter(|(_, line)| !line.trim_start().starts_with("//"));
+                for (at, line) in code {
+                    let lower = line.to_lowercase();
+                    for word in TOOL_WORDS.iter().filter(|word| lower.contains(*word)) {
+                        said.push(format!("{}:{}: {word}", path.display(), at + 1));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        said.is_empty(),
+        "the family's command line names what only mutastic knows; a tool gives its own words \
+         through `Declaring` instead: {said:?}"
     );
 }
 

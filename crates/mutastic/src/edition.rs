@@ -10,13 +10,16 @@
 //! answer, with `--edition`. One build nested in another of
 //! the other edition, such as a Rust crate inside a Gradle build, is its own project: pointing at
 //! the outer one runs the outer one's edition, and `run` says how to point at the inner one.
+//! The rule is the family's (`tastic_cli::routing`); the editions and their builds are mutastic's.
 //!
 //! [`java`]: crate::java
 //! [`swift`]: crate::swift
 
 use std::path::{Path, PathBuf};
 
-use crate::failure::{Code, Failure};
+use tastic_cli::routing::{self, Builds};
+
+use crate::failure::Failure;
 
 /// The Java edition's build files: Maven's, then Gradle's.
 pub const JVM_BUILDS: &[&str] = &[
@@ -33,6 +36,25 @@ pub const CARGO_BUILD: &str = "Cargo.toml";
 /// The Swift edition's builds: a SwiftPM package's manifest, then an Xcode workspace or project,
 /// each a directory whose name ends so.
 pub const SWIFT_BUILDS: &[&str] = &["Package.swift", ".xcworkspace", ".xcodeproj"];
+
+/// Each edition's builds, in [`Edition::ALL`]'s order, as the family's routing reads them.
+const EDITIONS: &[Builds] = &[
+    Builds {
+        edition: "rust",
+        files: &[CARGO_BUILD],
+        dirs: &[],
+    },
+    Builds {
+        edition: "java",
+        files: JVM_BUILDS,
+        dirs: &[],
+    },
+    Builds {
+        edition: "swift",
+        files: SWIFT_BUILDS.split_at(1).0,
+        dirs: SWIFT_BUILDS.split_at(1).1,
+    },
+];
 
 /// Directories never searched for a nested build: build output, dependencies and hidden ones.
 const NOT_SEARCHED: &[&str] = &["target", "build", "node_modules", "out"];
@@ -81,128 +103,40 @@ pub struct Route {
 /// The build files in `dir` of each edition: the first Java one, and whether there's a
 /// `Cargo.toml`.
 fn builds_in(dir: &Path) -> (Option<&'static str>, bool) {
-    let jvm = JVM_BUILDS
-        .iter()
-        .copied()
-        .find(|name| dir.join(name).is_file());
-    (jvm, dir.join(CARGO_BUILD).is_file())
+    let jvm = routing::build_in(dir, &EDITIONS[1]).map(|(build, _)| build);
+    (jvm, routing::build_in(dir, &EDITIONS[0]).is_some())
 }
 
 /// The Swift build in `dir`, if there is one: its kind, one of [`SWIFT_BUILDS`], and its name,
 /// `Package.swift` or `Shop.xcodeproj`. A workspace inside a project (`project.xcworkspace`) is
 /// the project's, and isn't in `dir` itself.
 pub fn swift_build_in(dir: &Path) -> Option<(&'static str, String)> {
-    let manifest = SWIFT_BUILDS[0];
-    if dir.join(manifest).is_file() {
-        return Some((manifest, manifest.to_string()));
-    }
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    SWIFT_BUILDS[1..].iter().find_map(|&kind| {
-        names
-            .iter()
-            .find(|name| name.len() > kind.len() && name.ends_with(kind))
-            .map(|name| (kind, name.clone()))
-    })
-}
-
-/// `--edition=rust or --edition=java`, for the editions given, in [`Edition::ALL`]'s order.
-fn choose_among(editions: &[Edition]) -> String {
-    let named: Vec<String> = Edition::ALL
-        .iter()
-        .filter(|edition| editions.contains(edition))
-        .map(|edition| format!("--edition={}", edition.name()))
-        .collect();
-    match named.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
-        None => String::new(),
-    }
+    routing::build_in(dir, &EDITIONS[2])
 }
 
 /// Which edition reads `dir`: its own build file's, or the nearest one above it. With no build
 /// file anywhere above, the Rust edition, which says there's no project here as it always has.
 pub fn route(dir: &Path) -> Result<Route, Failure> {
-    let start = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-    for here in start.ancestors() {
-        let (jvm, cargo) = builds_in(here);
-        let swift = swift_build_in(here);
-        let mut found: Vec<(Edition, &'static str, String)> = Vec::new();
-        if cargo {
-            found.push((Edition::Rust, CARGO_BUILD, CARGO_BUILD.to_string()));
-        }
-        if let Some(jvm) = jvm {
-            found.push((Edition::Java, jvm, jvm.to_string()));
-        }
-        if let Some((kind, name)) = swift {
-            found.push((Edition::Swift, kind, name));
-        }
-        let (edition, build) = match found.as_slice() {
-            [] => continue,
-            [(edition, build, _)] => (*edition, *build),
-            [(_, _, first), (_, _, second)] => {
-                let editions: Vec<Edition> = found.iter().map(|(edition, ..)| *edition).collect();
-                return Err(Code::BothEditions.with(format!(
-                    "{} has both {first} and {second}, so either edition could read it: say \
-                     which with {}",
-                    here.display(),
-                    choose_among(&editions)
-                )));
-            }
-            _ => {
-                let editions: Vec<Edition> = found.iter().map(|(edition, ..)| *edition).collect();
-                let names: Vec<&str> = found.iter().map(|(_, _, name)| name.as_str()).collect();
-                let (last, rest) = names.split_last().unwrap_or((&"", &[]));
-                return Err(Code::BothEditions.with(format!(
-                    "{} has {} and {last}, so any of {} editions could read it: say which with {}",
-                    here.display(),
-                    rest.join(", "),
-                    editions.len(),
-                    choose_among(&editions)
-                )));
-            }
-        };
-        return Ok(Route {
-            edition,
-            project: Some(here.to_path_buf()),
-            build: Some(build),
-        });
-    }
-    Ok(Route {
-        edition: Edition::Rust,
-        project: None,
-        build: None,
+    let found = routing::route(dir, EDITIONS).map_err(Failure::from)?;
+    Ok(match found {
+        Some(found) => Route {
+            edition: Edition::parse(found.edition).unwrap_or(Edition::Rust),
+            project: Some(found.project),
+            build: Some(found.build),
+        },
+        None => Route {
+            edition: Edition::Rust,
+            project: None,
+            build: None,
+        },
     })
 }
 
 /// `--edition=<edition>`, if given, and the arguments without it, which is how either edition
 /// receives them.
 pub fn chosen(args: &[String]) -> Result<(Option<Edition>, Vec<String>), Failure> {
-    let mut edition = None;
-    let mut rest = Vec::with_capacity(args.len());
-    for arg in args {
-        match arg.strip_prefix("--edition=") {
-            Some(name) => {
-                edition = Some(Edition::parse(name).ok_or_else(|| {
-                    Code::OptionValue.with(format!(
-                        "--edition: {name} isn't one of java, rust or swift"
-                    ))
-                })?)
-            }
-            None if arg == "--edition" => {
-                return Err(Code::OptionValue.with(
-                    "--edition needs a value: --edition=java, --edition=rust or --edition=swift",
-                ))
-            }
-            None => rest.push(arg.clone()),
-        }
-    }
-    Ok((edition, rest))
+    let (name, rest) = routing::chosen(args, EDITIONS).map_err(Failure::from)?;
+    Ok((name.and_then(Edition::parse), rest))
 }
 
 /// The directory a command points at, as given: the first argument after the command that names
@@ -347,6 +281,21 @@ mod tests {
             std::fs::write(path, "").unwrap();
         }
         std::fs::canonicalize(dir).unwrap()
+    }
+
+    #[test]
+    fn each_edition_is_routed_by_its_own_name() {
+        let names: Vec<&str> = EDITIONS.iter().map(|builds| builds.edition).collect();
+        let all: Vec<&str> = Edition::ALL.iter().map(|edition| edition.name()).collect();
+        assert_eq!(names, all);
+        assert_eq!(
+            chosen(&["--edition=go".to_string()]).unwrap_err().message,
+            "--edition: go isn't one of java, rust or swift"
+        );
+        assert_eq!(
+            chosen(&["--edition".to_string()]).unwrap_err().message,
+            "--edition needs a value: --edition=java, --edition=rust or --edition=swift"
+        );
     }
 
     #[test]

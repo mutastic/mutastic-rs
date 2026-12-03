@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::amounts::count;
 use crate::report::Style;
-pub use mutastic_output::progress::{fit, width};
+pub use tastic_output::progress::{fit, width};
 
 /// What the run is doing now.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,11 +88,11 @@ pub struct Builder {
     pub steps: &'static [&'static str],
 }
 
-use mutastic_output::glyphs::SPINNER;
-use mutastic_output::paint::{AMBER, BOLD, DIM, GREEN, RED};
+use tastic_output::glyphs::SPINNER;
+use tastic_output::paint::{AMBER, BOLD, DIM, GREEN, RED};
 
 pub fn paint(style: Style, code: &str, text: &str) -> String {
-    mutastic_output::paint::paint(style.color, code, text)
+    tastic_output::paint::paint(style.color, code, text)
 }
 
 /// A phase's word, in a column of its own: `building  `.
@@ -166,7 +166,7 @@ pub fn fates(counts: &Counts, style: Style, tier: usize) -> String {
 
 /// A bar `columns` wide, filled to `fraction`.
 fn bar(fraction: f64, columns: usize, style: Style) -> String {
-    mutastic_output::progress::bar(fraction, columns, style.color)
+    tastic_output::progress::bar(fraction, columns, style.color)
 }
 
 /// The phase's first line: the spinner and the phase's word, then for coverage and mutants a bar,

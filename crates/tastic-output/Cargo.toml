@@ -1,5 +1,5 @@
 [package]
-name = "mutastic-output"
+name = "tastic-output"
 description = "The output kit: colour, glyphs, labels, escaping and the fence, close names, help's layout, progress's bar and the events' envelope: nothing of mutastic's"
 version.workspace = true
 edition.workspace = true

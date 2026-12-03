@@ -94,8 +94,8 @@ sanitize TOOL *args:
     @rustup run nightly rustc --version > /dev/null 2>&1 || { echo "sanitize: it needs Rust nightly: rustup toolchain install nightly" >&2; exit 2; }
     @[ "$1" != miri ] || cargo +nightly miri --version > /dev/null 2>&1 || { echo "sanitize: Miri isn't installed: rustup +nightly component add miri" >&2; exit 2; }
     case "$1" in \
-      miri) shift; cargo +nightly miri test -p mutastic-terminal --locked "$@" ;; \
-      address) shift; RUSTFLAGS=-Zsanitizer=address cargo +nightly test -p mutastic-terminal --locked --lib --target "$(rustc -vV | sed -n 's/^host: //p')" "$@" ;; \
+      miri) shift; cargo +nightly miri test -p tastic-terminal --locked "$@" ;; \
+      address) shift; RUSTFLAGS=-Zsanitizer=address cargo +nightly test -p tastic-terminal --locked --lib --target "$(rustc -vV | sed -n 's/^host: //p')" "$@" ;; \
       *) echo "sanitize: '$1' isn't a sanitizer here; try: just sanitize miri, or just sanitize address" >&2; exit 2 ;; \
     esac
 
@@ -197,7 +197,7 @@ self-merge DIR:
 # Runs mutastic on the terminal crate, whole, no threshold
 [group('ci')]
 self-terminal:
-    {{ self-bin }} run crates/mutastic-terminal --workers=2 --threshold=0 --format=concise --progress=counter
+    {{ self-bin }} run crates/tastic-terminal --workers=2 --threshold=0 --format=concise --progress=counter
 
 # Runs a crate of corpus/corpus.yaml as the nightly does, in CI; here, only a file:// fixture's entry
 [group('ci')]

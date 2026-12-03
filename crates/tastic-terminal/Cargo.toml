@@ -1,6 +1,6 @@
 [package]
-name = "mutastic-terminal"
-description = "The terminal's width, its input mode and signals, for mutastic: its one crate with unsafe code"
+name = "tastic-terminal"
+description = "The terminal's width, its input mode and signals, for the family's tools: mutastic's one crate with unsafe code"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
