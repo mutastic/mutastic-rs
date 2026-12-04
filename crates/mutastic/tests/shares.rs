@@ -328,6 +328,29 @@ fn two_shares_put_together_are_the_whole_run() {
         in_found_order(untimed(&out)),
         in_found_order(untimed(&settled(&whole[0])))
     );
+
+    // A baseline is taken from the shares as the whole run would take it, running no mutant, and
+    // pruned from them (decision 73).
+    let from = "--from-shards=target/mutastic/shares/1-of-1";
+    let (code, out, err) = mutastic(&dir, &["baseline", from]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(
+        out.contains("1 mutant no test catches is in .mutastic/baseline.yaml"),
+        "{out}"
+    );
+    let file = dir.join(".mutastic/baseline.yaml");
+    assert!(
+        std::fs::read_to_string(&file)
+            .unwrap()
+            .contains("- id: mb2f8ae57"),
+        "the whole run's miss"
+    );
+    let (code, out, err) = mutastic(&dir, &["baseline", "--prune", from]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(
+        out.contains("0 of the baseline's mutants are caught now"),
+        "{out}"
+    );
 }
 
 /// A share's events, read to change.

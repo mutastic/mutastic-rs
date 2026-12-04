@@ -619,9 +619,22 @@ pub fn baseline_command<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, F
     progress.package(&project.package);
     let mut options = options::<E>(parsed, Vec::new());
     watching::<E>(&mut options, &project);
-    let report = crate::engine::run(&E::default(), &project, &options, &|step| {
-        progress.step(step)
-    })?;
+    // From a run split into shares, the whole run they make, running no mutant (decision 73).
+    let report = match &parsed.from_shards {
+        Some(shares) => {
+            let shares = crate::shares::Shares::read(
+                std::path::Path::new(shares),
+                <E as Reporting>::VERSION,
+            )?;
+            let code = E::share_code(&project)?;
+            E::whole_run(&shares, &project, &code, &options, &|step| {
+                progress.step(step)
+            })?
+        }
+        None => crate::engine::run(&E::default(), &project, &options, &|step| {
+            progress.step(step)
+        })?,
+    };
     progress.finished();
     if parsed.prune {
         let caught = baseline::caught_now(&report, &baseline::ids(here));
