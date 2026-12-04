@@ -174,6 +174,9 @@ pub fn caught_now<X: Extension>(
 pub struct FailOnNew {
     /// The ids in the package's baseline.
     pub baseline: BTreeSet<String>,
+    /// The threshold given with `--fail-on-new`, which the score must reach too (decision 72);
+    /// none when none was given, and the score isn't judged.
+    pub floor: Option<u32>,
 }
 
 impl FailOnNew {
@@ -206,14 +209,44 @@ impl FailOnNew {
     pub fn verdict<X: Extension>(&self, report: &Report<X>) -> String {
         let added = self.new_misses(report);
         let known = self.in_baseline(report);
-        if added.is_empty() {
+        if added.is_empty() && !self.below_floor(report) {
             return format!("PASS · no new misses, {known} in the baseline");
         }
-        format!(
-            "FAIL · {}: {}",
-            self.new_misses_counted(added.len(), known),
-            added.join(", ")
-        )
+        format!("FAIL · {}", self.failed(report, &added, known))
+    }
+
+    /// What didn't hold: `2 new misses, not in the baseline (12 in it): m1, m2`, then `score 72.5%
+    /// below the threshold of 80` when a floor was given and missed, joined by `; `.
+    pub fn failed<X: Extension>(
+        &self,
+        report: &Report<X>,
+        added: &[String],
+        known: usize,
+    ) -> String {
+        let mut failed = Vec::new();
+        if !added.is_empty() {
+            failed.push(format!(
+                "{}: {}",
+                self.new_misses_counted(added.len(), known),
+                added.join(", ")
+            ));
+        }
+        if self.below_floor(report) {
+            failed.push(format!(
+                "score {} below the threshold of {}",
+                report
+                    .score()
+                    .map_or("none".to_string(), |score| format!("{score:.1}%")),
+                self.floor.map_or(String::new(), |floor| floor.to_string())
+            ));
+        }
+        failed.join("; ")
+    }
+
+    /// Whether a floor was given and the score didn't reach it.
+    pub fn below_floor<X: Extension>(&self, report: &Report<X>) -> bool {
+        self.floor
+            .is_some_and(|floor| report.score().is_some_and(|score| score < f64::from(floor)))
     }
 
     /// `2 new misses, not in the baseline (12 in it)`.
@@ -224,9 +257,9 @@ impl FailOnNew {
         )
     }
 
-    /// No mutant no test catches is new.
+    /// No mutant no test catches is new, and the score reaches the floor when one was given.
     pub fn passes<X: Extension>(&self, report: &Report<X>) -> bool {
-        self.new_misses(report).is_empty()
+        self.new_misses(report).is_empty() && !self.below_floor(report)
     }
 }
 

@@ -2709,21 +2709,23 @@ fn on_new_misses<E: Reporting>(
 ) -> String {
     let added = judged.new_misses(report);
     let known = judged.in_baseline(report);
-    if added.is_empty() {
+    if added.is_empty() && !judged.below_floor(report) {
         return format!(
             "{} {}",
             style.label("PASS", GREEN),
             style.green(&format!("No new misses: {known} in the baseline."))
         );
     }
+    let failed = judged.failed(report, &added, known);
+    let mut said = failed.chars();
+    let capitalised: String = said
+        .next()
+        .map(|first| first.to_uppercase().chain(said).collect())
+        .unwrap_or_default();
     format!(
         "{} {}",
         style.label("FAIL", RED),
-        style.red(&format!(
-            "{}: {}.",
-            judged.new_misses_counted(added.len(), known),
-            added.join(", ")
-        ))
+        style.red(&format!("{capitalised}."))
     )
 }
 
@@ -2775,10 +2777,13 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
         report
             .score()
             .map_or("none (no mutants to score)".into(), |s| format!("{s:.1}%")),
-        if report.fail_on_new.is_some() {
-            "threshold not applied".to_string()
-        } else {
-            format!("threshold {}", report.threshold)
+        match &report.fail_on_new {
+            Some(judged) => judged
+                .floor
+                .map_or("threshold not applied".to_string(), |floor| {
+                    format!("threshold {floor}")
+                }),
+            None => format!("threshold {}", report.threshold),
         },
         if not_covered == 0 || report.covered_score().is_none() {
             String::new()

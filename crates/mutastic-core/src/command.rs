@@ -153,8 +153,9 @@ pub const REPORTS_LEFT_OUT: &str = "note: --report is left out with --only: a ru
 pub fn start<E: Commanding>(parsed: &Parsed<E>, files: bool) -> Progress<E> {
     let shown = crate::progress::resolve(parsed.progress);
     let style = style(parsed, std::io::stderr().is_terminal());
-    // With --fail-on-new the new misses decide, not the score.
-    let threshold = (!parsed.fail_on_new).then_some(parsed.threshold);
+    // With --fail-on-new the new misses decide, and the score too when a threshold was given.
+    let threshold =
+        (!parsed.fail_on_new || parsed.given_threshold.is_some()).then_some(parsed.threshold);
     Progress::start(shown, style, (files, parsed.workers), threshold)
 }
 
@@ -358,6 +359,7 @@ pub fn judged_on_new<E: Commanding>(parsed: &Parsed<E>) -> Option<baseline::Fail
     let dir = parsed.positional.first().map_or(".", String::as_str);
     parsed.fail_on_new.then(|| baseline::FailOnNew {
         baseline: baseline::ids(std::path::Path::new(dir)),
+        floor: parsed.given_threshold,
     })
 }
 

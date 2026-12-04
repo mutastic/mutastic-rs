@@ -2081,7 +2081,7 @@ fn run_finished(jsonl: &str) -> Value {
 fn fail_on_new_judges_a_run_by_its_baseline() {
     let dir = copy_of("pricing", "fail-on-new");
     let file = dir.join(".mutastic/baseline.yaml");
-    let judged = ["run", "--fail-on-new", "--threshold=95", "--report=none"];
+    let judged = ["run", "--fail-on-new", "--report=none"];
     let with = |format: &str| {
         let mut args = judged.to_vec();
         args.push(format);
@@ -2146,7 +2146,8 @@ fn fail_on_new_judges_a_run_by_its_baseline() {
          misses, which would hide them\n"
     );
 
-    // 90.9% is below 95, and the run passes: its one miss is in the baseline.
+    // 90.9% is below 95, which a run without --fail-on-new fails, and the run passes: its one
+    // miss is in the baseline, and no threshold was given with --fail-on-new.
     let (code, out) = with("--format=full");
     assert_eq!(code, 0, "{out}");
     assert!(
@@ -2172,6 +2173,34 @@ fn fail_on_new_judges_a_run_by_its_baseline() {
     assert_eq!(finished["failOnNew"], true);
     assert_eq!(finished["newMisses"], serde_json::json!([]));
     assert_eq!(finished["inBaseline"], 1);
+    // With a threshold given too, both must hold (decision 72): 90.9% is below 95, not 90.
+    let floor = |threshold: &str, format: &str| {
+        mutastic_in(
+            &dir,
+            &["run", "--fail-on-new", threshold, "--report=none", format],
+        )
+    };
+    let (code, out) = floor("--threshold=95", "--format=agent");
+    assert_eq!(code, 1, "{out}");
+    assert!(
+        out.starts_with(
+            "mutastic: FAIL · score 90.9% below the threshold of 95 · score 90.9% (threshold 95)"
+        ),
+        "{out}"
+    );
+    let (_, out) = floor("--threshold=95", "--format=full");
+    assert!(
+        out.lines().last().is_some_and(|last| last
+            .starts_with("     Score  90.9%  [FAIL] Score 90.9% below the threshold of 95.")),
+        "{out}"
+    );
+    let (_, out) = floor("--threshold=95", "--format=jsonl");
+    let finished = run_finished(&out);
+    assert_eq!(finished["threshold"], 95);
+    assert_eq!(finished["passed"], false);
+    assert_eq!(finished["newMisses"], serde_json::json!([]));
+    let (code, out) = floor("--threshold=90", "--format=agent");
+    assert_eq!(code, 0, "{out}");
     // Without it, the threshold decides.
     let (code, out) = mutastic_in(
         &dir,

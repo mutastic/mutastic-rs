@@ -679,11 +679,11 @@
         },
         "threshold": {
           "type": "integer",
-          "description": "The score the run had to reach to pass."
+          "description": "The score the run had to reach to pass. With `failOnNew`, only when `--threshold` was given too, and then both must hold (decision 72)."
         },
         "passed": {
           "type": "boolean",
-          "description": "Whether the score reached the threshold. For a run of mutants asked for by id (`--only`), whether every one was caught. With `failOnNew`, whether no mutant no test catches was new: the threshold isn't applied."
+          "description": "Whether the score reached the threshold. For a run of mutants asked for by id (`--only`), whether every one was caught. With `failOnNew`, whether no mutant no test catches was new, and, when `threshold` is there too, whether the score reached it (decision 72)."
         },
         "failOnNew": {
           "const": true,
