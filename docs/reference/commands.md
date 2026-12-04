@@ -113,7 +113,7 @@ mutastic baseline
 mutastic baseline --prune
 ```
 
-**Options:** [`--workers=N`](#--workers), [`--confirm-catches`](#--confirm-catches), [`--exclude-tests=TEST`](#--exclude-tests), [`--operators=OPERATORS`](#--operators), [`--unsafe=MODE`](#--unsafe), [`--progress=STYLE`](#--progress), [`--prune`](#--prune), [`--edition=EDITION`](#--edition).
+**Options:** [`--workers=N`](#--workers), [`--confirm-catches`](#--confirm-catches), [`--from-shards=DIR`](#--from-shards), [`--exclude-tests=TEST`](#--exclude-tests), [`--operators=OPERATORS`](#--operators), [`--unsafe=MODE`](#--unsafe), [`--progress=STYLE`](#--progress), [`--prune`](#--prune), [`--edition=EDITION`](#--edition).
 
 **Exit status:** 0 when the baseline is written or pruned; 1 when there's one already and --prune isn't given, or --prune is given and there's none.
 
@@ -263,10 +263,11 @@ mutastic run --shard=2/4 --threshold=0
 
 ### `--from-shards`
 
-`--from-shards=DIR`, for [`run`](#run). Run no mutants: put together the results every share of a split run kept, found anywhere in DIR, as the whole run, with its reports and threshold.
+`--from-shards=DIR`, for [`baseline`](#baseline), [`run`](#run). Run no mutants: put together the results every share of a split run kept, found anywhere in DIR, as the whole run, with its reports and threshold; for baseline, the whole run its baseline is taken or pruned from.
 
 ```sh
-mutastic run --from-shards=shares --threshold=70
+mutastic baseline --from-shards=shares
+mutastic run --from-shards=shares
 ```
 
 ### `--no-suggestions`

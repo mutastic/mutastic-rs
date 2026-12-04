@@ -231,6 +231,7 @@
       "options": [
         "--workers",
         "--confirm-catches",
+        "--from-shards",
         "--exclude-tests",
         "--operators",
         "--unsafe",
@@ -567,15 +568,20 @@
       "group": "Running",
       "value": "DIR",
       "choices": [],
-      "help": "Run no mutants: put together the results every share of a split run kept, found anywhere in DIR, as the whole run, with its reports and threshold",
+      "help": "Run no mutants: put together the results every share of a split run kept, found anywhere in DIR, as the whole run, with its reports and threshold; for baseline, the whole run its baseline is taken or pruned from",
       "commands": [
+        "baseline",
         "run"
       ],
       "environment": "",
       "examples": {
+        "baseline": {
+          "commandLine": "mutastic baseline --from-shards=shares",
+          "cargo": "cargo mutastic baseline --from-shards=shares"
+        },
         "run": {
-          "commandLine": "mutastic run --from-shards=shares --threshold=70",
-          "cargo": "cargo mutastic run --from-shards=shares --threshold=70"
+          "commandLine": "mutastic run --from-shards=shares",
+          "cargo": "cargo mutastic run --from-shards=shares"
         }
       }
     },

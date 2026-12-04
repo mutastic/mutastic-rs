@@ -336,10 +336,11 @@ pub const OPTIONS: &[CliOption] = &[
         group: "Running",
         choices: &[],
         help: "Run no mutants: put together the results every share of a split run kept, found \
-               anywhere in DIR, as the whole run, with its reports and threshold",
-        commands: &["run"],
+               anywhere in DIR, as the whole run, with its reports and threshold; for baseline, \
+               the whole run its baseline is taken or pruned from",
+        commands: &["run", "baseline"],
         environment: "",
-        example: "--from-shards=shares --threshold=70",
+        example: "--from-shards=shares",
     },
     CliOption {
         name: "no-suggestions",
