@@ -2137,6 +2137,7 @@ fn counted<E: Reporting>(report: &Report<E>, words: Vocabulary) -> String {
         (report.count(Status::NoCoverage), words.not_covered()),
         (report.count(Status::Ignored), "skipped"),
         (report.count(Status::RuntimeError), "crashed"),
+        (report.count(Status::NotReached), "not reached"),
     ];
     std::iter::once(crate::amounts::count(report.results.len(), "mutant"))
         .chain(
@@ -2194,6 +2195,11 @@ fn fate<E: Reporting>(view: &View<E>, result: &MutantResult, style: Style) -> St
         Status::RuntimeError => format!(
             "{} {id} crashes where a crash proves nothing ({reason}): it's left out of the score",
             style.label("CRASHED", CYAN)
+        ),
+        Status::NotReached => format!(
+            "{} {id} isn't reached: {}",
+            style.label("NOT REACHED", CYAN),
+            crate::status::NOT_REACHED
         ),
     }
 }
@@ -2425,6 +2431,10 @@ fn mutants_row<E: Reporting>(report: &Report<E>, style: Style) -> String {
     }
     if not_covered > 0 {
         counts.push(style.amber(&format!("○ {not_covered} {}", words.not_covered())));
+    }
+    let not_reached = report.count(Status::NotReached);
+    if not_reached > 0 {
+        counts.push(style.amber(&format!("{not_reached} not reached")));
     }
     // Every count, then every mutant in brackets, as the Java edition's row ends.
     if skipped > 0 {
@@ -3021,6 +3031,7 @@ fn agent_fates<E: Reporting>(view: &View<E>, words: Vocabulary) -> String {
                     "crashes where a crash proves nothing ({}): it's left out of the score",
                     untrusted::value(result.reason.as_deref().unwrap_or_default())
                 ),
+                Status::NotReached => format!("isn't reached: {}", crate::status::NOT_REACHED),
             };
             let mut out = format!("mutastic: {id} {fate}\n");
             if result.status == Status::Survived {
@@ -3219,6 +3230,7 @@ fn jsonl<E: Reporting>(report: &Report<E>) -> String {
         Status::NoCoverage,
         Status::Ignored,
         Status::RuntimeError,
+        Status::NotReached,
     ] {
         finished[status.event_name()] = json!(report.count(status));
     }
@@ -3776,6 +3788,10 @@ fn outcome_card<E: Reporting>(
                 "crashed where a crash proves nothing: {}",
                 untrusted::value(result.reason.as_deref().unwrap_or_default())
             ),
+        ),
+        Status::NotReached => (
+            style.label("NOT REACHED", CYAN),
+            crate::status::NOT_REACHED.to_string(),
         ),
         Status::Ignored | Status::Survived => (
             style.label("SKIPPED", CYAN),

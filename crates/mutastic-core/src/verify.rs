@@ -68,6 +68,7 @@ pub fn fate<E: Reporting>(result: &MutantResult, report: &Report<E>) -> String {
             "crashes, and no test can be said to catch it ({}): it's left out of the score; check the unsafe code it reaches with Miri",
             untrusted::value(result.reason.as_deref().unwrap_or("crash"))
         ),
+        Status::NotReached => format!("isn't reached: {}", crate::status::NOT_REACHED),
     }
 }
 

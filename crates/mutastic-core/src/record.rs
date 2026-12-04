@@ -154,10 +154,13 @@ fn detected(status: Status) -> bool {
     matches!(status, Status::Killed | Status::Timeout)
 }
 
-/// Out of the score, so not caught or missed either: skipped, or crashed where a crash proves
-/// nothing.
+/// Out of the score, so not caught or missed either: skipped, crashed where a crash proves
+/// nothing, or not reached.
 fn unscored(status: Status) -> bool {
-    matches!(status, Status::Ignored | Status::RuntimeError)
+    matches!(
+        status,
+        Status::Ignored | Status::RuntimeError | Status::NotReached
+    )
 }
 
 /// Caught in one run and not the other, as a comparison of the two runs counts it.
@@ -312,6 +315,7 @@ fn status_named(name: &str) -> Option<Status> {
         Status::NoCoverage,
         Status::Ignored,
         Status::RuntimeError,
+        Status::NotReached,
     ]
     .into_iter()
     .find(|status| status.schema_name() == name)

@@ -292,7 +292,7 @@ impl Counts {
             Status::Survived => self.missed += 1,
             Status::NoCoverage => self.not_covered += 1,
             Status::Timeout => self.timed_out += 1,
-            Status::Ignored | Status::RuntimeError => self.unscored += 1,
+            Status::Ignored | Status::RuntimeError | Status::NotReached => self.unscored += 1,
         }
     }
 }

@@ -69,8 +69,8 @@
       "description": "Which mutastic wrote the event: `java` (for Java and Kotlin, on the JVM), `rust` or `swift`. Every event has it. What this schema requires only of the Java edition, `run-finished`'s `jdk`, every Java event has."
     },
     "status": {
-      "enum": ["Killed", "Survived", "Timeout", "NoCoverage", "Ignored", "RuntimeError"],
-      "description": "What happened to a mutant, in the mutation-testing report schema's words: `Killed` (caught: a test failed), `Survived` (missed: every test that reaches it passed), `Timeout` (the tests didn't finish, which counts as caught), `NoCoverage` (no test reaches its line), `Ignored` (skipped, and left out of the score) or `RuntimeError` (the Rust edition only: the tests crashed the process where the crash may be undefined behaviour, or where the standard library's own check of an unsafe precondition stopped it, so no test can be said to have caught it; left out of the score)."
+      "enum": ["Killed", "Survived", "Timeout", "NoCoverage", "Ignored", "RuntimeError", "NotReached"],
+      "description": "What happened to a mutant, in the mutation-testing report schema's words: `Killed` (caught: a test failed), `Survived` (missed: every test that reaches it passed), `Timeout` (the tests didn't finish, which counts as caught), `NoCoverage` (no test reaches its line), `Ignored` (skipped, and left out of the score) or `RuntimeError` (the Rust edition only: the tests crashed the process where the crash may be undefined behaviour, or where the standard library's own check of an unsafe precondition stopped it, so no test can be said to have caught it; left out of the score) or `NotReached` (every covering test passed without running the mutated code, as when something kept for the whole test process held the class from before the mutant was in, so the tests never met it; left out of the score; decision 71)."
     },
     "toolchain": {
       "type": "object",
@@ -652,6 +652,10 @@
         "noCoverage": { "$ref": "#/$defs/count", "description": "How many no test reaches." },
         "ignored": { "$ref": "#/$defs/count", "description": "How many were skipped." },
         "runtimeError": { "$ref": "#/$defs/count", "description": "The Rust edition only: how many crashed in a way no test can be said to have caught, out of the score (`RuntimeError`)." },
+        "notReached": {
+          "$ref": "#/$defs/count",
+          "description": "How many mutants' covering tests all passed without running them (`NotReached`), out of the score: written by an edition that can tell (decision 71)."
+        },
         "notMutated": {
           "type": "object",
           "description": "The Rust edition only: places mutastic found and chose not to mutate, by why.",

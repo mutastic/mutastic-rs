@@ -356,7 +356,12 @@ fn mutant_entry<E: Reporting>(view: &View<E>, result: &MutantResult) -> Value {
             "start": position(text, range.start),
             "end": position(text, range.end),
         },
-        "status": result.status.schema_name(),
+        // the report's schema has no NotReached: Ignored, as it's out of the score (decision 71)
+        "status": if result.status == Status::NotReached {
+            Status::Ignored.schema_name()
+        } else {
+            result.status.schema_name()
+        },
     });
     let reason = status_reason::<E>(result, &advice.headline);
     if !reason.is_empty() {
@@ -458,6 +463,7 @@ pub(super) fn position(text: &str, offset: usize) -> Value {
 fn status_reason<E: Reporting>(result: &MutantResult, headline: &str) -> String {
     match result.status {
         Status::Ignored | Status::RuntimeError => result.reason.clone().unwrap_or_default(),
+        Status::NotReached => format!("not reached: {}", crate::status::NOT_REACHED),
         Status::Killed => result.killed_with.clone().unwrap_or_default(),
         Status::Survived => headline.to_string(),
         Status::Timeout => match E::at_ceiling(result.reason.as_deref()) {

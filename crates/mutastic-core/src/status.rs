@@ -11,7 +11,17 @@ pub enum Status {
     /// Crashed where the crash may be undefined behaviour, or where std's own debug check of an
     /// unsafe precondition stopped it: no test can be said to have caught it. Out of the score.
     RuntimeError,
+    /// Every test that reaches it passed without running its code (decision 71): the tests never
+    /// met it. Out of the score. This edition doesn't detect it yet (N101), but reads and counts
+    /// it, as in another edition's share.
+    NotReached,
 }
+
+/// Why a mutant is [`Status::NotReached`], and the way round it (decision 71).
+pub const NOT_REACHED: &str =
+    "its covering tests passed without running it, so they never met it: \
+something kept for the whole test process can hold code from before the mutant was in. Replace \
+what was kept in the tests' setup so each test meets the code under test";
 
 impl Status {
     /// The mutation-testing report schema's name.
@@ -23,6 +33,7 @@ impl Status {
             Status::NoCoverage => "NoCoverage",
             Status::Ignored => "Ignored",
             Status::RuntimeError => "RuntimeError",
+            Status::NotReached => "NotReached",
         }
     }
 
@@ -36,6 +47,7 @@ impl Status {
             Status::NoCoverage => "noCoverage",
             Status::Ignored => "ignored",
             Status::RuntimeError => "runtimeError",
+            Status::NotReached => "notReached",
         }
     }
 
@@ -48,6 +60,7 @@ impl Status {
             Status::NoCoverage,
             Status::Ignored,
             Status::RuntimeError,
+            Status::NotReached,
         ]
         .into_iter()
         .find(|status| status.schema_name() == name)
@@ -61,5 +74,23 @@ impl Status {
     /// where a crash proves nothing, which leaves nothing for a test to catch.
     pub fn settled(self) -> bool {
         self.detected() || matches!(self, Status::Ignored | Status::RuntimeError)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Another edition's `NotReached` reads back as itself, out of the score and not settled: its
+    /// tests still have to meet it (decision 71).
+    #[test]
+    fn not_reached_reads_back_and_counts_neither_way() {
+        assert_eq!(
+            Status::from_schema_name("NotReached"),
+            Some(Status::NotReached)
+        );
+        assert_eq!(Status::NotReached.event_name(), "notReached");
+        assert!(!Status::NotReached.detected());
+        assert!(!Status::NotReached.settled());
     }
 }

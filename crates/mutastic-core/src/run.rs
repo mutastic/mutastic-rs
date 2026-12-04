@@ -210,9 +210,11 @@ impl<X: Extension> Report<X> {
         self.results.iter().filter(|r| r.status == status).count()
     }
 
-    /// Mutants out of the score: skipped, or crashed where a crash proves nothing.
+    /// Mutants out of the score: skipped, crashed where a crash proves nothing, or not reached.
     pub fn unscored(&self) -> usize {
-        self.count(Status::Ignored) + self.count(Status::RuntimeError)
+        self.count(Status::Ignored)
+            + self.count(Status::RuntimeError)
+            + self.count(Status::NotReached)
     }
 
     /// (caught + timed out) / (all − unscored), or `None` with nothing to score.
