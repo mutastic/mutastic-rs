@@ -30,6 +30,7 @@ const FIXTURES: &[&str] = &[
     "pricing",
     "repeats",
     "suggestions",
+    "transfers",
     "truth",
     "unsafety",
     "untrusted",
