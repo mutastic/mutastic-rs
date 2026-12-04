@@ -157,9 +157,37 @@ mod tests {
             ("timeout-ceiling: 10\n", "mutastic.yaml line 1: `timeout-ceiling:` takes a time above 0 with its unit, such as 10m, 90s or 2h, not 10"),
             ("timeout-ceiling: 10m\ntimeout-ceiling: 5m\n", "mutastic.yaml line 2: a file sets `timeout-ceiling:` once"),
             ("timeout_ceiling: 10m\n", "mutastic.yaml line 1: timeout_ceiling: isn't a section. There's one called timeout-ceiling:."),
+            ("exclude-tests:\n  - test: a\n    reason: |\n      two\n      lines\n", "mutastic.yaml line 3: a value is one line: fold a long one with `>-` and the lines under it"),
         ] {
             assert_eq!(parse(text).unwrap_err(), error);
         }
+    }
+
+    /// A long reason folds onto the lines under its key, as YAML's `>-` does, as in the Java
+    /// edition's ConfigurationTest.
+    #[test]
+    fn a_long_reason_folds_onto_the_lines_under_it() {
+        let config = parse(
+            "exclude-tests:\n  - test: races\n    reason: >-\n      shares port 8080 with the payment stub,\n      which starts once per process\n\n\
+             \x20 - test: pricing\n    reason: >\n      rounding changes next week\n\
+             rules:\n  - skip: shop::telemetry\n    reason: >-\n      shown to no one\n",
+        )
+        .unwrap();
+        let reasons: Vec<_> = config
+            .exclude_tests
+            .iter()
+            .map(|left_out| (left_out.test.as_str(), left_out.reason.as_str()))
+            .collect();
+        assert_eq!(
+            reasons,
+            [
+                (
+                    "races",
+                    "shares port 8080 with the payment stub, which starts once per process"
+                ),
+                ("pricing", "rounding changes next week"),
+            ]
+        );
     }
 
     /// A `mutate:` rule's `arid:` names the arid rules it brings back, on its line or under it,

@@ -421,9 +421,9 @@ fn parse_as<E: Configuring>(text: &str, shown: &str) -> Result<Written, String> 
     // The test under `exclude-tests:` being read, and its reason once read.
     let mut pending_test: Option<(String, Option<String>)> = None;
     let mut last = 0;
-    for (index, raw) in text.lines().enumerate() {
+    for (index, folded_line) in folded(text, shown)? {
         let error = |what: &str| format!("{shown} line {}: {what}", index + 1);
-        let line = without_comment(raw);
+        let line = folded_line.as_str();
         if line.trim().is_empty() {
             continue;
         }
@@ -739,6 +739,53 @@ pub fn value(text: &str) -> String {
 }
 
 /// A `#` at the start or after a space starts a comment, as in YAML.
+/// The file's lines, comments gone, each by its index from 0, with a folded value on its key's
+/// line: `reason: >-` and the lines under it, further in, read as one, as YAML folds them. A
+/// literal `|`, whose lines a one-line value can't keep, is refused. As the Java edition reads it.
+fn folded(text: &str, shown: &str) -> Result<Vec<(usize, String)>, String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < lines.len() {
+        let index = at;
+        let line = without_comment(lines[at]).trim_end();
+        let indent = line.len() - line.trim_start().len();
+        // `key: >-`, the marker after a space, as YAML has it: `see foo:>` is a plain value
+        let style = line
+            .rsplit_once(':')
+            .filter(|(_, rest)| rest.starts_with([' ', '\t']))
+            .map(|(key, rest)| (key, rest.trim()));
+        match style {
+            Some((key, ">" | ">-" | ">+")) => {
+                let mut value = String::new();
+                while at + 1 < lines.len() && continues(lines[at + 1], indent) {
+                    at += 1;
+                    let more = without_comment(lines[at]).trim();
+                    if !value.is_empty() && !more.is_empty() {
+                        value.push(' ');
+                    }
+                    value.push_str(more);
+                }
+                out.push((index, format!("{key}: {value}")));
+            }
+            Some((_, "|" | "|-" | "|+")) => {
+                return Err(format!(
+                    "{shown} line {}: a value is one line: fold a long one with `>-` and the lines under it",
+                    index + 1
+                ));
+            }
+            _ => out.push((index, line.to_string())),
+        }
+        at += 1;
+    }
+    Ok(out)
+}
+
+/// Whether `raw` is a line of a folded value whose key is `indent` in: blank, or further in.
+fn continues(raw: &str, indent: usize) -> bool {
+    raw.trim().is_empty() || raw.len() - raw.trim_start().len() > indent
+}
+
 pub fn without_comment(line: &str) -> &str {
     let bytes = line.as_bytes();
     for at in 0..bytes.len() {
