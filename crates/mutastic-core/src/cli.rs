@@ -95,6 +95,9 @@ pub struct Parsed<O> {
     pub at: Vec<At>,
     pub format: Option<Format>,
     pub threshold: f64,
+    /// `--threshold`'s value when it was given, which a `--fail-on-new` run holds too (decision
+    /// 72).
+    pub given_threshold: Option<u32>,
     pub operators: Vec<&'static str>,
     pub workers: usize,
     pub progress: Option<Shown>,
@@ -173,6 +176,7 @@ impl<O: Default> Parsed<O> {
             color: None,
             hyperlinks: None,
             threshold: 80.0,
+            given_threshold: None,
             operators: defaults.to_vec(),
             workers: default_workers(),
             progress: None,
@@ -474,7 +478,11 @@ fn set<D: Parsing>(parsed: &mut Parsed<D::Own>, name: &str, value: &str) -> Resu
                 )
             })?)
         }
-        "threshold" => parsed.threshold = f64::from(whole("--threshold", value, 0, 100)?),
+        "threshold" => {
+            let given = whole("--threshold", value, 0, 100)?;
+            parsed.threshold = f64::from(given);
+            parsed.given_threshold = Some(given);
+        }
         "workers" => {
             parsed.workers = match value.parse::<usize>() {
                 Ok(0) => return Err("--workers is at least 1, not 0".into()),

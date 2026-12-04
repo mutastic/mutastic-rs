@@ -35,7 +35,7 @@ mutastic run --from-shards=shares --threshold=70
 
 **Options:** [`--threshold=N`](#--threshold), [`--fail-on-new`](#--fail-on-new), [`--since[=REF]`](#--since), [`--only=ID`](#--only), [`--at=PATH:LINE`](#--at), [`--workers=N`](#--workers), [`--confirm-catches`](#--confirm-catches), [`--kill-matrix`](#--kill-matrix), [`--shard=N/M`](#--shard), [`--from-shards=DIR`](#--from-shards), [`--no-suggestions`](#--no-suggestions), [`--force-coverage`](#--force-coverage), [`--exclude-tests=TEST`](#--exclude-tests), [`--operators=OPERATORS`](#--operators), [`--unsafe=MODE`](#--unsafe), [`--report=KIND[:PATH]`](#--report), [`--format=FORMAT`](#--format), [`--each-mutant`](#--each-mutant), [`--vocabulary=WORDS`](#--vocabulary), [`--color=WHEN`](#--color), [`--hyperlinks=WHEN`](#--hyperlinks), [`--progress=STYLE`](#--progress), [`--edition=EDITION`](#--edition).
 
-**Exit status:** 0 when the score reaches the threshold, 1 when it doesn't; with --fail-on-new, 0 when every mutant no test catches is in the baseline, 1 when one isn't; with --only or --at, 0 when each mutant named is caught or skipped, as verify judges it, and 1 while one is still missed or not covered.
+**Exit status:** 0 when the score reaches the threshold, 1 when it doesn't; with --fail-on-new, 0 when every mutant no test catches is in the baseline, and the score reaches any --threshold given, 1 when not; with --only or --at, 0 when each mutant named is caught or skipped, as verify judges it, and 1 while one is still missed or not covered.
 
 ## verify
 
@@ -189,7 +189,7 @@ mutastic run --threshold=70
 
 ### `--fail-on-new`
 
-`--fail-on-new`, for [`run`](#run). Pass when every mutant no test catches is in .mutastic/baseline.yaml, and fail on one that isn't, whatever the score: the threshold isn't applied. For a package whose score can't reach it yet; mutastic baseline writes the file.
+`--fail-on-new`, for [`run`](#run). Pass when every mutant no test catches is in .mutastic/baseline.yaml, and fail on one that isn't: the threshold isn't applied, unless --threshold is given too, when both must hold. For a package whose score can't reach it yet; mutastic baseline writes the file.
 
 ```sh
 mutastic run --fail-on-new
