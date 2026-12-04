@@ -1,0 +1,1 @@
+- **The contract test checks its `provenance` field.** It must be there and be a sha256.

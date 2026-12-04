@@ -526,6 +526,19 @@ fn the_contract_names_this_edition_and_its_ids_are_one_each() {
     assert_eq!(ids.len(), all, "a difference's id is used twice");
 }
 
+#[test]
+fn the_contract_has_a_provenance() {
+    let provenance = contract()["provenance"]
+        .as_str()
+        .expect("the contract has no provenance");
+    assert!(
+        Regex::new("^sha256:[0-9a-f]{64}$")
+            .unwrap()
+            .is_match(provenance),
+        "the contract's provenance is {provenance}"
+    );
+}
+
 /// The arid rules this edition has are the contract's for it: each id, what it judges, its
 /// reasons and its example, and no rule the contract doesn't give this edition.
 #[test]
