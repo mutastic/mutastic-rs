@@ -340,7 +340,7 @@ pub const OPTIONS: &[CliOption] = &[
                the whole run its baseline is taken or pruned from",
         commands: &["run", "baseline"],
         environment: "",
-        example: "--from-shards=shares --threshold=70",
+        example: "--from-shards=shares",
     },
     CliOption {
         name: "no-suggestions",

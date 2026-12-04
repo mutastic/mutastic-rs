@@ -266,8 +266,8 @@ mutastic run --shard=2/4 --threshold=0
 `--from-shards=DIR`, for [`baseline`](#baseline), [`run`](#run). Run no mutants: put together the results every share of a split run kept, found anywhere in DIR, as the whole run, with its reports and threshold; for baseline, the whole run its baseline is taken or pruned from.
 
 ```sh
-mutastic baseline --from-shards=shares --threshold=70
-mutastic run --from-shards=shares --threshold=70
+mutastic baseline --from-shards=shares
+mutastic run --from-shards=shares
 ```
 
 ### `--no-suggestions`

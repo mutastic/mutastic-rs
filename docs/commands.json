@@ -576,12 +576,12 @@
       "environment": "",
       "examples": {
         "baseline": {
-          "commandLine": "mutastic baseline --from-shards=shares --threshold=70",
-          "cargo": "cargo mutastic baseline --from-shards=shares --threshold=70"
+          "commandLine": "mutastic baseline --from-shards=shares",
+          "cargo": "cargo mutastic baseline --from-shards=shares"
         },
         "run": {
-          "commandLine": "mutastic run --from-shards=shares --threshold=70",
-          "cargo": "cargo mutastic run --from-shards=shares --threshold=70"
+          "commandLine": "mutastic run --from-shards=shares",
+          "cargo": "cargo mutastic run --from-shards=shares"
         }
       }
     },
