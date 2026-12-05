@@ -347,33 +347,11 @@ impl Running for Rust {
         }
     }
 
-    /// The panic's message and whether an assertion made it; a property's failing input, shrunk
-    /// once for the card a run of named mutants shows (the catch ran unshrunk); and whose code
-    /// panicked, its file from the package, or from the workspace above it.
-    fn caught(
-        &self,
-        binary: &Binary,
-        cwd: &Path,
-        mutant: &sites::Mutant,
-        name: Option<&str>,
-        output: &str,
-        shrink: bool,
-        timeout: Duration,
-    ) -> Caught {
-        let mut input = name.and_then(|name| crate::properties::failing_input(output, name));
-        let shrinkable = input.is_some() && crate::properties::unshrunk(output);
-        if let (true, Some(name)) = (shrink && shrinkable, name) {
-            let shrunk = testrun::run(
-                binary,
-                cwd,
-                &[name],
-                &[("MUTASTIC_ACTIVE", mutant.ordinal.to_string())],
-                timeout,
-            );
-            if let Some(shrunk) = crate::properties::failing_input(&shrunk.stdout, name) {
-                input = Some(shrunk);
-            }
-        }
+    /// The panic's message and whether an assertion made it; a property's failing input, as the
+    /// person's shrinking left it; and whose code panicked, its file from the package, or from the
+    /// workspace above it.
+    fn caught(&self, cwd: &Path, name: Option<&str>, output: &str) -> Caught {
+        let input = name.and_then(|name| crate::properties::failing_input(output, name));
         let roots: Vec<&Path> = cwd.ancestors().collect();
         Caught {
             with: match testrun::language_panic(output) {

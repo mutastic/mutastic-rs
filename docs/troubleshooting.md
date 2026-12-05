@@ -431,21 +431,21 @@ and the test it suggests tries small numbers first.
 which input it failed on, ``caught by props::reverses_twice with `xs = [0]` ``, and the
 `mutant-finished` event has it as `caughtInput`, as does `mutation.json`. mutastic reads it from
 proptest's `minimal failing input:`, quickcheck's `Arguments: (…)` and bolero's `Input:`; arbtest
-prints only a seed, so its catches name none. One counterexample is enough to catch a mutant, so a
-run of every mutant turns proptest's shrinking off (`PROPTEST_MAX_SHRINK_ITERS=0`), often the
-costly part of a failing property: the input it names is the first case that failed, cut to 300
-characters. A run of mutants named by id, `run --only`, `verify` or `explain`, runs the catching
-property once more with shrinking on, and names the smallest input proptest shrinks it to.
+prints only a seed, so its catches name none. Every framework shrinks as you have it, in every run:
+a test can check what a failure shrank to, and with shrinking off such a test would fail whatever
+the code does, so mutastic never turns it off. The input is the one your shrinking leaves, the
+smallest proptest finds unless you set `PROPTEST_MAX_SHRINK_ITERS`, cut to 300 characters, in a
+run of every mutant and with `run --only`, `verify` or `explain` alike.
 
-**proptastic is seeded and read the same way.** proptastic takes its seed, its shrinking and where
-it writes from the environment, so mutastic sets all three and you set nothing. It finds proptastic
+**proptastic is seeded and read the same way.** proptastic takes its seed and where it writes from
+the environment, so mutastic sets both and you set nothing. It finds proptastic
 in the package's `Cargo.lock`, whether the package depends on it or on a crate of its own that
 wraps it, and gives every test process `PROPTASTIC_SEED`, the run's seed as proptastic reads seeds,
 `0x0`, unless you've set it: yours, `0x` and hex digits, is passed on as it is, and one proptastic
 can't read fails the tests with proptastic's own error. `PROPTASTIC_EVENTS`, `PROPTASTIC_REPLAY`
 and `PROPTASTIC_CORPUS` are off for every test process, so nothing is written to your tree and two
-runs of the same code draw the same inputs, and `PROPTASTIC_COLOR=never` keeps its report plain. A
-mutant's run sets `PROPTASTIC_SHRINK=false`. The card's input comes from the counterexample line
+runs of the same code draw the same inputs, and `PROPTASTIC_COLOR=never` keeps its report plain. It
+shrinks as you have it. The card's input comes from the counterexample line
 under proptastic's header for that test, or, when the value is wide, the stacked lines below it,
 joined onto one.
 
