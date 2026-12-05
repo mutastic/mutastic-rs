@@ -9,8 +9,9 @@
 //! time. Where a framework can't be seeded from outside, the run says so rather than guess.
 //!
 //! On a mutant's run, a property's first counterexample is enough to call the mutant caught, so
-//! shrinking it, often the costly part, is turned off where the framework lets it be. The input
-//! that failed goes on the card, as the evidence a property gives that no other test does.
+//! shrinking it, often the costly part, is turned off where the framework lets it be, but never
+//! proptastic's: it shrinks as the person has it in every run. The input that failed goes on the
+//! card, as the evidence a property gives that no other test does.
 
 #![expect(clippy::disallowed_methods, reason = "a seed the user set is kept")]
 
@@ -141,11 +142,12 @@ pub const EVERY_RUN: [(&str, &str); 5] = [
 ];
 
 /// What a mutant's test process is given besides: no shrinking, as the first counterexample
-/// already catches the mutant.
-pub const MUTANT_RUN: [(&str, &str); 2] = [
-    ("PROPTEST_MAX_SHRINK_ITERS", "0"),
-    ("PROPTASTIC_SHRINK", "false"),
-];
+/// already catches the mutant. Never proptastic's, which shrinks as the person has it: its failure
+/// is a value a test can check, as proptastic's own tests check what a failure shrank to, and
+/// with its shrinking off such a test fails whatever the code does. Turned off on a mutant's run
+/// alone, every mutant it reaches would be caught falsely, as the false-catch guard's run of the
+/// unmutated code shrinks and passes.
+pub const MUTANT_RUN: [(&str, &str); 1] = [("PROPTEST_MAX_SHRINK_ITERS", "0")];
 
 /// One framework the package uses that mutastic can't seed, and the version that's why, when it's
 /// a proptest from before [`SEEDED_FROM`].
@@ -385,40 +387,29 @@ fn naming(unseeded: &[String]) -> Option<String> {
 }
 
 /// Whether a test's output is a failure of a framework whose shrinking a mutant's run turns off,
-/// proptest's or proptastic's: its input is the first that failed, which a run with shrinking on
-/// makes smaller. A proptastic property that failed on a pinned example, or flakily, never shrinks.
+/// proptest's: its input is the first that failed, which a run with shrinking on makes smaller.
+/// proptastic's never is: it shrinks as the person has it in every run, so running it again names
+/// the same input.
 pub fn unshrunk(output: &str) -> bool {
     output.contains(PROPTEST_FAILURE)
-        || output.lines().collect::<Vec<_>>().windows(2).any(|pair| {
-            proptastic_header(pair[0], None).is_some_and(|tried| tried)
-                && pair[1].starts_with(PROPTASTIC_UNSHRUNK)
-        })
 }
 
-/// proptastic's counterexample fact, with shrinking off or on: `  counterexample: n = 7`, or
+/// proptastic's counterexample fact, as the person's shrinking has it: `  counterexample: n = 7`, or
 /// `  shrunk counterexample: xs = [0, 0]`. The key is always its report's longest, so its line
 /// keeps a two-space indent however the keys are aligned.
 const PROPTASTIC_UNSHRUNK: &str = "  counterexample:";
 const PROPTASTIC_SHRUNK: &str = "  shrunk counterexample:";
 
 /// Whether `line` is the header of proptastic's report for the test `name` (its last `::` part,
-/// as proptastic names it; any test when `None`): `sort_keeps_size failed after 2 tries (seed
-/// 0x5eed)`, or `… failed on example 1 of 2 (via "…")` and the like. `Some(true)` when it failed
-/// after random tries, the one form a run with shrinking on makes smaller. A test's own output can
-/// say `counterexample:` too, but not under this line.
-fn proptastic_header(line: &str, name: Option<&str>) -> Option<bool> {
-    let (named, how) = line.split_once(" failed ")?;
-    let named_ok = match name {
-        Some(name) => named == name.rsplit("::").next().unwrap_or(name),
-        None => !named.is_empty() && !named.contains(char::is_whitespace),
+/// as proptastic names it): `sort_keeps_size failed after 2 tries (seed 0x5eed)`, or `… failed on
+/// example 1 of 2 (via "…")` and the like. A test's own output can say `counterexample:` too, but
+/// not under this line.
+fn proptastic_header(line: &str, name: &str) -> bool {
+    let Some((named, how)) = line.split_once(" failed ") else {
+        return false;
     };
-    if !named_ok {
-        return None;
-    }
-    if how.starts_with("after ") && how.contains(" (seed 0x") {
-        return Some(true);
-    }
-    how.starts_with("on ").then_some(false)
+    named == name.rsplit("::").next().unwrap_or(name)
+        && ((how.starts_with("after ") && how.contains(" (seed 0x")) || how.starts_with("on "))
 }
 
 /// The input on proptastic's counterexample fact at `at`, which follows its header for `test`:
@@ -428,7 +419,9 @@ fn proptastic_input(lines: &[&str], at: usize, test: &str) -> Option<String> {
     let rest = line
         .strip_prefix(PROPTASTIC_SHRUNK)
         .or_else(|| line.strip_prefix(PROPTASTIC_UNSHRUNK))?;
-    proptastic_header(lines[at.checked_sub(1)?], Some(test))?;
+    if !proptastic_header(lines[at.checked_sub(1)?], test) {
+        return None;
+    }
     if let Some(value) = rest
         .strip_prefix(' ')
         .filter(|value| !value.trim().is_empty())
@@ -744,7 +737,10 @@ dependencies = [
             failing_input(&output, "transfers_conserve_money").unwrap(),
             "a = 812, b = 47, amount = 1203"
         );
-        assert!(unshrunk(&output), "the bank's ran with shrinking off");
+        assert!(
+            !unshrunk(&output),
+            "the bank's ran with the person's shrinking off: running it again names the same"
+        );
         assert!(!unshrunk(&shrunk));
     }
 
@@ -766,7 +762,7 @@ dependencies = [
              \x20   b = 0\n  pin it:\n    .example((vec![0, 1], 0))",
         );
         assert_eq!(failing_input(&draws, "two").unwrap(), "a = [0, 1], b = 0");
-        assert!(unshrunk(&draws));
+        assert!(!unshrunk(&draws));
         let wide = proptastic_section(
             "wide",
             &format!(
