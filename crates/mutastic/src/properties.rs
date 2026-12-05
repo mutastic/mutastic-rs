@@ -8,10 +8,12 @@
 //! one, and every run the same one unless the person sets it: caught then means caught, every
 //! time. Where a framework can't be seeded from outside, the run says so rather than guess.
 //!
-//! On a mutant's run, a property's first counterexample is enough to call the mutant caught, so
-//! shrinking it, often the costly part, is turned off where the framework lets it be, but never
-//! proptastic's: it shrinks as the person has it in every run. The input that failed goes on the
-//! card, as the evidence a property gives that no other test does.
+//! Every framework shrinks as the person has it, in every test process: mutastic never sets a
+//! framework's shrinking. A test can check what a failure shrank to, and with shrinking off such a
+//! test fails whatever the code does: turned off on a mutant's run alone, every mutant it reaches
+//! would be caught falsely, as the false-catch guard's run of the unmutated code shrinks and
+//! passes. The input that failed goes on the card, as small as the person's shrinking made it, as
+//! the evidence a property gives that no other test does.
 
 #![expect(clippy::disallowed_methods, reason = "a seed the user set is kept")]
 
@@ -140,14 +142,6 @@ pub const EVERY_RUN: [(&str, &str); 5] = [
     ("PROPTASTIC_CORPUS", "off"),
     ("PROPTASTIC_COLOR", "never"),
 ];
-
-/// What a mutant's test process is given besides: no shrinking, as the first counterexample
-/// already catches the mutant. Never proptastic's, which shrinks as the person has it: its failure
-/// is a value a test can check, as proptastic's own tests check what a failure shrank to, and
-/// with its shrinking off such a test fails whatever the code does. Turned off on a mutant's run
-/// alone, every mutant it reaches would be caught falsely, as the false-catch guard's run of the
-/// unmutated code shrinks and passes.
-pub const MUTANT_RUN: [(&str, &str); 1] = [("PROPTEST_MAX_SHRINK_ITERS", "0")];
 
 /// One framework the package uses that mutastic can't seed, and the version that's why, when it's
 /// a proptest from before [`SEEDED_FROM`].
@@ -384,14 +378,6 @@ fn naming(unseeded: &[String]) -> Option<String> {
         "note: property tests in {named} run with their own seeds, which mutastic can't set: a \
          mutant only some of their inputs catch can be caught in one run and missed in the next"
     ))
-}
-
-/// Whether a test's output is a failure of a framework whose shrinking a mutant's run turns off,
-/// proptest's: its input is the first that failed, which a run with shrinking on makes smaller.
-/// proptastic's never is: it shrinks as the person has it in every run, so running it again names
-/// the same input.
-pub fn unshrunk(output: &str) -> bool {
-    output.contains(PROPTEST_FAILURE)
 }
 
 /// proptastic's counterexample fact, as the person's shrinking has it: `  counterexample: n = 7`, or
@@ -737,11 +723,6 @@ dependencies = [
             failing_input(&output, "transfers_conserve_money").unwrap(),
             "a = 812, b = 47, amount = 1203"
         );
-        assert!(
-            !unshrunk(&output),
-            "the bank's ran with the person's shrinking off: running it again names the same"
-        );
-        assert!(!unshrunk(&shrunk));
     }
 
     #[test]
@@ -762,7 +743,6 @@ dependencies = [
              \x20   b = 0\n  pin it:\n    .example((vec![0, 1], 0))",
         );
         assert_eq!(failing_input(&draws, "two").unwrap(), "a = [0, 1], b = 0");
-        assert!(!unshrunk(&draws));
         let wide = proptastic_section(
             "wide",
             &format!(
@@ -780,7 +760,6 @@ dependencies = [
         let mimic = "---- t stdout ----\n\nthread 't' panicked at src/lib.rs:3:5:\n\
             not equal\n  counterexample: from the user\n\n";
         assert_eq!(failing_input(mimic, "t"), None);
-        assert!(!unshrunk(mimic));
         let other = proptastic_section(
             "a",
             "failed after 1 try (seed 0x0)\n  counterexample: n = 3",
@@ -792,13 +771,11 @@ dependencies = [
              \x20     failed at: src/lib.rs:9:5",
         );
         assert_eq!(failing_input(&example, "p").unwrap(), "n = 200");
-        assert!(!unshrunk(&example), "a pinned example never shrinks");
         let flaky = proptastic_section(
             "f",
             "failed on try 4, then passed when that input ran again (seed 0x1f)\n  counterexample: n = 9",
         );
         assert_eq!(failing_input(&flaky, "f").unwrap(), "n = 9");
-        assert!(!unshrunk(&flaky), "a flaky input isn't shrunk");
     }
 
     #[test]

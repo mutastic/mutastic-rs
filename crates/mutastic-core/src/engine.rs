@@ -250,22 +250,9 @@ pub trait Running:
         again: &Outcome,
     );
 
-    /// How the test `name` caught the mutant, from `output`, its run's: with `shrink`, a property's
-    /// input shrunk by running the test once more against the mutant, under `timeout`.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "what a catch is read from: the test, its run and the mutant"
-    )]
-    fn caught(
-        &self,
-        artifact: &Self::Artifact,
-        cwd: &Path,
-        mutant: &Mutant,
-        name: Option<&str>,
-        output: &str,
-        shrink: bool,
-        timeout: Duration,
-    ) -> Caught;
+    /// How the test `name` caught the mutant, from `output`, its run's in `cwd`: a property's
+    /// input is as the person's shrinking left it, as every test process shrinks as theirs does.
+    fn caught(&self, cwd: &Path, name: Option<&str>, output: &str) -> Caught;
 
     /// The tests that cover a mutant of `function`, in the order its card lists them.
     fn listed(&self, function: &Function<Self>, tests: &mut [String]);
@@ -672,7 +659,6 @@ fn run_from<E: Running>(
         cwd: &cwd,
         catches: options.catches,
         watched: &options.history.watched,
-        shrink: !options.only.is_empty(),
         limits,
         suspects: &suspects,
         alone: &alone,
@@ -1826,9 +1812,6 @@ struct Suite<'a, E: Running> {
     /// The tests watched since a run named them likely flaky: each catch one makes is confirmed
     /// [`crate::watch::CONFIRMATIONS`] more times.
     watched: &'a BTreeSet<String>,
-    /// Whether the input a property caught a mutant with is shrunk, by running that test once
-    /// more with shrinking on: in a run of mutants named by id, whose cards are read one by one.
-    shrink: bool,
     limits: Limits,
     /// The tests that fail run one at a time with no mutant in (decision 40): a mutant's failure by
     /// one counts only if it fails alone with the mutant too.
@@ -1857,7 +1840,6 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         cwd,
         catches,
         watched,
-        shrink,
         limits,
         clean: _,
         suspects,
@@ -2070,15 +2052,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
             .map_or(&outcome.stdout, |again| &again.stdout);
         let catcher = failed.get(first).copied();
         let name = catcher.map(|test| &test.name).or(outcome.failures.first());
-        let caught = edition.caught(
-            &artifacts[artifact],
-            cwd,
-            mutant,
-            name.map(String::as_str),
-            output,
-            shrink,
-            timeout,
-        );
+        let caught = edition.caught(cwd, name.map(String::as_str), output);
         result.status = Status::Killed;
         result.by_assertion = caught.by_assertion;
         result.killed_with = Some(caught.with);
@@ -2454,7 +2428,6 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
         let suite = Suite {
             tests: &tests,
             reach: &reach,
-            shrink: false,
             ..*self.suite
         };
         let tally = Tally::start(doing, mutants.len(), |doing, done, total| {

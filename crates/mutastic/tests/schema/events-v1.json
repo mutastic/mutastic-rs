@@ -321,7 +321,7 @@
         },
         "caughtInput": {
           "type": "string",
-          "description": "The input the property test that caught it failed on, on one line as its framework prints it, `xs = [0, 0]`, at most 300 characters then `…` (decision 25): as evidence of this run. In a run of every mutant the first that failed, as shrinking is off; in a run of mutants named by id, the one the framework shrinks it to. Only when a property caught it and its framework names an input."
+          "description": "The input the property test that caught it failed on, on one line as its framework prints it, `xs = [0, 0]`, at most 300 characters then `…` (decision 25): as evidence of this run. As small as the person's shrinking makes it, in every run: no run turns a framework's shrinking off. Only when a property caught it and its framework names an input."
         },
         "nearUnsafe": {
           "type": "string",
@@ -875,6 +875,20 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "The ids of ignored mutants whose line has changed since, as `.mutastic/ignores.yaml` has them: the ignore no longer holds, and they ran."
+        },
+        "next": {
+          "type": "array",
+          "description": "What to run next, at most two, the most worth it first, each only when its rule holds (decision 74): a cheaper `--since` after a slow run of every mutant, `next` for two or more missed mutants, `explain` for one. Empty when none applies, or with `MUTASTIC_HINTS=0`. From 1.5.1.",
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["command", "why"],
+            "additionalProperties": false,
+            "properties": {
+              "command": { "type": "string", "description": "The command, every value filled in: `mutastic next .`." },
+              "why": { "type": "string", "description": "What it does here, in the run's own numbers: `the 37 missed mutants one at a time, the one most worth a test first`." }
+            }
+          }
         },
         "durationMs": {
           "$ref": "#/$defs/count",

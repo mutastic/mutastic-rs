@@ -60,17 +60,12 @@ impl TestRunner for Rust {
     }
 }
 
-/// What a run sets for `switches`.
+/// What a run sets for `switches`: the mutant alone on a mutant's run, so its property tests
+/// shrink as the person has them, as in every other run (`crate::properties`).
 fn switched(switches: Switches) -> Vec<(&'static str, String)> {
     match switches {
         Switches::Off => Vec::new(),
-        Switches::Live(ordinal) => std::iter::once(("MUTASTIC_ACTIVE", ordinal.to_string()))
-            .chain(
-                crate::properties::MUTANT_RUN
-                    .iter()
-                    .map(|&(key, value)| (key, value.to_string())),
-            )
-            .collect(),
+        Switches::Live(ordinal) => vec![("MUTASTIC_ACTIVE", ordinal.to_string())],
         Switches::Recording(file) => vec![("MUTASTIC_COVERAGE", file.display().to_string())],
     }
 }
@@ -698,6 +693,20 @@ pub use mutastic_core::engine::{parallel, parallel_on};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// No run sets a framework's shrinking: a test can check what a failure shrank to, and with
+    /// shrinking off on a mutant's run alone such a test catches every mutant it reaches, as the
+    /// false-catch guard's run of the unmutated code shrinks and passes.
+    #[test]
+    fn no_run_sets_a_frameworks_shrinking() {
+        assert_eq!(
+            switched(Switches::Live(3)),
+            vec![("MUTASTIC_ACTIVE", "3".to_string())]
+        );
+        for (key, _) in crate::properties::EVERY_RUN {
+            assert!(!key.contains("SHRINK"), "{key}");
+        }
+    }
 
     /// libtest's own count of the tests it started, and none when it ran nothing.
     #[test]
