@@ -23,6 +23,7 @@ use serde_json::Value;
 use crate::config::{Configuring, Rule};
 use crate::failure::{Code, Failure};
 use crate::gate::Names;
+use crate::guard::{Tally, CATCHERS};
 use crate::limits::Limits;
 use crate::parts::{Building, Built, Outcome, Switches, Test, TestRunner};
 use crate::progress::{Progressing, Step};
@@ -713,8 +714,13 @@ fn run_from<E: Running>(
     progress(Progress::Ran { took: mutants_took });
     // Each catch checked on the code as it is, once the mutants have run: the checking phase.
     let checking_started = Instant::now();
-    progress(Progress::Checking { done: 0, total: 0 });
+    progress(Progress::Checking {
+        doing: crate::guard::CATCHERS,
+        done: 0,
+        total: 0,
+    });
     let runs = BuildRuns {
+        progress,
         suite: &suite,
         suggester: suggester.as_ref(),
         found: &found,
@@ -2361,6 +2367,7 @@ fn repeated(
 /// The false-catch guard's runs ([`crate::guard`]), on the run's build and the tests the coverage
 /// pass kept.
 struct BuildRuns<'a, E: Running> {
+    progress: &'a (dyn Fn(Progress<E>) + Sync),
     suite: &'a Suite<'a, E>,
     found: &'a Crate<E>,
     /// What looks for a test to suggest for a mutant the reruns find missed.
@@ -2407,8 +2414,19 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
 
     /// Each on its own, on the run's workers: an edition whose every run is a process of its own
     /// (Xcode's) took minutes to run a few dozen catching tests one after another.
+    fn checking(&self, doing: &'static str, done: usize, total: usize) {
+        (self.progress)(Progress::Checking { doing, done, total });
+    }
+
     fn failing_alone(&self, tests: &[String]) -> BTreeSet<String> {
-        let failing = parallel(tests, self.workers, |test| self.fails_alone(test));
+        let tally = Tally::start(CATCHERS, tests.len(), |doing, done, total| {
+            self.checking(doing, done, total)
+        });
+        let failing = parallel(tests, self.workers, |test| {
+            let fails = self.fails_alone(test);
+            tally.one_done();
+            fails
+        });
         tests
             .iter()
             .zip(failing)
@@ -2422,6 +2440,7 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
         results: &[MutantResult],
         indexes: &[usize],
         left_out: &BTreeSet<String>,
+        doing: &'static str,
     ) -> Vec<MutantResult> {
         let (tests, reach): (Vec<Test>, Vec<Reach>) = self
             .suite
@@ -2438,9 +2457,14 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
             shrink: false,
             ..*self.suite
         };
+        let tally = Tally::start(doing, mutants.len(), |doing, done, total| {
+            self.checking(doing, done, total)
+        });
         parallel(&mutants, self.workers, |&mutant| {
             let again = result(self.found, mutant, self.first[mutant], &suite);
-            with_suggestion(self.suggester, again)
+            let again = with_suggestion(self.suggester, again);
+            tally.one_done();
+            again
         })
     }
 }

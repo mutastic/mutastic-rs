@@ -26,8 +26,12 @@ pub enum Phase {
     Coverage { done: usize, total: usize },
     /// The mutants, counted in [`Counts`].
     Mutants,
-    /// Looking for a test that catches each missed mutant.
-    Checking { done: usize, total: usize },
+    /// After the mutants: `doing`, `done` of `total`, or both 0 when it isn't counted.
+    Checking {
+        doing: &'static str,
+        done: usize,
+        total: usize,
+    },
     /// Between phases, or after the last: nothing live.
     Idle,
 }
@@ -208,9 +212,11 @@ fn status(view: &View, columns: usize, frame: usize, style: Style) -> Option<Str
             )
         }
         Phase::Mutants => mutants(view, &lead("mutants"), columns, style),
-        Phase::Checking { done, total } => format!(
-            "{}{total} missed · looking for a test that would catch each, {done}/{total} · {clock}",
-            lead("checking")
+        Phase::Checking { doing, done, total } => format!(
+            "{}{} missed · {doing}{} · {clock}",
+            lead("checking"),
+            view.counts.missed,
+            counted(*done, *total)
         ),
         Phase::Idle => return None,
     };
@@ -343,9 +349,11 @@ pub fn heartbeat_line(view: &View) -> Option<String> {
                 fates(counts, plain, 0)
             )
         }
-        Phase::Checking { done, total } => format!(
-            "{}{total} missed · {done}/{total} · {clock}",
-            word("checking")
+        Phase::Checking { doing, done, total } => format!(
+            "{}{} missed · {doing}{} · {clock}",
+            word("checking"),
+            view.counts.missed,
+            counted(*done, *total)
         ),
         Phase::Idle => return None,
     })
@@ -434,11 +442,22 @@ pub fn dump(view: &View, held: &[Option<Held>], style: Style) -> Vec<String> {
             }
             lines
         }
-        Phase::Checking { done, total } => vec![heading(format!(
-            "suggestions for {} at {at} · {done} done",
-            count(*total, "missed mutant")
-        ))],
+        Phase::Checking { doing, done, total } => {
+            vec![heading(format!(
+                "{doing} at {at}{}",
+                counted(*done, *total)
+            ))]
+        }
         Phase::Idle => Vec::new(),
+    }
+}
+
+/// `, 18/52`: how far a counted step after the mutants is; nothing for one that isn't counted.
+fn counted(done: usize, total: usize) -> String {
+    if total == 0 {
+        String::new()
+    } else {
+        format!(", {done}/{total}")
     }
 }
 

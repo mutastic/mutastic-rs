@@ -206,12 +206,27 @@ mod frames {
         assert_eq!(
             at(
                 &Phase::Checking {
+                    doing: mutastic_core::guard::AGAIN,
                     done: 18,
                     total: 52
                 },
                 38
             ),
-            ["⠴ checking  52 missed · looking for a test that would catch each, 18/52 · 38s"]
+            [
+                "⠴ checking  41 missed · running again what each test that fails on its own \
+                 reached, 18/52 · 38s"
+            ]
+        );
+        assert_eq!(
+            at(
+                &Phase::Checking {
+                    doing: mutastic_core::guard::CATCHERS,
+                    done: 0,
+                    total: 0
+                },
+                38
+            ),
+            ["⠴ checking  41 missed · running each catching test on the unmutated code · 38s"]
         );
         assert!(at(&Phase::Idle, 3).is_empty());
     }
@@ -297,12 +312,14 @@ mod frames {
         assert_eq!(
             beat(
                 &Phase::Checking {
+                    doing: mutastic_core::guard::AGAIN,
                     done: 18,
                     total: 52
                 },
                 30
             ),
-            "checking  52 missed · 18/52 · 30s"
+            "checking  41 missed · running again what each test that fails on its own reached, \
+             18/52 · 30s"
         );
         assert_eq!(heartbeat_line(&view(&Phase::Idle, &counts, &none, 1)), None);
     }

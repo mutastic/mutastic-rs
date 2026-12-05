@@ -54,7 +54,7 @@ spinner (`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`, one frame per redraw) and the phase w
    7 [00:02:31] SLOW  src/testrun.rs:114 spawn() call removed
    8 idle
      … and 4 more running · t for what’s running
-⠋ checking  52 missed · looking for a test that would catch each, 18/52 · 38s
+⠋ checking  41 missed · running again what each test that fails on its own reached, 18/52 · 38s
 ```
 
 The spinner is green (`ESC[32m`), the phase word bold (`ESC[1m`, its padding not), the `└` line
@@ -168,7 +168,7 @@ reading   the Cargo package · 30s
 building  cargo check, round 1 · 31 crates · 30s
 coverage  [18/181 tests] · 1m00s
 mutants   [312/5525] 4% · ✓ 290 caught · ✗ 3 missed · ○ 214 not covered · ⏱ 0 timed out · 4m30s · ~21m left
-checking  52 missed · 18/52 · 30s
+checking  41 missed · running again what each test that fails on its own reached, 18/52 · 30s
 ```
 
 Phase lines and file lines print as on a terminal, plain. So the longest a log can go without a
