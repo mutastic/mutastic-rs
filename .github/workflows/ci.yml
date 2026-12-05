@@ -1,6 +1,7 @@
 # The build on every push, pull request and merge queue entry: format, clippy with every warning an
-# error, and the tests, which run mutastic on the fixtures, on Linux, macOS and Windows; and a build
-# on the oldest toolchain `rust-version` names. Actions are pinned to a commit: a tag can be moved.
+# error, and the tests, which run mutastic on the fixtures, on Linux, macOS and Windows; a build on
+# the oldest toolchain `rust-version` names; and the crates a release publishes, packaged. Actions
+# are pinned to a commit: a tag can be moved.
 #
 # On a pull request that changes nothing the build or the tests read (the changelog's entries, the
 # issue and pull request templates, the citation, workflows other than this one, the hooks), the
@@ -157,3 +158,17 @@ jobs:
         with:
           tool: just@1.59.0
       - run: just msrv
+
+  # What a release publishes to crates.io, packaged and built from each package alone, as
+  # `cargo install cargo-mutastic` builds it: a file outside a crate's directory, or a workspace
+  # dependency without its version, fails here rather than in the release's publish job.
+  crates:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sh .github/crates-publish.sh --dry-run

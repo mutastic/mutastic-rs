@@ -240,9 +240,10 @@ just merge 59 body.txt --wait   # and wait for it to land on main
 
 A release is a version tag, `v<version>`, matching the version in `Cargo.toml`: the release
 workflow builds mutastic for each target from it as a draft, and publishes it once approved. See
-[How a release is laid out](docs/install.md#how-a-release-is-laid-out). Nothing is on crates.io
-yet: the crate names `mutastic`, `cargo-mutastic` and `mutastic-rs` are reserved there, and every
-crate here is `publish = false`.
+[How a release is laid out](docs/install.md#how-a-release-is-laid-out). The same approved job
+publishes `cargo-mutastic`, the crates it depends on and the `mutastic` pointer to crates.io
+([RELEASING.md](RELEASING.md#cratesio)). If you edit a page in `docs/operators/`, copy it into the
+crate too: `MUTASTIC_DOCS_WRITE=1 cargo test --test operator_pages`.
 
 ## Licence
 

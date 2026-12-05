@@ -11,15 +11,16 @@ readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true
-publish = false
+# On crates.io, for `cargo install cargo-mutastic`: the code alone, as the tests need the workspace.
+include = ["src/**/*"]
 
 # Never `mutastic`, nor anything that knows a language: no Cargo, no rustc, no Rust parser. Another
 # edition, mutastic-swift first, depends on this crate by a git tag of mutastic-rs, so what it
-# holds is the editions' shared behaviour. `mutastic`'s `tests/layers.rs` holds it to that.
+# holds is the editions' shared behaviour. It's on crates.io only as `cargo-mutastic` needs it. `mutastic`'s `tests/layers.rs` holds it to that.
 [dependencies]
 # The output kit: the one name close to a mistyped one.
-tastic-cli = { path = "../tastic-cli" }
-tastic-output = { path = "../tastic-output" }
+tastic-cli.workspace = true
+tastic-output.workspace = true
 # Mutant ids, a SHA-256 over what the mutant is, and the hashes the run records keep.
 sha2 = "0.10"
 # The share of a split run, as `run-started` gives it.

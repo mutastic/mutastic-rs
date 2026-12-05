@@ -286,7 +286,9 @@ fn the_kit_knows_nothing_of_mutastic() {
         if line.starts_with('[') {
             table = line.to_string();
         } else if table.ends_with("dependencies]")
-            && (line.starts_with("mutastic") || line.contains("path"))
+            // The workspace's crates are `mutastic*` and `tastic-*`, taken by path or, as the
+            // others take them, from `[workspace.dependencies]`.
+            && (line.starts_with("mutastic") || line.starts_with("tastic") || line.contains("path"))
         {
             tables.push(format!("{table} {line}"));
         }

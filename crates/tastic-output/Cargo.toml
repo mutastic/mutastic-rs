@@ -11,7 +11,8 @@ readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true
-publish = false
+# On crates.io, for `cargo install cargo-mutastic`: the code alone, as the tests need the workspace.
+include = ["src/**/*"]
 
 # Never `mutastic`, nor another of the workspace's crates: the kit is what a sibling tool shares,
 # so it knows no mutants, cards or scores. `mutastic`'s `tests/layers.rs` holds it to that.

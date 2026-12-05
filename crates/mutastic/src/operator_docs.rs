@@ -62,18 +62,19 @@ pub fn url(operator: &str) -> Option<String> {
     Some(format!("{DOCS}operators/{family}/#{name}"))
 }
 
-/// Each family's page, as the binary was built with it.
+/// Each family's page, as the binary was built with it: `docs/operators/<family>.md`, from the
+/// crate's own copy, as a published crate can't reach the docs (`tests/operator_pages.rs`).
 fn page(family: &str) -> Option<&'static str> {
     Some(match family {
-        "conditions" => include_str!("../../../docs/operators/conditions.md"),
-        "arithmetic" => include_str!("../../../docs/operators/arithmetic.md"),
-        "returns" => include_str!("../../../docs/operators/returns.md"),
-        "calls" => include_str!("../../../docs/operators/calls.md"),
-        "arguments" => include_str!("../../../docs/operators/arguments.md"),
-        "library" => include_str!("../../../docs/operators/library.md"),
-        "iterators" => include_str!("../../../docs/operators/iterators.md"),
-        "options" => include_str!("../../../docs/operators/options.md"),
-        "control" => include_str!("../../../docs/operators/control.md"),
+        "conditions" => include_str!("../operators/conditions.md"),
+        "arithmetic" => include_str!("../operators/arithmetic.md"),
+        "returns" => include_str!("../operators/returns.md"),
+        "calls" => include_str!("../operators/calls.md"),
+        "arguments" => include_str!("../operators/arguments.md"),
+        "library" => include_str!("../operators/library.md"),
+        "iterators" => include_str!("../operators/iterators.md"),
+        "options" => include_str!("../operators/options.md"),
+        "control" => include_str!("../operators/control.md"),
         _ => return None,
     })
 }

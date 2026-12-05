@@ -77,7 +77,17 @@ mutastic: mb2f8ae57 is caught by tests::discount_at_the_total_edge
 
 ## Install
 
-On macOS or Linux, the installer puts the latest
+With Cargo, from crates.io, where mutastic is `cargo-mutastic`:
+
+```sh
+cargo binstall cargo-mutastic          # a release's build, with cargo-binstall
+cargo install cargo-mutastic --locked  # or built from source
+```
+
+That installs `mutastic`, and `cargo-mutastic`, which Cargo runs as `cargo mutastic`. They do the
+same thing. The `mutastic` crate only points to `cargo-mutastic`.
+
+Without Cargo, on macOS or Linux, the installer puts the latest
 [release](https://github.com/mutastic/mutastic-rs/releases) in `~/.local/bin`:
 
 ```sh
@@ -91,11 +101,8 @@ that to your user `Path`:
 irm https://mutastic.io/install.ps1 | iex
 ```
 
-That installs `mutastic`, and `cargo-mutastic`, which Cargo runs as `cargo mutastic`. They do the
-same thing. Scoop and cargo-binstall install it too.
-
-It isn't on crates.io yet. Elsewhere, or to work on mutastic, build it yourself: you need a stable
-Rust toolchain and nothing else, and `rust-version` in [Cargo.toml](Cargo.toml) is the oldest that
+Scoop installs it too. To work on mutastic, build it from a clone: you need a stable Rust
+toolchain and nothing else, and `rust-version` in [Cargo.toml](Cargo.toml) is the oldest that
 builds it.
 
 ```sh
@@ -149,8 +156,8 @@ The operators and their names, the cards' words and the
 package's own tests, and leaves unsafe code alone unless asked. Some of the Java edition's commands
 and options aren't here yet: [Differences from the Java edition](docs/differences-from-java.md#not-in-the-rust-edition-yet)
 says which. What stays the same from one release to the next is on the
-[Compatibility](docs/reference/compatibility.md) page. Releases are on GitHub; nothing is published
-to crates.io yet, where the names are reserved.
+[Compatibility](docs/reference/compatibility.md) page. Releases are on GitHub, and on crates.io as
+`cargo-mutastic`.
 
 ## Contributing
 

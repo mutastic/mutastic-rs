@@ -9,9 +9,50 @@ A Maven or Gradle project needs a JDK 25 or later installed for the Java edition
 one itself, so `JAVA_HOME` stays at the JDK your build uses: see [The Java
 edition](editions.md#the-java-edition).
 
+## With Cargo
+
+For Rust, mutastic is the `cargo-mutastic` crate, the name Cargo subcommands go by. With
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall), it's a release's build for your
+machine, in seconds and with no Rust toolchain to match:
+
+```sh
+cargo binstall cargo-mutastic
+```
+
+Or Cargo builds it from source:
+
+```sh
+cargo install cargo-mutastic --locked
+```
+
+Either installs two commands into Cargo's `bin` directory, `mutastic` and `cargo-mutastic`, which
+Cargo runs as `cargo mutastic`. They do the same thing. Run the same line again to update.
+
+Building it needs Rust 1.91 or later, the `rust-version` mutastic's parser sets, and a few minutes.
+`--locked` builds it with the dependencies its release was built and tested with; without it,
+Cargo takes the newest each allows, which may need a newer Rust. Where a release has no build for
+your machine, `cargo binstall` builds it the same way.
+
+The `mutastic` crate isn't the tool: it only says to install `cargo-mutastic`. If `cargo install
+mutastic` put a `mutastic` in Cargo's `bin` directory, `cargo uninstall mutastic` first.
+
+### In GitHub Actions
+
+[`taiki-e/install-action`](https://github.com/taiki-e/install-action) installs it with
+cargo-binstall, from a release's build:
+
+```yaml
+- uses: taiki-e/install-action@v2
+  with:
+    tool: cargo-mutastic
+```
+
+`tool: cargo-mutastic@1.5.1` pins a release. Then `cargo mutastic run` or `mutastic run`, as
+anywhere else.
+
 ## With the installer
 
-On macOS or Linux:
+Without Cargo, or for a Maven or Gradle project, on macOS or Linux:
 
 ```sh
 curl -fsSL https://mutastic.io/install.sh | sh
@@ -80,17 +121,6 @@ scoop install `
   https://github.com/mutastic/mutastic-rs/releases/latest/download/mutastic.json
 ```
 
-## With cargo-binstall
-
-[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) installs a release's build, on any
-platform with one, instead of compiling it:
-
-```sh
-cargo binstall --git https://github.com/mutastic/mutastic-rs mutastic
-```
-
-That installs the same two commands into Cargo's `bin` directory.
-
 ## Check it
 
 `mutastic --version` says which version you have, and each edition's. Before the Java edition is
@@ -109,8 +139,7 @@ finds.
 
 ## From source
 
-On a platform without a release, or to work on mutastic itself, build it with a Rust toolchain.
-Stable is fine:
+To work on mutastic itself, build it from a clone with a Rust toolchain. Stable is fine:
 
 ```sh
 git clone https://github.com/mutastic/mutastic-rs.git
@@ -140,4 +169,5 @@ mutastic.json
 Each archive holds one directory, `mutastic-<version>-<os>-<arch>/`, with `mutastic` and
 `cargo-mutastic` (`.exe` on Windows), the licence and the README. The Windows builds need nothing
 else installed. The release workflow builds them from the tag, and installs the Windows builds with
-both installers on Windows before the release is drafted.
+both installers on Windows before the release is drafted. Every release is on crates.io too, as
+`cargo-mutastic`, whose `[package.metadata.binstall]` names these archives.

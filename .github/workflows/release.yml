@@ -16,6 +16,9 @@
 # with cargo-auditable on one pinned toolchain, and the release carries a CycloneDX SBOM. Every asset
 # of a release, and the SBOM as what its archives are made of, is attested. Linux builds are static
 # (musl), and Windows builds link the C runtime statically, so nothing else needs installing.
+# Once the release is published, the same approved job publishes the crates to crates.io:
+# `cargo-mutastic`, the four workspace crates it depends on, and the `mutastic` pointer
+# (.github/crates-publish.sh), each skipped when crates.io has its version already.
 # Actions are pinned to a commit: a tag can be moved. Nothing is built until the Java edition this
 # release runs, the newest X.Y.*, is published: a Rust X.Y.Z tagged before it fails in a minute,
 # and the publish job checks it again before publishing.
@@ -99,7 +102,7 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - run: cargo auditable build --release --locked -p mutastic --target ${{ matrix.target }}
+      - run: cargo auditable build --release --locked -p cargo-mutastic --target ${{ matrix.target }}
         env:
           # Windows: the C runtime in the executable, so it runs without the Visual C++
           # redistributable installed.
@@ -166,7 +169,8 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           cargo install cargo-cyclonedx --version 0.5.10 --locked
           cargo cyclonedx --manifest-path crates/mutastic/Cargo.toml --format json
-          mv crates/mutastic/mutastic.cdx.json "archives/mutastic-$version.cdx.json"
+          # Named for the package, cargo-mutastic.
+          mv crates/mutastic/*.cdx.json "archives/mutastic-$version.cdx.json"
           echo "path=archives/mutastic-$version.cdx.json" >> "$GITHUB_OUTPUT"
       # On a tag, GitHub's signed record of where each asset was built: this workflow, at the tag's
       # commit, so a download can be checked against more than a SHA256SUMS made beside it
@@ -405,11 +409,13 @@ jobs:
   # reviewer, who reads the draft job's summary first. Then .github/release-publish.sh checks again
   # that the Java edition is published with its CLI, publishes the draft as the latest release and
   # starts release-verify.yml. Without a required reviewer, it refuses and the draft stays one.
+  # Then .github/crates-publish.sh publishes the crates, in the same job so one approval covers
+  # both; the environment's only secret, CARGO_REGISTRY_TOKEN, is read by that step alone.
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: draft
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     environment: release
     permissions:
       contents: write
@@ -417,15 +423,31 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 16 Oct 2026
         with:
-          sparse-checkout: |
-            .github/release-publish.sh
-            Cargo.toml
-            scripts/java-paired.sh
-          sparse-checkout-cone-mode: false
+          toolchain: ${{ env.RELEASE_TOOLCHAIN }}
+      # Every crate packaged and built from its package alone, as `cargo install` will build it,
+      # before anything is published, and without the token: building runs the dependencies' build
+      # scripts, which have no business near it. The upload below then builds nothing.
+      - name: Package the crates
+        run: sh .github/crates-publish.sh --dry-run
+      # A re-run, after crates.io failed, finds the release published by its first attempt, and goes
+      # on to crates.io. A first attempt always runs release-publish.sh, which refuses a release
+      # that isn't a draft.
       - name: Publish the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-          sh .github/release-publish.sh "$GITHUB_REF_NAME" "$version"
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] &&
+            [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false ]; then
+            echo "$GITHUB_REF_NAME was published by an earlier attempt: on to crates.io" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            sh .github/release-publish.sh "$GITHUB_REF_NAME" "$version"
+          fi
+      - name: Publish to crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh .github/crates-publish.sh "$version"

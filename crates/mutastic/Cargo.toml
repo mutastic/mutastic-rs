@@ -1,5 +1,8 @@
+# The `mutastic` command and `cargo mutastic`, published as `cargo-mutastic`, the name Cargo's own
+# subcommands go by: `cargo install cargo-mutastic` installs both. Its library keeps the name
+# `mutastic`, which the tests and fuzz targets use. The `mutastic` crate on crates.io is `pointer/`.
 [package]
-name = "mutastic"
+name = "cargo-mutastic"
 description = "Mutation testing for Rust: find the tests that run your code but don't check it"
 version.workspace = true
 edition.workspace = true
@@ -11,7 +14,11 @@ readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true
-publish = false
+# The code and the operators' pages `explain` quotes; not the tests, which need the workspace.
+include = ["src/**/*", "operators/*.md"]
+
+[lib]
+name = "mutastic"
 
 [[bin]]
 name = "mutastic"
@@ -23,15 +30,15 @@ path = "src/bin/cargo-mutastic.rs"
 
 [dependencies]
 # The terminal's width, its input mode and signals: the workspace's one crate with unsafe code.
-tastic-terminal = { path = "../tastic-terminal" }
+tastic-terminal.workspace = true
 # What every edition shares and no language's: errors and their codes, ids, ignores, the lines a
 # change touched, and amounts and times. It knows no Cargo, rustc or Rust parser.
-mutastic-core = { path = "../mutastic-core" }
+mutastic-core.workspace = true
 # The output kit: colour, glyphs, labels, escaping and the fence, close names, help's layout and
 # progress's bar. It knows nothing of mutastic's, for a sibling tool to share.
-tastic-output = { path = "../tastic-output" }
+tastic-output.workspace = true
 # The family's command line: which edition reads a directory.
-tastic-cli = { path = "../tastic-cli" }
+tastic-cli.workspace = true
 # rust-analyzer's parser: error-tolerant and lossless. Pinned, and moved forward on purpose,
 # because it ships about weekly as 0.0.x.
 ra_ap_syntax = "=0.0.331"
@@ -47,6 +54,9 @@ regex = "1"
 
 # Where cargo-binstall finds a release's build of `mutastic` and `cargo-mutastic`, as the release
 # workflow names them, by os and architecture: a `.tar.gz` on macOS and Linux, a `.zip` on Windows.
+# `cargo binstall cargo-mutastic` reads this from crates.io, as `taiki-e/install-action` does. It
+# can't check a download against the release's SHA256SUMS: binstall checks only minisign
+# signatures, which the release doesn't make. On Linux it takes the musl build for a gnu host too.
 [package.metadata.binstall]
 pkg-fmt = "tgz"
 

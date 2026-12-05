@@ -73,9 +73,14 @@ was=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 git switch --quiet -c "$branch"
 
 echo "release-prepare: the version, $was to $version, in Cargo.toml and Cargo.lock"
-awk -v version="$version" '
-  /^\[/ { in_package = ($0 == "[workspace.package]") }
+# The workspace's version, and the exact versions its crates depend on one another by, which
+# crates.io takes them at.
+awk -v version="$version" -v was="$was" '
+  /^\[/ { in_package = ($0 == "[workspace.package]"); in_deps = ($0 == "[workspace.dependencies]") }
   in_package && !done && /^version = "/ { $0 = "version = \"" version "\""; done = 1 }
+  in_deps && (at = index($0, "version = \"=" was "\"")) {
+    $0 = substr($0, 1, at - 1) "version = \"=" version "\"" substr($0, at + length("version = \"=" was "\""))
+  }
   { print }
 ' Cargo.toml > "$tmp/Cargo.toml"
 cat "$tmp/Cargo.toml" > Cargo.toml

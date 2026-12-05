@@ -5,10 +5,11 @@ members = [
     "crates/tastic-output",
     "crates/tastic-cli",
     "crates/mutastic-core",
-    "crates/cargo-mutastic",
     "crates/mutastic-rs",
 ]
-exclude = ["fixtures"]
+# `pointer/` is the `mutastic` crate on crates.io, a workspace of its own: its `mutastic` binary
+# would collide with the real one in this workspace's `target/`.
+exclude = ["fixtures", "pointer"]
 resolver = "2"
 
 [workspace.package]
@@ -24,6 +25,17 @@ categories = ["development-tools::testing", "development-tools::cargo-plugins", 
 # The oldest toolchain that builds mutastic, set by its parser's (ra_ap_syntax). CI builds on it.
 # The crates mutastic tests build with their own toolchain, not this one.
 rust-version = "1.91"
+
+# The workspace's crates as they depend on one another, each by path here and by its exact version
+# on crates.io, where `cargo-mutastic` is published with the four it needs (RELEASING.md,
+# crates.io). Exact, so `cargo install cargo-mutastic` without `--locked` still takes the core and
+# kit of its own release, never a newer one. `scripts/release-prepare.sh` moves them with the
+# version above.
+[workspace.dependencies]
+tastic-terminal = { path = "crates/tastic-terminal", version = "=1.5.0" }
+tastic-output = { path = "crates/tastic-output", version = "=1.5.0" }
+tastic-cli = { path = "crates/tastic-cli", version = "=1.5.0" }
+mutastic-core = { path = "crates/mutastic-core", version = "=1.5.0" }
 
 [workspace.lints.rust]
 # Forbidden, not denied: an `#[allow]` further down can't switch it back on. Only

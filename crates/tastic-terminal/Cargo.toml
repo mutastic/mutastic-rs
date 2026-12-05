@@ -11,7 +11,8 @@ readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true
-publish = false
+# On crates.io, for `cargo install cargo-mutastic`: the code alone, as the tests need the workspace.
+include = ["src/**/*"]
 
 # No dependencies: mutastic calls the C library directly rather than take one for a handful of
 # calls. libc and windows-sys are only the tests', which hold each struct and constant declared

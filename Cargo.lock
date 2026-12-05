@@ -104,6 +104,17 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 [[package]]
 name = "cargo-mutastic"
 version = "1.5.0"
+dependencies = [
+ "jsonschema",
+ "mutastic-core",
+ "ra_ap_syntax",
+ "regex",
+ "serde_json",
+ "sha2",
+ "tastic-cli",
+ "tastic-output",
+ "tastic-terminal",
+]
 
 [[package]]
 name = "cfg-if"
@@ -522,21 +533,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "536bfad37a309d62069485248eeaba1e8d9853aaf951caaeaed0585a95346f08"
 dependencies = [
  "windows-sys",
-]
-
-[[package]]
-name = "mutastic"
-version = "1.5.0"
-dependencies = [
- "jsonschema",
- "mutastic-core",
- "ra_ap_syntax",
- "regex",
- "serde_json",
- "sha2",
- "tastic-cli",
- "tastic-output",
- "tastic-terminal",
 ]
 
 [[package]]
