@@ -16,6 +16,9 @@ use crate::guard::{Guarded, Runs};
 use crate::run::MutantResult;
 use crate::watch::History;
 
+/// What progress calls running again what a likely flaky test reached, as it goes.
+const LIKELY: &str = "running again what each likely flaky test reached";
+
 pub use crate::run::{LikelyFlaky, Reason};
 
 /// Names the tests the run can't trust and runs again, in place in `results`, what each reached;
@@ -79,7 +82,7 @@ pub fn check(
             results,
             &to_drop,
             &left_out,
-            runs,
+            (runs, LIKELY),
             &mut guarded.first,
             &|revised, test| revised.flaky_catch_by = Some(test.to_string()),
         );
@@ -166,6 +169,7 @@ mod tests {
             results: &[MutantResult],
             indexes: &[usize],
             left_out: &BTreeSet<String>,
+            _: &'static str,
         ) -> Vec<MutantResult> {
             indexes
                 .iter()

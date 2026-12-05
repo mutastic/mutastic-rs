@@ -15,10 +15,45 @@
 //! sets up and the coverage pass happened to give it.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use crate::run::MutantResult;
 use crate::status::Status;
+
+/// What progress calls checking each catching test, as it goes.
+pub const CATCHERS: &str = "running each catching test on the unmutated code";
+
+/// What progress calls running again what a test that fails on its own reached: a step of its own,
+/// counted, as it can take hours where checking the tests took minutes.
+pub const AGAIN: &str = "running again what each test that fails on its own reached";
+
+/// A step after the mutants, counted for progress as each of its `total` is done, from any thread:
+/// `0/total` when it starts, and `total/total` with the last.
+pub struct Tally<F: Fn(&'static str, usize, usize)> {
+    doing: &'static str,
+    total: usize,
+    done: AtomicUsize,
+    report: F,
+}
+
+impl<F: Fn(&'static str, usize, usize)> Tally<F> {
+    pub fn start(doing: &'static str, total: usize, report: F) -> Self {
+        report(doing, 0, total);
+        Tally {
+            doing,
+            total,
+            done: AtomicUsize::new(0),
+            report,
+        }
+    }
+
+    /// One more is done.
+    pub fn one_done(&self) {
+        let done = self.done.fetch_add(1, Ordering::Relaxed) + 1;
+        (self.report)(self.doing, done, self.total);
+    }
+}
 
 /// What checking the catches found.
 #[derive(Debug, Default)]
@@ -44,22 +79,33 @@ pub trait Runs {
     /// Whether `test` fails on its own on the code as it is. Running out of time isn't evidence
     /// that it does, as load can do that, and nor is a process that couldn't start.
     fn fails_alone(&self, test: &str) -> bool;
+    /// Where a step after the mutants is, for progress: `doing`, `done` of `total`.
+    fn checking(&self, _doing: &'static str, _done: usize, _total: usize) {}
     /// Of `tests`, those that fail on their own, as [`Runs::fails_alone`] says of each: one after
-    /// another unless the runs can go side by side.
+    /// another unless the runs can go side by side. Progress counts them as [`CATCHERS`].
     fn failing_alone(&self, tests: &[String]) -> BTreeSet<String> {
+        let tally = Tally::start(CATCHERS, tests.len(), |doing, done, total| {
+            self.checking(doing, done, total)
+        });
         tests
             .iter()
-            .filter(|test| self.fails_alone(test))
+            .filter(|test| {
+                let fails = self.fails_alone(test);
+                tally.one_done();
+                fails
+            })
             .cloned()
             .collect()
     }
     /// The mutants at `indexes` of `results` run again with the tests in `left_out` left out of
-    /// coverage, so none of them runs again: their new results, in the same order.
+    /// coverage, so none of them runs again: their new results, in the same order. Progress counts
+    /// them as `doing`.
     fn run_again(
         &self,
         results: &[MutantResult],
         indexes: &[usize],
         left_out: &BTreeSet<String>,
+        doing: &'static str,
     ) -> Vec<MutantResult>;
 }
 
@@ -84,7 +130,7 @@ pub fn check(results: &mut [MutantResult], runs: &impl Runs) -> Guarded {
             results,
             &failing,
             &guarded.left_out,
-            runs,
+            (runs, AGAIN),
             &mut guarded.first,
             &|revised, test| revised.false_catch_by = Some(test.to_string()),
         );
@@ -119,12 +165,12 @@ fn unchecked(
 /// Each mutant one of `failing` reached, run again without the tests `left_out`, in place in
 /// `results`; its first result kept in `first`. A result one of `failing` had caught is `marked`
 /// with that test. The mutants run again, by their index in `results`, under each of `failing`
-/// that reached them.
+/// that reached them. Progress counts them as `doing`.
 pub(crate) fn run_again_without(
     results: &mut [MutantResult],
     failing: &BTreeSet<String>,
     left_out: &BTreeSet<String>,
-    runs: &impl Runs,
+    (runs, doing): (&impl Runs, &'static str),
     first: &mut BTreeMap<usize, MutantResult>,
     marked: &dyn Fn(&mut MutantResult, &str),
 ) -> BTreeMap<String, BTreeSet<usize>> {
@@ -141,7 +187,7 @@ pub(crate) fn run_again_without(
             rerun.entry(test.clone()).or_default().insert(index);
         }
     }
-    let again = runs.run_again(results, &reached, left_out);
+    let again = runs.run_again(results, &reached, left_out, doing);
     for (index, mut revised) in reached.into_iter().zip(again) {
         let before = &results[index];
         revised.false_catch_by = before.false_catch_by.clone();
@@ -186,6 +232,8 @@ mod tests {
         fail_alone: BTreeSet<&'static str>,
         catches: BTreeSet<&'static str>,
         checked: RefCell<Vec<String>>,
+        /// What progress was told, `doing done/total`, and each run again, `doing: mutants`.
+        steps: RefCell<Vec<String>>,
     }
 
     impl Runs for Fake {
@@ -198,12 +246,22 @@ mod tests {
             self.fail_alone.contains(test)
         }
 
+        fn checking(&self, doing: &'static str, done: usize, total: usize) {
+            self.steps
+                .borrow_mut()
+                .push(format!("{doing} {done}/{total}"));
+        }
+
         fn run_again(
             &self,
             results: &[MutantResult],
             indexes: &[usize],
             left_out: &BTreeSet<String>,
+            doing: &'static str,
         ) -> Vec<MutantResult> {
+            self.steps
+                .borrow_mut()
+                .push(format!("{doing}: {}", indexes.len()));
             indexes
                 .iter()
                 .map(|&index| {
@@ -266,7 +324,46 @@ mod tests {
             fail_alone: fail_alone.iter().copied().collect(),
             catches: catches.iter().copied().collect(),
             checked: RefCell::new(Vec::new()),
+            steps: RefCell::new(Vec::new()),
         }
+    }
+
+    /// Progress counts the catching tests as they're checked, from none to all, and what runs again
+    /// is a step of its own, which the engine counts as each mutant runs.
+    #[test]
+    fn progress_counts_the_catchers_and_names_what_runs_again() {
+        let mut results = vec![
+            result(0, Status::Killed, &["broken"], Some("broken")),
+            result(1, Status::Survived, &["broken"], None),
+        ];
+        let runs = fake(&["broken"], &[]);
+        check(&mut results, &runs);
+        assert_eq!(
+            *runs.steps.borrow(),
+            [
+                format!("{CATCHERS} 0/1"),
+                format!("{CATCHERS} 1/1"),
+                format!("{AGAIN}: 2"),
+            ]
+        );
+    }
+
+    /// From any thread, each one done moves the count on, and the last ends it on its total.
+    #[test]
+    fn a_tally_starts_at_none_and_ends_on_its_total() {
+        let told = std::sync::Mutex::new(Vec::new());
+        let tally = Tally::start(AGAIN, 3, |_, done, total| {
+            told.lock().unwrap().push((done, total))
+        });
+        std::thread::scope(|threads| {
+            for _ in 0..3 {
+                threads.spawn(|| tally.one_done());
+            }
+        });
+        let mut told = told.into_inner().unwrap();
+        assert_eq!(told.remove(0), (0, 3));
+        told.sort();
+        assert_eq!(told, [(1, 3), (2, 3), (3, 3)]);
     }
 
     /// When every catch holds, each catching test runs once, fastest first, and nothing changes.

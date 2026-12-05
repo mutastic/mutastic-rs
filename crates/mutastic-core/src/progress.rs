@@ -156,9 +156,13 @@ pub enum Step<'a, X: Extension> {
     },
     /// Every mutant has its result.
     Ran { took: Duration },
-    /// Every mutant has its result, and each catch is checked on the code as it is: `done` of
-    /// `total`, when it's counted.
-    Checking { done: usize, total: usize },
+    /// Every mutant has its result, and what comes after them is under way: `doing`, with `done`
+    /// of its `total` done, or both 0 for a step that isn't counted.
+    Checking {
+        doing: &'static str,
+        done: usize,
+        total: usize,
+    },
     /// The check is over: of the `missed` mutants, a test to suggest was found for `found`.
     Checked {
         missed: usize,
@@ -766,12 +770,12 @@ impl<E: Progressing> Inner<E> {
                 let line = frames::ran_line(&state.counts, took, self.style);
                 self.write(state, &line);
             }
-            Step::Checking { done, total } => {
+            Step::Checking { doing, done, total } => {
                 if !matches!(state.phase, Phase::Checking { .. }) {
                     state.since = Instant::now();
                     self.phase_event(state, Some("checking"));
                 }
-                state.phase = Phase::Checking { done, total };
+                state.phase = Phase::Checking { doing, done, total };
             }
             Step::Checked {
                 missed,
@@ -843,7 +847,7 @@ impl<E: Progressing> Inner<E> {
                 event["round"] = (*round).into();
                 event["crates"] = (*units).into();
             }
-            Phase::Coverage { done, total } | Phase::Checking { done, total } if *total > 0 => {
+            Phase::Coverage { done, total } | Phase::Checking { done, total, .. } if *total > 0 => {
                 event["done"] = (*done).into();
                 event["total"] = (*total).into();
             }
