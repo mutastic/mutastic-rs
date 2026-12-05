@@ -178,9 +178,9 @@ Xcode. The Rust edition's run goes through them: `workspace` reads the package (
 for `Rust`), `sites::Sites` finds its mutants with unsafe code treated as asked, `compile::Build`
 builds them with the recorders and probes a run asks for, its `Built`'s `ext` the profile Cargo
 built with and the probes that compiled, and `testrun` lists and runs libtest's binaries
-(`TestRunner` for `Rust`), a live switch being `MUTASTIC_ACTIVE` with the property tests' settings
-for a mutant's run, and a recording one `MUTASTIC_COVERAGE`. What only Rust's run does besides,
-the suggested tests' probes and a property's shrinking, calls `testrun::run` itself.
+(`TestRunner` for `Rust`), a live switch being `MUTASTIC_ACTIVE` alone, so property tests shrink as
+the person has them in every run, and a recording one `MUTASTIC_COVERAGE`. What only Rust's run
+does besides, the suggested tests' probes, calls `testrun::run` itself.
 
 The run itself is the core's too (`engine`), so every edition finds, builds, covers and runs
 each mutant the same way, and judges a catch alike. `engine::run` picks the mutants a run asks for
@@ -195,7 +195,7 @@ one at a time and uncaptured, the order of its test artifacts, the test running 
 exited, what a crash and a catch mean in its language, how its tests are listed on a card, its
 compiler's version, what its build keeps of what it compiled, its words for tests that fail without
 a mutant or reach nothing, and the tests it suggests. The Rust edition's is in `engine`, which names
-the core's run with `Rust`; its probes and a property's shrinking still call `testrun::run` itself.
+the core's run with `Rust`; its probes still call `testrun::run` itself.
 
 The commands' bodies are the core's too (`command`): `run`, with a share's events and
 `--from-shards`, the run's record and its comparison with the last (`record::of`), the watch of

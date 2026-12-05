@@ -76,15 +76,16 @@ table is written:
   `assert_eq!(subtract(a, b), difference, "subtract({a}, {b})")`, so the test's own output does.
 - **A proptest property draws the same cases every run,** as mutastic seeds it, so it catches a
   mutant in every run or in none. A card's `inputs seen` shows its smallest and largest few values,
-  and a caught mutant's card names the input that caught it, ``with `xs = [0]` ``, as
-  `mutant-finished`'s `caughtInput` does. quickcheck, arbtest and bolero seed themselves, and a run
+  and a caught mutant's card names the input that caught it, shrunk as you have proptest shrink
+  in every run, ``with `xs = [0]` ``, as `mutant-finished`'s `caughtInput` does. quickcheck, arbtest and bolero seed themselves, and a run
   of a package that uses them says so.
 - **A proptastic property draws the same inputs every run too.** mutastic finds proptastic in the
   package's `Cargo.lock`, depended on directly or through a crate that wraps it, and gives every
   test process `PROPTASTIC_SEED`, the run's seed as proptastic reads seeds, `0x0`, unless you set
   your own. proptastic's events, saved failures, corpus and colour are off, so a run writes none of
-  your files; a mutant's run stops at the first counterexample (`PROPTASTIC_SHRINK=false`), and the
-  card names it from proptastic's report, its stacked form too, ``with `xs = [0, 0]` ``.
+  your files; it shrinks as you have it, in every run, so a test that checks what a failure shrank
+  to judges the code, and the card names the counterexample from proptastic's report, its stacked
+  form too, ``with `xs = [0, 0]` ``.
 
 See [Tables of cases and property tests](../troubleshooting.md#tables-of-cases-and-property-tests).
 

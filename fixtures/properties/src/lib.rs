@@ -29,6 +29,11 @@ pub fn is_adult(age: u8) -> bool {
     age >= 18
 }
 
+/// Whether someone of `age` is a teenager: 13 to 19.
+pub fn is_teen(age: u8) -> bool {
+    age >= 13 && age <= 19
+}
+
 /// Twice `x`, widened so it can't overflow.
 pub fn double(x: u8) -> u16 {
     x as u16 * 2
@@ -60,6 +65,23 @@ mod props {
         #[test]
         fn adults_are_18_or_older(age in 0u8..60) {
             prop_assert_eq!(is_adult(age), age > 17);
+        }
+    }
+
+    /// A test of what proptest shrinks a failure to: the smallest age that breaks "no one is a
+    /// teenager" is 13. Only shrinking finds it, so with shrinking off this test fails whatever
+    /// the code does.
+    #[test]
+    fn the_youngest_teen_is_thirteen() {
+        use proptest::test_runner::{TestError, TestRunner};
+        let mut runner = TestRunner::default();
+        let result = runner.run(&(0u8..=99), |age| {
+            prop_assert!(!is_teen(age));
+            Ok(())
+        });
+        match result {
+            Err(TestError::Fail(_, age)) => assert_eq!(age, 13),
+            other => panic!("no teenager found: {other:?}"),
         }
     }
 }

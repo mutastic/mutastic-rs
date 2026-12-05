@@ -35,7 +35,7 @@ the code. See [Troubleshooting](troubleshooting.md#a-workspace).
   Java edition gives JUnit's display name, `[2] 2, 3, 5`, after the method. See [Tables of cases
   and property tests](troubleshooting.md#tables-of-cases-and-property-tests).
 - **Property tests** run seeded where the framework takes a seed from outside, proptest's
-  `PROPTEST_RNG_SEED`, with shrinking off on a mutant's run, and a catch names the input it failed
+  `PROPTEST_RNG_SEED`, shrinking as you have it in every run, and a catch names the input it failed
   on, `caughtInput` in the events and `mutation.json`, and `run-started`'s `propertyTests`. The
   Java edition doesn't have them yet. quickcheck, arbtest and bolero can't be seeded from outside,
   and a run says so. See [Tables of cases and property
