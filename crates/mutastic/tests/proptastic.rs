@@ -26,6 +26,11 @@ const EMPTY: &str = "ma076681c";
 const SORTED_EMPTY: &str = "mc8346ed7";
 /// `is_adult` returning `false`: every age from 18 fails.
 const NEVER_ADULT: &str = "m23fadaeb";
+/// `is_teen`'s `age >= 13` made `age > 13`: the youngest teen is 14.
+const FROM_14: &str = "mcd5941d2";
+/// `is_teen`'s `age <= 19` made `age < 19`: the youngest teen is still 13.
+const TO_18: &str = "mf2854d64";
+const YOUNGEST_TEEN: &str = "props::the_youngest_teen_is_thirteen";
 
 fn copy(label: &str) -> PathBuf {
     common::own_copy("proptastic", &format!("proptastic-{label}"))
@@ -120,9 +125,9 @@ fn value(mutant: &Value) -> String {
 }
 
 /// Two runs are one run, with proptastic found through the crate that wraps it, seeded from
-/// `0x0` (the stand-in refuses a bare number, so nothing would pass), and its first
-/// counterexample read, unshrunk, from the stacked form when it's wide. No run writes the
-/// person's files: no events, no saved failure, no corpus.
+/// `0x0` (the stand-in refuses a bare number, so nothing would pass), and its counterexample read
+/// as it shrank it, as the person has proptastic shrink. No run writes the person's files: no
+/// events, no saved failure, no corpus.
 #[test]
 fn a_run_with_the_same_seed_is_the_same_run() {
     let dir = copy("twice");
@@ -140,7 +145,43 @@ fn a_run_with_the_same_seed_is_the_same_run() {
         &json!({"frameworks": ["proptastic"], "seed": "0", "seeded": ["proptastic"]})
     );
     assert!(!stderr.contains("note: property tests"), "{stderr}");
-    let wide = finished(events)[SORTED_EMPTY]["caughtInput"]
+    assert_eq!(finished(events)[SORTED_EMPTY]["caughtInput"], "a = [0]");
+    assert_eq!(written(&dir), Vec::<PathBuf>::new());
+}
+
+/// A test can check what proptastic shrank a failure to, as proptastic's own tests do, and as
+/// `the_youngest_teen_is_thirteen` does. mutastic never turns proptastic's shrinking off, so that
+/// test isn't taken for one that fails on its own, and catches only the mutants that change what
+/// the failure shrinks to: never one that leaves it as it was.
+#[test]
+fn a_test_of_what_a_failure_shrank_to_judges_the_code() {
+    let dir = copy("shrunk");
+    let (code, stdout, stderr) = mutastic(&dir, &["run", ".", "--format=jsonl"], &[]);
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    let all = events(&stdout);
+    let ended = all
+        .iter()
+        .find(|event| event["reason"] == "run-finished")
+        .unwrap();
+    assert_eq!(ended["flaky"], json!([]), "{stderr}");
+    let mutants = finished(&all);
+    assert_eq!(mutants[FROM_14]["caughtBy"], YOUNGEST_TEEN);
+    assert_eq!(mutants[TO_18]["status"], "Survived");
+}
+
+/// Where the person turns proptastic's shrinking off, a run keeps it off: a mutant's run reports
+/// as their own tests do, the first list that failed, stacked when it's wide.
+#[test]
+fn the_persons_own_shrinking_is_kept() {
+    let dir = copy("unshrunk");
+    let only = format!("--only={SORTED_EMPTY}");
+    // It checks a shrunk input, so with shrinking off it fails whatever the code does.
+    let exclude = format!("--exclude-tests={YOUNGEST_TEEN}");
+    let theirs = [("PROPTASTIC_SHRINK", "false")];
+    let args = ["run", ".", "--format=jsonl", &only, &exclude];
+    let (code, stdout, stderr) = mutastic(&dir, &args, &theirs);
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    let wide = finished(&events(&stdout))[SORTED_EMPTY]["caughtInput"]
         .as_str()
         .unwrap()
         .to_string();
@@ -148,10 +189,9 @@ fn a_run_with_the_same_seed_is_the_same_run() {
         wide.starts_with("a = [") && wide.matches(',').count() > 5,
         "the first list that failed, stacked: {wide}"
     );
-    assert_eq!(written(&dir), Vec::<PathBuf>::new());
 }
 
-/// A mutant run by id has its input shrunk once, for its card. The person's seed, `0x` and hex
+/// A mutant run by id has its input shrunk, as every run has, for its card. The person's seed, `0x` and hex
 /// digits, is the run's, said in decimal, and their colour setting doesn't reach the report
 /// mutastic reads.
 #[test]
