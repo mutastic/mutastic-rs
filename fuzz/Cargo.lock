@@ -40,6 +40,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
+name = "cargo-mutastic"
+version = "1.5.0"
+dependencies = [
+ "mutastic-core",
+ "ra_ap_syntax",
+ "serde_json",
+ "sha2",
+ "tastic-cli",
+ "tastic-output",
+ "tastic-terminal",
+]
+
+[[package]]
 name = "cc"
 version = "1.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -258,20 +271,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "mutastic"
-version = "1.0.0"
+name = "mutastic-core"
+version = "1.5.0"
 dependencies = [
- "ra_ap_syntax",
  "serde_json",
  "sha2",
+ "tastic-cli",
+ "tastic-output",
 ]
 
 [[package]]
 name = "mutastic-fuzz"
 version = "0.0.0"
 dependencies = [
+ "cargo-mutastic",
  "libfuzzer-sys",
- "mutastic",
 ]
 
 [[package]]
@@ -494,6 +508,25 @@ dependencies = [
  "quote",
  "unicode-ident",
 ]
+
+[[package]]
+name = "tastic-cli"
+version = "1.5.0"
+dependencies = [
+ "serde_json",
+ "tastic-output",
+]
+
+[[package]]
+name = "tastic-output"
+version = "1.5.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "tastic-terminal"
+version = "1.5.0"
 
 [[package]]
 name = "text-size"

@@ -13,7 +13,8 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-mutastic = { path = "../crates/mutastic" }
+# The `cargo-mutastic` package, whose library is `mutastic`.
+mutastic = { package = "cargo-mutastic", path = "../crates/mutastic" }
 
 [workspace]
 members = ["."]
