@@ -33,7 +33,7 @@ rm -rf "$work" && mkdir -p "$work/fixtures"
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 
 echo "Building mutastic from the tree…"
-cargo build --release --locked -p mutastic || { echo "candidate-run: mutastic didn't build" >&2; exit 1; }
+cargo build --release --locked -p cargo-mutastic || { echo "candidate-run: mutastic didn't build" >&2; exit 1; }
 mutastic=$PWD/target/release/mutastic
 
 # A workspace's root isn't one package, so its packages run one at a time.

@@ -100,7 +100,7 @@ if [ "$checks" != build ]; then
 
   step "the version in Cargo.toml and Cargo.lock"
   cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-  locked=$(awk '/^name = "mutastic"$/ { getline; gsub(/^version = "|"$/, ""); print; exit }' Cargo.lock)
+  locked=$(awk '/^name = "cargo-mutastic"$/ { getline; gsub(/^version = "|"$/, ""); print; exit }' Cargo.lock)
   if [ "$cargo" != "$version" ] || [ "$locked" != "$version" ]; then
     problem "Cargo.toml's version is $cargo and Cargo.lock's $locked, not $version: the release commit sets both (RELEASING.md)"
   fi

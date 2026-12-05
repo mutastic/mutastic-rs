@@ -118,7 +118,7 @@ pin-report-page COMMIT:
 [env('MUTASTIC_DOCS_WRITE', '1')]
 [group('docs')]
 docs-output:
-    cargo test --locked --test docs
+    cargo test --locked --test docs --test operator_pages
 
 # Writes the kept ids again, after a new operator or shape: lines are only added
 [env('MUTASTIC_IDS_WRITE', '1')]

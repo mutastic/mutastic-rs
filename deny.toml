@@ -24,14 +24,16 @@ allow = [
 confidence-threshold = 0.9
 
 [licenses.private]
-# The workspace's own crates are `publish = false`: releases go to GitHub, not crates.io.
+# The workspace's crates that are `publish = false`, `mutastic-rs`; those on crates.io have their
+# licence checked like any other, Apache-2.0.
 ignore = true
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
-# A workspace crate's path dependency on another, mutastic's on tastic-terminal, has no version;
-# it's allowed only between crates that aren't published. A registry dependency still needs one.
+# A path dependency without a version is allowed only in a crate that isn't published: those on
+# crates.io take one another by version too (`[workspace.dependencies]`). A registry dependency
+# always needs one.
 allow-wildcard-paths = true
 
 [sources]

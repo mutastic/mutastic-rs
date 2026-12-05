@@ -1,6 +1,6 @@
 [package]
 name = "mutastic-rs"
-description = "Reserved: the tool is the `mutastic` crate, which installs `cargo mutastic` too"
+description = "Reserved: the tool is the `cargo-mutastic` crate, which installs `mutastic` too"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

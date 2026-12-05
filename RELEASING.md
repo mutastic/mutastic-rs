@@ -2,8 +2,8 @@
 
 A release is a version tag, `v<version>`, matching the version in `Cargo.toml`. The release
 workflow (`.github/workflows/release.yml`) builds the native `mutastic` for each target from it,
-drafts the release with a summary for its approver, and publishes it once they approve. Nothing
-goes to crates.io yet.
+drafts the release with a summary for its approver, and publishes it once they approve; the same
+approved job then publishes the crates to crates.io ([crates.io](#cratesio)).
 
 From 1.0.0 the Rust and Java editions release each **minor** version together, **Java published
 first, then Rust tagged**: the native `mutastic X.Y.z` runs the newest Java edition `X.Y.*`, and a
@@ -161,7 +161,8 @@ The release commit's pull request, then the tag, then the summary to read, one a
 6. **Approve once.** The *publish* job waits in the `release` environment: approve it (*Review
    deployments*). It checks again that the Java edition `X.Y.*` is published with its CLI
    (`scripts/java-paired.sh`), and refuses, saying so, if it isn't; then it publishes the draft as
-   the latest release and starts `release-verify.yml` on it (`.github/release-publish.sh`). It
+   the latest release and starts `release-verify.yml` on it (`.github/release-publish.sh`); then
+   it publishes the crates to crates.io ([crates.io](#cratesio)). It
    refuses, too, while the environment has no required reviewer, so nothing is published that
    nobody approved: give `release` one, with its deployments limited to `v*` tags (*Settings*,
    *Environments*), and re-run the job. Rejected or refused, the release stays a draft, which
@@ -173,10 +174,59 @@ The release commit's pull request, then the tag, then the summary to read, one a
    bypass it, and its enforcement *Active* (*Settings*, *Rules*, *Rulesets*). Before anything
    builds, `release-prepare` runs `scripts/release-preflight.sh X.Y.Z`, which refuses while
    `release` has no required reviewer or deploys from anything but `v*` tags, while there's no
-   such ruleset, or while a secret the release workflow reads is missing, by name (it reads none
-   now); while the ruleset isn't enforced it says so, and goes on. `scripts/test-release-prepare.sh`
+   such ruleset, or while a secret the release workflow reads is missing, by name
+   (`CARGO_REGISTRY_TOKEN`, in `release`); while the ruleset isn't enforced it says so, and goes
+   on. `scripts/test-release-prepare.sh`
    tests it against a stand-in for `gh`.
 7. **Check `release-verify.yml`** ([After a release](#after-a-release)).
+
+## crates.io
+
+Rust users install mutastic with Cargo: `cargo binstall cargo-mutastic` takes a release's
+archive, `cargo install cargo-mutastic --locked` builds it. So the publish job, once the release
+is published, publishes to crates.io (`.github/crates-publish.sh`), in the order crates.io needs
+them:
+
+| Crate | What it is |
+|---|---|
+| `tastic-output`, `tastic-terminal`, `tastic-cli`, `mutastic-core` | The workspace crates `cargo-mutastic` depends on: crates.io takes a dependency only from crates.io |
+| `cargo-mutastic` | `crates/mutastic`: the `mutastic` and `cargo-mutastic` commands, and the `[package.metadata.binstall]` that finds a release's archive |
+| `mutastic` | `pointer/`: a crate that says to install `cargo-mutastic`, at its own version |
+
+Each depends on the others at the exact version (`[workspace.dependencies]`), which
+`release-prepare` moves with the workspace's. A crate whose version crates.io has already is
+skipped, so a re-run of the publish job, after crates.io failed, publishes the rest: re-running
+finds the GitHub release published and goes straight on. The job packages and builds every crate
+first, without the token, and uploads without building, so no dependency's build script runs
+beside it; CI's `crates` job packages them on every pull request the same way (`sh
+.github/crates-publish.sh --dry-run`). crates.io never takes a version twice: a bad one is yanked
+(`cargo yank --version X.Y.Z cargo-mutastic`), which stops new lockfiles taking it, and fixed by
+the next patch.
+
+### The token, until trusted publishing
+
+crates.io's trusted publishing, which gives the job a token for each run with no secret kept,
+can only be set up on a crate that's been published once, and `mutastic-core` never has. So the
+first release publishes with an API token in the `release` environment, `CARGO_REGISTRY_TOKEN`,
+which `.github/secrets.yml` says where Bitwarden keeps. Once, before the first release that
+publishes, **Brian's**:
+
+1. On crates.io (*Account Settings*, *API Tokens*), a token with the scopes `publish-new` and
+   `publish-update`, limited to the crates above (and proptastic's, `cargo-proptastic` and
+   `proptastic`, for its first release), with an expiry. Paste it into the Bitwarden item
+   `crates.io.token`, folder `tastic.releases`, custom field `token`.
+2. `gh-secrets-bw sync --repo mutastic/mutastic-rs`, which checks it's shaped as a crates.io token
+   and sets it in `release`. There's no check workflow: crates.io has no read-only call a
+   publish-scoped token can make.
+
+### Trusted publishing
+
+After that first release, **Brian's**: on each crate's page on crates.io (*Settings*, *Trusted
+Publishing*, *Add*, GitHub), all six, owner `mutastic`, repository `mutastic-rs`, workflow
+`release.yml`, environment `release`. Then the publish job moves to `rust-lang/crates-io-auth-action`,
+and the secret and the Bitwarden item's token go: delete the secret (`gh secret delete
+CARGO_REGISTRY_TOKEN --env release --repo mutastic/mutastic-rs`), drop it from
+`.github/secrets.yml`, and revoke the token on crates.io.
 
 ## Before tagging
 
@@ -240,9 +290,10 @@ release can be. Do both: withdraw it, then release `X.Y.Z+1` with the fault fixe
 2. **Move the docs site's pin back** (`docs/rust-edition.json` in the Java repository) to the
    release before it, and rebuild the docs (`gh workflow run docs.yml --ref main -f release=true`
    there).
-3. **cargo-binstall** builds its download address from the version in `Cargo.toml` on `main`, so
-   until the next patch's release commit moves it, `cargo binstall --git` finds no archive for a
-   draft and falls back to building from source. Release the patch.
+3. **Yank it on crates.io:** `cargo yank --version X.Y.Z cargo-mutastic`. `cargo install` and
+   `cargo binstall` then take the release before it; without the yank, binstall finds no archive
+   for a draft and builds the bad version from source. A lockfile that already names it keeps it.
+   The libraries it depends on can stay: each `cargo-mutastic` names its own exactly.
 4. Say so in the changelog's entry for the patch: which release was withdrawn, and why.
 
 ### A bad Java patch

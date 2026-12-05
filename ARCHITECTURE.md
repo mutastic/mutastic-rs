@@ -261,12 +261,14 @@ build's arguments). The Rust edition's is in `cli`, which then runs the command;
 
 The core depends on the output kit and the family's command line alone of the
 workspace's crates, and `tests/layers.rs` holds it to that and to naming nothing only Rust's
-edition knows. It's `publish = false`.
+edition knows. It's on crates.io only because `cargo-mutastic` depends on it.
 
 ### Another edition's dependency
 
-mutastic-rs publishes nothing to crates.io. Another edition, such as `mutastic/mutastic-swift`,
-takes the core and the kit from git, at a release's tag, so it moves to a new core on purpose:
+Another edition, such as `mutastic/mutastic-swift`, takes the core and the kit from git, at a
+release's tag, so it moves to a new core on purpose. They're on crates.io too, at each release's
+version, but only so `cargo install cargo-mutastic` can build: they make no promise there beyond
+what `cargo-mutastic` needs.
 
 ```toml
 [dependencies]
@@ -285,8 +287,18 @@ an edition needs, `rev = "<commit on main>"` in place of `tag`, moved to a tag b
 releases. A change to the core is a change to every edition that takes it: its pull request says
 so, and the next tag carries it.
 
-`crates/cargo-mutastic` and `crates/mutastic-rs` hold the other two names reserved on crates.io.
-They're empty, and `publish = false`.
+## The crates on crates.io
+
+`crates/mutastic` is published as `cargo-mutastic`, the name Cargo subcommands go by, with the
+crates it depends on (RELEASING.md, *crates.io*); its library keeps the name `mutastic`, as the
+tests and the fuzz targets use it. `pointer/` is the `mutastic` crate, which only says to install
+`cargo-mutastic`: a workspace of its own, as its `mutastic` binary and the real one would build to
+the same file in this one's `target/`. `crates/mutastic-rs` holds the one name reserved there,
+empty and `publish = false`.
+
+The operators' pages, `docs/operators/`, are built into the binary for `explain` and the cards,
+and a published crate can't reach outside its directory, so `crates/mutastic/operators/` keeps a
+copy, which `tests/operator_pages.rs` holds to the pages.
 
 ## Layers
 

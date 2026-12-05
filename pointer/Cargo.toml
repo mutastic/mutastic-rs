@@ -1,0 +1,25 @@
+# The `mutastic` crate on crates.io: a pointer to `cargo-mutastic`, which is mutastic, as every
+# Cargo subcommand's crate is named for its command. `cargo install mutastic` gets a `mutastic`
+# that says so, and its README says the same on crates.io. A workspace of its own: in the main one,
+# its binary and the real `mutastic` would build to the same file. Its version stays at the release
+# it was first published with; release.yml publishes it only when crates.io doesn't have that
+# version, so a release after it skips it. Move the version on only to change what it says.
+[package]
+name = "mutastic"
+version = "1.5.1"
+description = "mutastic is installed as cargo-mutastic: cargo install cargo-mutastic --locked"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/mutastic/mutastic-rs"
+homepage = "https://mutastic.io"
+documentation = "https://github.com/mutastic/mutastic-rs/blob/main/docs/install.md"
+readme = "README.md"
+keywords = ["mutation-testing", "testing", "mutants", "test-quality", "cargo"]
+categories = ["development-tools::testing", "development-tools::cargo-plugins", "command-line-utilities"]
+rust-version = "1.61"
+
+[workspace]
+
+[[bin]]
+name = "mutastic"
+path = "src/main.rs"
