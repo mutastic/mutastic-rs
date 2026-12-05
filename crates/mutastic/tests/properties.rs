@@ -1,6 +1,6 @@
 //! Property tests, on `fixtures/properties`: proptest's and quickcheck's. A property draws its
-//! inputs at random, so mutastic seeds the frameworks it can, runs a mutant's properties without
-//! shrinking, names the input that caught each mutant, and says which frameworks it can't seed.
+//! inputs at random, so mutastic seeds the frameworks it can, lets each shrink as the person has
+//! it, names the input that caught each mutant, and says which frameworks it can't seed.
 
 #![allow(
     clippy::unwrap_used,
@@ -18,6 +18,11 @@ mod common;
 const AT_18: &str = "mcd6c982a";
 /// `reversed` pushing nothing: any list but the empty one catches it.
 const PUSHES_NOTHING: &str = "m0ff90af7";
+/// `is_teen`'s `age >= 13` made `age > 13`: the youngest teen is 14.
+const FROM_14: &str = "maed70bb8";
+/// `is_teen`'s `age <= 19` made `age < 19`: the youngest teen is still 13.
+const TO_18: &str = "m3714aa8f";
+const YOUNGEST_TEEN: &str = "props::the_youngest_teen_is_thirteen";
 
 fn copy(label: &str) -> PathBuf {
     common::own_copy("properties", &format!("properties-{label}"))
@@ -61,7 +66,7 @@ fn finished(events: &[Value]) -> BTreeMap<String, Value> {
 }
 
 /// Two runs are one run: every mutant's status is the same, and so is the input each proptest
-/// catch names, the first case its seed draws that fails, unshrunk. quickcheck's inputs are its
+/// catch names, the one its seed's first failing case shrinks to. quickcheck's inputs are its
 /// own draw's, and its properties here catch whatever it draws. `run-started` says which
 /// frameworks were seeded, with what, and the run ends with a note on the one that wasn't.
 #[test]
@@ -117,10 +122,9 @@ fn a_run_with_the_same_seed_is_the_same_run() {
     assert_eq!(mutants[AT_18]["status"], "Survived");
     let pushes_nothing = &mutants[PUSHES_NOTHING];
     assert_eq!(pushes_nothing["caughtBy"], "props::reverses_twice");
-    let input = pushes_nothing["caughtInput"].as_str().unwrap();
-    assert!(
-        input.starts_with("xs = [") && input != "xs = [0]",
-        "the first case that fails, not shrunk: {input}"
+    assert_eq!(
+        pushes_nothing["caughtInput"], "xs = [0]",
+        "the first case that fails, shrunk"
     );
     let doubled: Vec<&Value> = mutants
         .values()
@@ -132,9 +136,28 @@ fn a_run_with_the_same_seed_is_the_same_run() {
     }
 }
 
+/// A test can check what proptest shrank a failure to, as `the_youngest_teen_is_thirteen` does.
+/// mutastic never turns proptest's shrinking off, so that test isn't taken for one that fails on
+/// its own, and catches only the mutants that change what the failure shrinks to: never one that
+/// leaves it as it was.
+#[test]
+fn a_test_of_what_a_failure_shrank_to_judges_the_code() {
+    let dir = copy("shrunk");
+    let (code, stdout, stderr) = mutastic(&dir, &["run", ".", "--format=jsonl"], None);
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    let all = events(&stdout);
+    let ended = all
+        .iter()
+        .find(|event| event["reason"] == "run-finished")
+        .unwrap();
+    assert_eq!(ended["flaky"], json!([]), "{stderr}");
+    let mutants = finished(&all);
+    assert_eq!(mutants[FROM_14]["caughtBy"], YOUNGEST_TEEN);
+    assert_eq!(mutants[TO_18]["status"], "Survived");
+}
+
 /// Another seed is another draw: seed 2 draws an 18, which catches the boundary that seed 0's
-/// draw misses. A mutant run by id has its input shrunk once, for its card: `xs = [0]`, not the
-/// long list the run caught it with.
+/// draw misses. A mutant run by id names its input shrunk, as every run does: `xs = [0]`.
 #[test]
 fn a_named_mutants_input_is_shrunk_for_its_card() {
     let dir = copy("named");
