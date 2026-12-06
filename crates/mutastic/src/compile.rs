@@ -44,6 +44,8 @@ pub struct Binary {
     /// `lib`, `bin` or `test`.
     pub kind: String,
     pub path: PathBuf,
+    /// The variables cargo sets for its package when it runs it: `CARGO_PKG_*`.
+    pub env: Vec<(String, String)>,
 }
 
 /// What Cargo's build knows besides its binaries, rounds and unviable mutants.
@@ -674,6 +676,7 @@ fn binaries(stdout: &str, project: &Project) -> Vec<Binary> {
                 target: message["target"]["name"].as_str()?.to_string(),
                 kind: message["target"]["kind"][0].as_str()?.to_string(),
                 path: PathBuf::from(message["executable"].as_str()?),
+                env: project.ext.cargo_env.clone(),
             })
         })
         .collect()

@@ -154,7 +154,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: proptastic/proptastic-rs
-          ref: d7635496174be8cbf88be6984a3559d73b725cae # main, #44
+          ref: 4548e06add2b2f828e139866f8fc7e7dba3dc1c4 # main, #45
           path: proptastic-rs
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026

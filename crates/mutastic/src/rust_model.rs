@@ -44,6 +44,9 @@ pub struct Package {
     pub members: std::collections::BTreeSet<PathBuf>,
     /// The property-testing frameworks the package depends on.
     pub properties: std::collections::BTreeSet<crate::properties::Framework>,
+    /// The `CARGO_PKG_*` variables cargo sets when it runs one of the package's test binaries
+    /// ([`crate::cargo_env`]).
+    pub cargo_env: Vec<(String, String)>,
 }
 
 /// What the Rust edition knows of a run.

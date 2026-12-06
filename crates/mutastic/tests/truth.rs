@@ -203,6 +203,7 @@ fn every_card_claim_behaves_as_its_mutant_does() {
                     target,
                     kind: "lib".into(),
                     path,
+                    env: Vec::new(),
                 },
             ))
         })
