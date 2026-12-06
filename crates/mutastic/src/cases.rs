@@ -131,6 +131,7 @@ mod tests {
                 features: Default::default(),
                 members: Default::default(),
                 properties: Default::default(),
+                cargo_env: Vec::new(),
             },
         }
     }

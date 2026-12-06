@@ -197,7 +197,10 @@ fn run_watched(
         .arg("--exact")
         .args(names)
         .current_dir(cwd)
+        // What cargo sets when it runs a test binary: the copy's package, and its CARGO_PKG_*.
         .env("CARGO_MANIFEST_DIR", cwd)
+        .env("CARGO_MANIFEST_PATH", cwd.join("Cargo.toml"))
+        .envs(binary.env.iter().map(|(name, value)| (name, value)))
         .env("MUTASTIC", "1")
         .env_remove("MUTASTIC_ACTIVE")
         .env_remove("MUTASTIC_COVERAGE")
@@ -827,6 +830,7 @@ mod tests {
             target: "hangs".into(),
             kind: "test".into(),
             path: script,
+            env: Vec::new(),
         };
         let watched = |each: &BTreeMap<String, Duration>| {
             let started = Instant::now();
@@ -842,6 +846,37 @@ mod tests {
         assert!(waited.timed_out, "{waited:?}");
         assert!(took >= Duration::from_secs(3), "{took:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A test binary sees what cargo sets when it runs one: the copy's package, by its directory
+    /// and its manifest, and the package's own `CARGO_PKG_*`.
+    #[cfg(unix)]
+    #[test]
+    fn a_test_binary_sees_what_cargo_sets_for_it() {
+        let dir = std::env::temp_dir().join(format!("mutastic-run-cargo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("says.sh");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\necho \"$CARGO_PKG_NAME $CARGO_PKG_VERSION $CARGO_MANIFEST_PATH\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        let package = serde_json::json!({"name": "lists", "version": "0.1.0"});
+        let binary = Binary {
+            target: "lists".into(),
+            kind: "lib".into(),
+            path: script,
+            env: crate::cargo_env::of(&package),
+        };
+        let outcome = run(&binary, &dir, &[], &[], Duration::from_secs(10));
+        let manifest = dir.join("Cargo.toml");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            outcome.stdout.trim(),
+            format!("lists 0.1.0 {}", manifest.display())
+        );
     }
 
     /// Side by side, libtest starts as many tests as it has threads, in name order, and the next

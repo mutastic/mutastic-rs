@@ -330,6 +330,7 @@ pub fn read(dir: &str) -> Result<Project, Failure> {
             ),
             members,
             properties: crate::properties::used(&package["dependencies"]),
+            cargo_env: crate::cargo_env::of(&package),
         },
     })
 }
@@ -558,6 +559,34 @@ mod tests {
             !app.contains("[workspace]"),
             "a member stays a member: {app}"
         );
+    }
+
+    /// The package's `CARGO_PKG_*` come from its manifest, as cargo sets them for its tests.
+    #[test]
+    fn a_package_s_cargo_variables_are_read_with_it() {
+        let root = std::env::temp_dir().join(format!("mutastic-cargo-env-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(
+            root.join("Cargo.toml"),
+            "[package]\nname = \"env-read\"\nversion = \"2.0.1\"\nedition = \"2021\"\n\
+             description = \"read\"\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("src/lib.rs"), "").unwrap();
+        let project = read(&root.display().to_string()).unwrap();
+        std::fs::remove_dir_all(&root).ok();
+        let set = |name: &str| {
+            project
+                .ext
+                .cargo_env
+                .iter()
+                .find(|(set, _)| set == name)
+                .map(|(_, value)| value.clone())
+        };
+        assert_eq!(set("CARGO_PKG_NAME").as_deref(), Some("env-read"));
+        assert_eq!(set("CARGO_PKG_VERSION_MAJOR").as_deref(), Some("2"));
+        assert_eq!(set("CARGO_PKG_DESCRIPTION").as_deref(), Some("read"));
     }
 
     /// A source renamed or deleted since the last sync is gone from the copy, so the old file

@@ -199,6 +199,12 @@ self-merge DIR:
 self-terminal:
     {{ self-bin }} run crates/tastic-terminal --workers=2 --threshold=0 --format=concise --progress=counter
 
+# Runs the proptastic test against proptastic itself, its crate at DIR, as CI runs it at a pinned
+# commit: just proptastic ../proptastic-rs/crates/proptastic
+[group('ci')]
+proptastic DIR:
+    MUTASTIC_PROPTASTIC="$(cd "$1" && pwd)" cargo test --locked -p cargo-mutastic --test proptastic the_library_itself
+
 # Runs a crate of corpus/corpus.yaml as the nightly does, in CI; here, only a file:// fixture's entry
 [group('ci')]
 corpus *args:

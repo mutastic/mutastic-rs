@@ -34,6 +34,7 @@ pub mod at;
 pub mod baseline;
 mod build_args;
 pub mod callrules;
+pub mod cargo_env;
 pub mod cases;
 pub mod cfg;
 pub mod cli;

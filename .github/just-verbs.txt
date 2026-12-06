@@ -19,6 +19,7 @@ merge
 msrv
 pin-contract
 pin-report-page
+proptastic
 release
 release-check
 release-prepare

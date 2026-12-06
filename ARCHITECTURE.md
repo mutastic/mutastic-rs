@@ -86,6 +86,7 @@ All the code is in `crates/mutastic/src`:
 | `compile` | Builds the copy, blames compile errors on mutants, withdraws the unviable ones |
 | `wrapper` | mutastic as Cargo's `RUSTC_WORKSPACE_WRAPPER`, adding flags to the user's crate only |
 | `testrun` | Lists and runs libtest binaries' tests, with a time limit |
+| `cargo_env` | The `CARGO_PKG_*` variables cargo sets for a test binary it runs, which `testrun` sets as it runs one |
 | `properties` | Property tests: the frameworks a package uses, the seed and settings each test process gets, the frameworks that can't be seeded, and the input a failing property names |
 | `flaky` | Flaky tests: how many reruns, what a test reaches that varies, and the words for a test that always fails |
 | `engine` | A run, the core's, with what only Rust's knows (`Running for Rust`): Cargo's build and its `cfg`s, libtest's words for one test at a time, what a crash, an exit or a panic means, where a test is written, and the suggested tests |
@@ -316,7 +317,7 @@ that has everything it uses.
 | output | `report`, `progress`, `nextrun`, `help`, `operator_docs` | What a run prints and writes: the formats, the progress line, `next`'s queue, help and the operators' docs |
 | run | `engine`, `watch`, `suggest`, `baseline`, `cases`, `flaky`, `record`, `shares` | A run, with Rust's words for the core's: suggested tests, the flaky tests, and what a run keeps and compares |
 | build and tests | `compile`, `testrun`, `schema`, `wrapper`, `test_times`, `test_files`, `words`, `origin`, `at` | The one build, the test binaries and their times, and what a card says of a mutant |
-| project | `workspace`, `sites`, `arid`, `callrules`, `cfg`, `config`, `edition`, `locate`, `properties`, `java`, `swift`, `build_args`, `rust_model` | The package, its mutants, its settings and the frameworks it uses |
+| project | `workspace`, `sites`, `arid`, `callrules`, `cfg`, `config`, `edition`, `locate`, `properties`, `java`, `swift`, `build_args`, `rust_model`, `cargo_env` | The package, its mutants, its settings and the frameworks it uses |
 | base | `failure`, `commands`, `mistyped`, `id`, `limits`, `since`, `rust_edition` | Errors, the commands' declarations, and text, ids and times as mutastic writes them, with the Rust edition's words for the core's |
 | core | `amounts`, `guard`, `ignores`, `likely`, `records`, `slept` | The editions' core's modules, from `crates/mutastic-core`, which `lib.rs` re-exports |
 | kit | `similar`, `untrusted` | The output kit's modules, from `crates/tastic-output`, which `lib.rs` re-exports |

@@ -73,9 +73,8 @@ mod props {
         let thirteen = said.lines().any(|line| {
             let fact = line.trim_start();
             let fact = fact.strip_prefix("shrunk ").unwrap_or(fact);
-            fact.strip_prefix("counterexample: ")
-                .and_then(|input| input.split_once(" = "))
-                .is_some_and(|(_, value)| value == "[13]")
+            // A closure's draws have no names, so the value is the whole input.
+            fact.strip_prefix("counterexample: ") == Some("[13]")
         });
         assert!(thirteen, "{said}");
     }
