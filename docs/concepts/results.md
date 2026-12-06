@@ -85,7 +85,7 @@ table is written:
   your own. proptastic's events, saved failures, corpus and colour are off, so a run writes none of
   your files; it shrinks as you have it, in every run, so a test that checks what a failure shrank
   to judges the code, and the card names the counterexample from proptastic's report, its stacked
-  form too, ``with `xs = [0, 0]` ``.
+  form too: the value alone, ``with `[0, 0]` ``, as a closure's draws have no names.
 
 See [Tables of cases and property tests](../troubleshooting.md#tables-of-cases-and-property-tests).
 

@@ -1,10 +1,11 @@
 //! proptastic's properties, on `fixtures/proptastic`. proptastic isn't published yet, so the
 //! fixture's tests use `surface/`, a stand-in for the surface mutastic depends on: its
 //! environment variables, a seed only as `0x` and hex digits, a stream keyed on the test's name,
-//! and the report its failure panics with, stacked when a value is wide. The tests reach it
-//! through `testkit`, a crate that wraps it, so mutastic finds it in Cargo.lock, not the manifest.
-//! With `MUTASTIC_PROPTASTIC` naming proptastic (a version, or a path to its crate), the same
-//! runs go against the library.
+//! and the report its failure panics with, stacked when a value is wide, its counterexample the
+//! value alone, as a closure's draws have no names. The tests reach it through `testkit`, a crate
+//! that wraps it, so mutastic finds it in Cargo.lock, not the manifest. With
+//! `MUTASTIC_PROPTASTIC` naming proptastic (a version, or a path to its crate), the same runs go
+//! against the library, as CI's `proptastic` job does at a pinned commit of proptastic-rs.
 
 #![expect(clippy::disallowed_methods, reason = "runs mutastic as a user does")]
 #![allow(
@@ -115,15 +116,6 @@ fn written(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// The input without its draw's name: `[0]` for `xs = [0]`.
-fn value(mutant: &Value) -> String {
-    let input = mutant["caughtInput"].as_str().unwrap();
-    input
-        .split_once(" = ")
-        .map_or(input, |(_, value)| value)
-        .to_string()
-}
-
 /// Two runs are one run, with proptastic found through the crate that wraps it, seeded from
 /// `0x0` (the stand-in refuses a bare number, so nothing would pass), and its counterexample read
 /// as it shrank it, as the person has proptastic shrink. No run writes the person's files: no
@@ -145,7 +137,7 @@ fn a_run_with_the_same_seed_is_the_same_run() {
         &json!({"frameworks": ["proptastic"], "seed": "0", "seeded": ["proptastic"]})
     );
     assert!(!stderr.contains("note: property tests"), "{stderr}");
-    assert_eq!(finished(events)[SORTED_EMPTY]["caughtInput"], "a = [0]");
+    assert_eq!(finished(events)[SORTED_EMPTY]["caughtInput"], "[0]");
     assert_eq!(written(&dir), Vec::<PathBuf>::new());
 }
 
@@ -186,7 +178,7 @@ fn the_persons_own_shrinking_is_kept() {
         .unwrap()
         .to_string();
     assert!(
-        wide.starts_with("a = [") && wide.matches(',').count() > 5,
+        wide.starts_with('[') && wide.matches(',').count() > 5,
         "the first list that failed, stacked: {wide}"
     );
 }
@@ -203,16 +195,16 @@ fn a_named_mutants_input_is_shrunk_for_its_card() {
     assert_eq!(code, 0, "{stdout}{stderr}");
     let all = events(&stdout);
     let mutants = finished(&all);
-    assert_eq!(mutants[EMPTY]["caughtInput"], "a = [0]");
-    assert_eq!(mutants[SORTED_EMPTY]["caughtInput"], "a = [0]");
-    assert_eq!(mutants[NEVER_ADULT]["caughtInput"], "a = 18");
+    assert_eq!(mutants[EMPTY]["caughtInput"], "[0]");
+    assert_eq!(mutants[SORTED_EMPTY]["caughtInput"], "[0]");
+    assert_eq!(mutants[NEVER_ADULT]["caughtInput"], "18");
     assert_eq!(started(&all)["seed"], "42");
 
     let (code, out, err) = mutastic(&dir, &["verify", SORTED_EMPTY, "."], &[]);
     assert_eq!(code, 0, "{out}{err}");
     assert!(
         format!("{out}{err}").contains(&format!(
-            "{SORTED_EMPTY} is caught by props::sorts_as_std_does with `a = [0]`"
+            "{SORTED_EMPTY} is caught by props::sorts_as_std_does with `[0]`"
         )),
         "{out}{err}"
     );
@@ -235,16 +227,66 @@ fn a_seed_proptastic_cannot_read_is_left_as_it_is() {
     );
 }
 
-/// The same runs against proptastic itself, once it can be had: `MUTASTIC_PROPTASTIC` names it, a
-/// version on crates.io or the path to its crate. It names its draws as the closure does, `xs =
-/// [0]`, where the stand-in says `a`.
+/// The same runs against proptastic itself: `MUTASTIC_PROPTASTIC` names it, a version on crates.io
+/// or the path to its crate. Its counterexamples read as the stand-in's do, the value alone, `[0]`:
+/// a closure's parameter names can't be read at run time, so proptastic names no draws (its
+/// contract's `drawNames` binding for Rust). Each setting a run passes is held to what proptastic
+/// does with it: the seeds mutastic gives it and the person's, shrinking as the person has it, no
+/// colour in what mutastic reads, nothing written, and a seed it can't read refused in its words.
 #[test]
 fn the_library_itself_is_seeded_and_read_the_same() {
-    let Ok(library) = std::env::var("MUTASTIC_PROPTASTIC") else {
+    let Some(library) = std::env::var("MUTASTIC_PROPTASTIC")
+        .ok()
+        .filter(|library| !library.trim().is_empty())
+    else {
         eprintln!("MUTASTIC_PROPTASTIC isn't set: proptastic itself isn't run");
         return;
     };
     let dir = copy("library");
+    on_the_library(&dir, &library);
+
+    let runs: Vec<Vec<Value>> = (0..2)
+        .map(|_| {
+            let (code, stdout, stderr) = mutastic(&dir, &["run", ".", "--format=jsonl"], &[]);
+            assert_eq!(code, 0, "{stdout}{stderr}");
+            events(&stdout)
+        })
+        .collect();
+    assert_eq!(said(&runs[0]), said(&runs[1]));
+    assert_eq!(
+        started(&runs[0]),
+        &json!({"frameworks": ["proptastic"], "seed": "0", "seeded": ["proptastic"]})
+    );
+    assert_eq!(finished(&runs[0])[FROM_14]["caughtBy"], YOUNGEST_TEEN);
+    assert_eq!(finished(&runs[0])[TO_18]["status"], "Survived");
+
+    let only = format!("--only={EMPTY},{SORTED_EMPTY},{NEVER_ADULT}");
+    let theirs = [("PROPTASTIC_SEED", "0x2a"), ("PROPTASTIC_COLOR", "always")];
+    let (code, stdout, stderr) = mutastic(&dir, &["run", ".", "--format=jsonl", &only], &theirs);
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    let all = events(&stdout);
+    let mutants = finished(&all);
+    assert_eq!(mutants[EMPTY]["caughtInput"], "[0]");
+    assert_eq!(mutants[SORTED_EMPTY]["caughtInput"], "[0]");
+    assert_eq!(mutants[NEVER_ADULT]["caughtInput"], "18");
+    assert_eq!(started(&all)["seed"], "42");
+
+    the_libraries_own_shrinking_is_kept(&dir);
+    let (code, stdout, stderr) = mutastic(
+        &dir,
+        &["run", ".", "--format=jsonl"],
+        &[("PROPTASTIC_SEED", "12345")],
+    );
+    assert_ne!(code, 0, "{stdout}{stderr}");
+    assert!(
+        stderr.contains("PROPTASTIC_SEED is 12345, which isn't a seed"),
+        "{stderr}"
+    );
+    assert_eq!(written(&dir), Vec::<PathBuf>::new());
+}
+
+/// Points the copy at `dir` at proptastic itself, `library`, in place of the stand-in.
+fn on_the_library(dir: &Path, library: &str) {
     let spec = if library.starts_with(['/', '.']) {
         format!("{{ path = {library:?} }}")
     } else {
@@ -258,22 +300,24 @@ fn the_library_itself_is_seeded_and_read_the_same() {
     let manifest = std::fs::read_to_string(&root).unwrap();
     std::fs::write(&root, manifest.replace(r#", "surface""#, "")).unwrap();
     let _ = std::fs::remove_file(dir.join("Cargo.lock"));
+}
 
-    let runs: Vec<Vec<Value>> = (0..2)
-        .map(|_| {
-            let (code, stdout, stderr) = mutastic(&dir, &["run", ".", "--format=jsonl"], &[]);
-            assert_eq!(code, 0, "{stdout}{stderr}");
-            events(&stdout)
-        })
-        .collect();
-    assert_eq!(said(&runs[0]), said(&runs[1]));
-    assert_eq!(started(&runs[0])["seeded"], json!(["proptastic"]));
-    let only = format!("--only={EMPTY},{SORTED_EMPTY},{NEVER_ADULT}");
-    let (code, stdout, stderr) = mutastic(&dir, &["run", ".", "--format=jsonl", &only], &[]);
+/// With the person's shrinking off, proptastic reports the first list that failed, and in 40
+/// columns a list of two or more stacks its facts, as its pin line passes the width: mutastic reads
+/// the stacked value, on one line.
+fn the_libraries_own_shrinking_is_kept(dir: &Path) {
+    let only = format!("--only={SORTED_EMPTY}");
+    let exclude = format!("--exclude-tests={YOUNGEST_TEEN}");
+    let theirs = [("PROPTASTIC_SHRINK", "false"), ("COLUMNS", "40")];
+    let args = ["run", ".", "--format=jsonl", &only, &exclude];
+    let (code, stdout, stderr) = mutastic(dir, &args, &theirs);
     assert_eq!(code, 0, "{stdout}{stderr}");
-    let mutants = finished(&events(&stdout));
-    assert_eq!(value(&mutants[EMPTY]), "[0]");
-    assert_eq!(value(&mutants[SORTED_EMPTY]), "[0]");
-    assert_eq!(value(&mutants[NEVER_ADULT]), "18");
-    assert_eq!(written(&dir), Vec::<PathBuf>::new());
+    let first = finished(&events(&stdout))[SORTED_EMPTY]["caughtInput"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        first.starts_with('[') && first.contains(", ") && !first.contains('\n'),
+        "the first list that failed, stacked and read on one line: {first}"
+    );
 }

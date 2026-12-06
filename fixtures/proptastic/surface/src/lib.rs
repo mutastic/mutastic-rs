@@ -12,8 +12,9 @@
 //! - **The failure** panics with the assertion's own message, a blank line, then the report, its
 //!   keys right-aligned, stacked when a value spans lines or passes the width (`COLUMNS`, else 100).
 //!
-//! Unlike proptastic, it names its draws by their place (`a`), not as the closure does, and keeps
-//! no corpus entries: it only writes each property's description there, as proptastic does.
+//! As proptastic does, it names no draws, since a closure's parameter names can't be read at run
+//! time: the counterexample is the value alone, `[0]`. Unlike proptastic, it keeps no corpus
+//! entries: it only writes each property's description there, as proptastic does.
 
 use std::cell::Cell;
 use std::fmt::Debug;
@@ -230,7 +231,7 @@ impl<D: Domain> Property<D> {
                 } else {
                     (value, message, false)
                 };
-                let input = format!("a = {value:?}");
+                let input = format!("{value:?}");
                 if !off("PROPTASTIC_REPLAY") {
                     write(&format!("target/proptastic/failures/{name}.txt"), &input);
                 }

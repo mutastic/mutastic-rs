@@ -380,9 +380,10 @@ fn naming(unseeded: &[String]) -> Option<String> {
     ))
 }
 
-/// proptastic's counterexample fact, as the person's shrinking has it: `  counterexample: n = 7`, or
-/// `  shrunk counterexample: xs = [0, 0]`. The key is always its report's longest, so its line
-/// keeps a two-space indent however the keys are aligned.
+/// proptastic's counterexample fact, as the person's shrinking has it: `  counterexample: 7`, or
+/// `  shrunk counterexample: [0, 0]`, the value alone, as a closure's draws have no names. The key
+/// is always its report's longest, so its line keeps a two-space indent however the keys are
+/// aligned.
 const PROPTASTIC_UNSHRUNK: &str = "  counterexample:";
 const PROPTASTIC_SHRUNK: &str = "  shrunk counterexample:";
 
@@ -704,49 +705,52 @@ dependencies = [
     fn proptastics_counterexample_line_is_read() {
         let shrunk = proptastic_section(
             "props::reverses_twice",
-            "failed after 2 tries (seed 0x0)\n  shrunk counterexample: xs = [0, 1]\n\
-             \x20                pin it: .example(vec![0, 1])\n\
+            "failed after 2 tries (seed 0x0)\n  shrunk counterexample: [0, 1]\n\
+             \x20                pin it: .example(vec![0_i32, 1_i32])\n\
              \x20             failed at: tests/lists.rs:7:50\n\
              \x20                 rerun: PROPTASTIC_SEED=0x0 cargo test --test lists props::reverses_twice",
         );
         let first = proptastic_section(
             "transfers_conserve_money",
-            "failed after 1 try (seed 0x0)\n  counterexample: a = 812, b = 47, amount = 1203\n\
-             \x20        pin it: .example((812, 47, 1203))",
+            "failed after 1 try (seed 0x0)\n  counterexample: 812, 47, 1203\n\
+             \x20        pin it: .example((812_i64, 47_i64, 1203_i64))",
         );
         let output = format!("running 2 tests\n\nfailures:\n\n{shrunk}{first}failures:\n");
         assert_eq!(
             failing_input(&output, "props::reverses_twice").unwrap(),
-            "xs = [0, 1]"
+            "[0, 1]"
         );
         assert_eq!(
             failing_input(&output, "transfers_conserve_money").unwrap(),
-            "a = 812, b = 47, amount = 1203"
+            "812, 47, 1203"
         );
     }
 
     #[test]
     fn proptastics_stacked_counterexample_is_joined() {
         let report = "failed after 2 tries (seed 0x7230fdb2af471e0e)\n  shrunk counterexample:\n\
-            \x20   t = Trade {\n            symbol: \"AAPL\",\n            quantity: 1000,\n\
-            \x20           side: Buy,\n        }\n  pin it:\n\
+            \x20   Trade {\n            symbol: \"AAPL\",\n            quantity: 1000,\n\
+            \x20           side: Side::Buy,\n        }\n  pin it:\n\
             \x20   .example(Trade { symbol: \"AAPL\".to_string(), quantity: 1000, side: Side::Buy })\n\
             \x20 failed at:\n    tests/showcase.rs:201:33";
         let output = proptastic_section("round_trips", report);
         assert_eq!(
             failing_input(&output, "round_trips").unwrap(),
-            "t = Trade { symbol: \"AAPL\", quantity: 1000, side: Buy }"
+            "Trade { symbol: \"AAPL\", quantity: 1000, side: Side::Buy }"
         );
         let draws = proptastic_section(
             "two",
-            "failed after 1 try (seed 0x0)\n  counterexample:\n    a = [\n        0,\n        1,\n    ],\n\
-             \x20   b = 0\n  pin it:\n    .example((vec![0, 1], 0))",
+            "failed after 3 tries (seed 0x0)\n  counterexample:\n    3801507141, 4294967295\n  pin it:\n\
+             \x20   .example((\n        3801507141_u32,\n        4294967295_u32,\n    ))",
         );
-        assert_eq!(failing_input(&draws, "two").unwrap(), "a = [0, 1], b = 0");
+        assert_eq!(
+            failing_input(&draws, "two").unwrap(),
+            "3801507141, 4294967295"
+        );
         let wide = proptastic_section(
             "wide",
             &format!(
-                "failed after 1 try (seed 0x0)\n  counterexample:\n    xs = {:?}\n  pin it:\n    .seed(0x0)",
+                "failed after 1 try (seed 0x0)\n  counterexample:\n    {:?}\n  pin it:\n    .seed(0x0)",
                 vec![7; 400]
             ),
         );
