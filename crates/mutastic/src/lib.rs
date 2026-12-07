@@ -52,6 +52,7 @@ pub mod gate_count;
 pub mod help;
 pub mod id;
 pub mod incremental;
+pub mod instrumented;
 pub mod java;
 pub mod limits;
 pub mod locate;

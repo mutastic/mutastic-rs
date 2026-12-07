@@ -6998,3 +6998,58 @@ fn a_wrapper_that_refuses_incremental_builds_gets_a_build_without_it() {
     );
     std::fs::remove_dir_all(&bin).ok();
 }
+
+/// Under `cargo llvm-cov show-env`, mutastic's build and test processes leave the instrumentation
+/// out: its wrapper isn't run (a stand-in here fails if it is), rustflags lose
+/// `-C instrument-coverage`, and no test process writes a profile where `LLVM_PROFILE_FILE` says,
+/// or anywhere else.
+#[cfg(unix)]
+#[test]
+fn coverage_instrumentation_is_left_out_of_the_build_and_the_tests() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let profiles = std::env::temp_dir().join(format!("mutastic-llvm-cov-{}", std::process::id()));
+    std::fs::create_dir_all(&profiles).unwrap();
+    let wrapper = profiles.join("cargo-llvm-cov");
+    std::fs::write(&wrapper, "#!/bin/sh\necho 'the wrapper ran' >&2\nexit 1\n").unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let copy = copy_of("pricing", "llvm-cov");
+    let output = common::mutastic_command()
+        .args(["run", &copy.display().to_string(), "--report=none"])
+        .args(["--progress=none", "--threshold=0"])
+        .env("RUSTC_WRAPPER", &wrapper)
+        .env("__CARGO_LLVM_COV_RUSTC_WRAPPER", "1")
+        .env("CARGO_LLVM_COV", "1")
+        .env("RUSTFLAGS", "-C instrument-coverage --cfg=coverage")
+        .env("LLVM_PROFILE_FILE", profiles.join("pricing-%p-%m.profraw"))
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env_remove("MUTASTIC_FORMAT")
+        .env_remove("MUTASTIC_AGENT")
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{err}");
+    fn profraws(dir: &Path) -> Vec<std::path::PathBuf> {
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .flat_map(|entry| {
+                let path = entry.path();
+                if path.is_dir() {
+                    profraws(&path)
+                } else if path
+                    .extension()
+                    .is_some_and(|extension| extension == "profraw")
+                {
+                    vec![path]
+                } else {
+                    vec![]
+                }
+            })
+            .collect()
+    }
+    assert_eq!(profraws(&profiles), Vec::<std::path::PathBuf>::new());
+    assert_eq!(profraws(&copy), Vec::<std::path::PathBuf>::new());
+    std::fs::remove_dir_all(&profiles).ok();
+}
