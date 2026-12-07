@@ -8,12 +8,13 @@
 //! one, and every run the same one unless the person sets it: caught then means caught, every
 //! time. Where a framework can't be seeded from outside, the run says so rather than guess.
 //!
-//! Every framework shrinks as the person has it, in every test process: mutastic never sets a
-//! framework's shrinking. A test can check what a failure shrank to, and with shrinking off such a
-//! test fails whatever the code does: turned off on a mutant's run alone, every mutant it reaches
-//! would be caught falsely, as the false-catch guard's run of the unmutated code shrinks and
-//! passes. The input that failed goes on the card, as small as the person's shrinking made it, as
-//! the evidence a property gives that no other test does.
+//! Every framework shrinks in every test process: mutastic never turns a framework's shrinking
+//! off, and turns proptastic's on, as it can be turned off from the environment. A test can check
+//! what a failure shrank to, and with shrinking off such a test fails whatever the code does:
+//! turned off on a mutant's run alone, every mutant it reaches would be caught falsely, as the
+//! false-catch guard's run of the unmutated code shrinks and passes; turned off by the person for
+//! every run, that test fails without any mutant and judges none. The input that failed goes on
+//! the card, shrunk, as the evidence a property gives that no other test does.
 
 #![expect(clippy::disallowed_methods, reason = "a seed the user set is kept")]
 
@@ -135,13 +136,14 @@ const SEEDED_FROM: (u64, u64) = (1, 7);
 ///   writes none of the person's files: a mutant's event would overwrite theirs, and a corpus that
 ///   grew between two runs would make them draw differently with the code unchanged. Plain, its
 ///   counterexample line reads as text.
-/// - proptastic's `local` profile, its own tries, and its check of which values mattered off,
-///   whatever the person's shell, CI or build says: a mutant is judged by the same tries in every
-///   run, so a nightly profile can't catch a mutant a plain run misses, nor slow every run tenfold.
-///   A blank `PROPTASTIC_TRIES` is one not set, as both editions of proptastic read it, so the
-///   profile's tries are the run's. The check only adds a fact to a failure's report, after
-///   shrinking, which a run still does.
-pub const EVERY_RUN: [(&str, &str); 8] = [
+/// - proptastic's `local` profile, its own tries, certainty and no time budget, its shrinking on,
+///   and its check of which values mattered off, whatever the person's shell or CI says: a mutant
+///   is judged by the same search in every run, so a nightly profile can't catch a mutant a plain
+///   run misses, nor slow every run tenfold, and a budget or a looser certainty can't miss one a
+///   plain run catches. A blank setting is one not set, as both editions of proptastic read it, so
+///   the profile's tries and the defaults are the run's. The check of which values mattered only
+///   adds a fact to a failure's report, after shrinking.
+pub const EVERY_RUN: [(&str, &str); 11] = [
     ("PROPTEST_DISABLE_FAILURE_PERSISTENCE", "1"),
     ("PROPTASTIC_REPLAY", "false"),
     ("PROPTASTIC_EVENTS", "false"),
@@ -149,6 +151,9 @@ pub const EVERY_RUN: [(&str, &str); 8] = [
     ("PROPTASTIC_COLOR", "never"),
     ("PROPTASTIC_PROFILE", "local"),
     ("PROPTASTIC_TRIES", ""),
+    ("PROPTASTIC_BUDGET", ""),
+    ("PROPTASTIC_CERTAINTY", ""),
+    ("PROPTASTIC_SHRINK", "true"),
     ("PROPTASTIC_REDRAWS", "0"),
 ];
 

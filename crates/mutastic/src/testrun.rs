@@ -61,7 +61,7 @@ impl TestRunner for Rust {
 }
 
 /// What a run sets for `switches`: the mutant alone on a mutant's run, so its property tests
-/// shrink as the person has them, as in every other run (`crate::properties`).
+/// shrink as in every other run (`crate::properties`).
 fn switched(switches: Switches) -> Vec<(&'static str, String)> {
     match switches {
         Switches::Off => Vec::new(),
@@ -725,34 +725,45 @@ mod tests {
         outcome
     }
 
-    /// No run sets a framework's shrinking: a test can check what a failure shrank to, and with
-    /// shrinking off on a mutant's run alone such a test catches every mutant it reaches, as the
-    /// false-catch guard's run of the unmutated code shrinks and passes.
+    /// No run turns a framework's shrinking off, and a mutant's run sets nothing of its own: a
+    /// test can check what a failure shrank to, and with shrinking off on a mutant's run alone such
+    /// a test catches every mutant it reaches, as the false-catch guard's run of the unmutated code
+    /// shrinks and passes. proptastic's is turned on, in every run alike.
     #[test]
-    fn no_run_sets_a_frameworks_shrinking() {
+    fn no_run_turns_a_frameworks_shrinking_off() {
         assert_eq!(
             switched(Switches::Live(3)),
             vec![("MUTASTIC_ACTIVE", "3".to_string())]
         );
-        for (key, _) in crate::properties::EVERY_RUN {
-            assert!(!key.contains("SHRINK"), "{key}");
-        }
+        let shrinking: Vec<_> = crate::properties::EVERY_RUN
+            .into_iter()
+            .filter(|(key, _)| key.contains("SHRINK"))
+            .collect();
+        assert_eq!(shrinking, [("PROPTASTIC_SHRINK", "true")]);
     }
 
-    /// Every test process runs proptastic's `local` profile on its own tries, with no check of
-    /// which values mattered, however the person's shell, CI or build sets them, and after the
-    /// package's own variables: the tries that judge a mutant are the same in every run. Shrinking
-    /// stays as the person has it.
+    /// Every test process runs proptastic's `local` profile on its own tries and certainty, with
+    /// no time budget, shrinking on and no check of which values mattered, however the person's
+    /// shell or CI sets them, and after the package's own variables: the search that judges a
+    /// mutant is the same in every run.
     #[test]
     fn every_test_process_runs_proptastics_local_profile() {
+        let theirs = [
+            ("PROPTASTIC_PROFILE", "nightly"),
+            ("PROPTASTIC_TRIES", "5000"),
+            ("PROPTASTIC_BUDGET", "1ms"),
+            ("PROPTASTIC_CERTAINTY", "0.05"),
+            ("PROPTASTIC_SHRINK", "false"),
+            ("PROPTASTIC_REDRAWS", "40"),
+        ];
         let binary = Binary {
             target: "props".into(),
             kind: "test".into(),
             path: "props".into(),
-            env: vec![
-                ("PROPTASTIC_PROFILE".into(), "nightly".into()),
-                ("PROPTASTIC_TRIES".into(), "5000".into()),
-            ],
+            env: theirs
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.to_string()))
+                .collect(),
         };
         let switched = switched(Switches::Live(3));
         let process = test_process(&binary, Path::new("."), &["a"], &switched);
@@ -766,9 +777,11 @@ mod tests {
         let of = |key: &str| given.get(key).cloned().flatten();
         assert_eq!(of("PROPTASTIC_PROFILE").as_deref(), Some("local"));
         assert_eq!(of("PROPTASTIC_TRIES").as_deref(), Some(""));
+        assert_eq!(of("PROPTASTIC_BUDGET").as_deref(), Some(""));
+        assert_eq!(of("PROPTASTIC_CERTAINTY").as_deref(), Some(""));
+        assert_eq!(of("PROPTASTIC_SHRINK").as_deref(), Some("true"));
         assert_eq!(of("PROPTASTIC_REDRAWS").as_deref(), Some("0"));
         assert_eq!(of("MUTASTIC_ACTIVE").as_deref(), Some("3"));
-        assert!(!given.contains_key("PROPTASTIC_SHRINK"), "{given:?}");
     }
 
     /// libtest's own count of the tests it started, and none when it ran nothing.
