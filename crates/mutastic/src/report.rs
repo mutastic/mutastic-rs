@@ -111,6 +111,10 @@ impl Reporting for Rust {
         crate::operator_docs::url(operator)
     }
 
+    fn inputs(function: &Function) -> Vec<String> {
+        function.ext.inputs.clone()
+    }
+
     fn explanation(operator: &str) -> Option<String> {
         crate::callrules::find(operator)
             .map(|rule| rule.explanation.clone())

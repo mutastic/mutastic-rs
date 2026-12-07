@@ -1030,7 +1030,7 @@ pub fn ignore<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     let entry = ignores::Entry {
         id: id.clone(),
         at: format!("{}, line {}", function.path, mutant.line),
-        change: crate::words::advise::<E::Idioms>(mutant, &function.name, &Default::default())
+        change: crate::words::advise::<E::Idioms>(mutant, &function.name, &Default::default(), &[])
             .change,
         code: crate::engine::source_line(&found, index).trim().to_string(),
         reason: reason.clone(),

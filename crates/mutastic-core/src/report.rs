@@ -373,8 +373,9 @@ impl<'a, E: Reporting> View<'a, E> {
 
     fn advice(&self, result: &MutantResult) -> Advice {
         let mutant = self.mutant(result);
-        let name = &self.found.functions[mutant.function].name;
-        let mut advice = E::advise(mutant, name, &result.inputs);
+        let function = &self.found.functions[mutant.function];
+        let name = &function.name;
+        let mut advice = E::advise(mutant, name, &result.inputs, &E::inputs(function));
         if let Some(named) = self.named(result).filter(|named| !named.meaning.is_empty()) {
             named_notes(&mut advice.notes, &named, result);
         }
@@ -1070,7 +1071,7 @@ pub fn running<E: Reporting>(found: &Crate<E>, mutant: &Mutant, style: Style) ->
         mutant.line,
         style.bold(&method(found, mutant)),
         style.code(&untrusted::escape(
-            &E::advise(mutant, name, &BTreeMap::new()).change
+            &E::advise(mutant, name, &BTreeMap::new(), &[]).change
         ))
     )
 }
@@ -1133,7 +1134,7 @@ pub fn file_finished<E: Reporting>(
             method(found, mutant),
             style.dim(&format!(":{}", mutant.line)),
             style.code(&untrusted::escape(
-                &E::advise(mutant, name, &result.inputs).change
+                &E::advise(mutant, name, &result.inputs, &[]).change
             ))
         );
     }

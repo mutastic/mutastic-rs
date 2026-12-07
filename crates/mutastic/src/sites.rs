@@ -917,6 +917,44 @@ fn top_level_split(text: &str) -> Vec<&str> {
 
 /// A node's text with whitespace and comments collapsed to single spaces, so a copy of it never
 /// adds a line.
+/// The parameters of `function` that are its inputs, as a card's fix may name them (decision 78):
+/// each bound by its name alone, not `mut`, and neither assigned nor shadowed in `body`. Any other
+/// is left out, and a fix comparing it says the comparison instead.
+fn inputs(function: &ast::Fn, body: &ast::BlockExpr) -> Vec<String> {
+    let changed: BTreeSet<String> = body
+        .syntax()
+        .descendants()
+        .filter_map(|node| {
+            if let Some(pat) = ast::IdentPat::cast(node.clone()) {
+                return Some(pat.name()?.text().to_string());
+            }
+            let assignment = ast::BinExpr::cast(node)?;
+            matches!(assignment.op_kind(), Some(BinaryOp::Assignment { .. })).then_some(())?;
+            let target = plain(assignment.lhs()?.syntax());
+            let root = target
+                .trim_start_matches(['*', '(', ' '])
+                .split(['.', '[', ' ', ')'])
+                .next()?
+                .to_string();
+            Some(root)
+        })
+        .collect();
+    function
+        .param_list()
+        .map(|list| {
+            list.params()
+                .filter_map(|param| match param.pat()? {
+                    ast::Pat::IdentPat(pat) if pat.mut_token().is_none() => {
+                        Some(pat.name()?.text().to_string())
+                    }
+                    _ => None,
+                })
+                .filter(|name| !changed.contains(name))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn plain(node: &SyntaxNode) -> String {
     let mut out = String::new();
     for token in node
@@ -1039,7 +1077,10 @@ impl Finder<'_> {
             body_open,
             numbers,
             public,
-            ext: crate::rust_model::Function { callable },
+            ext: crate::rust_model::Function {
+                callable,
+                inputs: inputs(function, &body),
+            },
         });
         let context = Context {
             function: index,
@@ -1979,6 +2020,39 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    /// Decision 78: a function's inputs are its parameters bound by name, not `mut`, and neither
+    /// assigned nor shadowed in its body, a field of one included; never a receiver's field.
+    #[test]
+    fn a_functions_inputs_are_the_parameters_its_body_leaves_as_they_came() {
+        let found = found(
+            "pub struct Order { pub total: u32 }\n\
+             pub fn plain(total: u32, order: &Order) -> bool { total > 3 && order.total > 3 }\n\
+             pub fn changed(mut a: u32, b: u32, c: u32, (d, e): (u32, u32)) -> bool {\n\
+                 a += 1;\n\
+                 let b = b * 2;\n\
+                 let f = |c: u32| c > 1;\n\
+                 a > b && f(c) && d > e\n\
+             }\n\
+             pub fn fields(order: &mut Order, other: &Order) -> bool {\n\
+                 order.total = 1;\n\
+                 order.total > other.total\n\
+             }\n\
+             impl Order { pub fn big(&self, limit: u32) -> bool { self.total > limit } }\n",
+        );
+        let inputs = |name: &str| {
+            found
+                .functions
+                .iter()
+                .find(|function| function.name == name)
+                .map(|function| function.ext.inputs.clone())
+                .unwrap()
+        };
+        assert_eq!(inputs("plain"), ["total", "order"]);
+        assert!(inputs("changed").is_empty(), "{:?}", inputs("changed"));
+        assert_eq!(inputs("fields"), ["other"]);
+        assert_eq!(inputs("big"), ["limit"]);
     }
 
     #[test]

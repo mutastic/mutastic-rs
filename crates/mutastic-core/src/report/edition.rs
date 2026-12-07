@@ -68,9 +68,22 @@ pub trait Reporting: Edition + Extension + Sized + 'static {
     fn toolchain(run: &Self::Run) -> (&'static str, &str);
     /// What `run-started` says of a run's build besides the core's fields.
     fn run_fields(run: &Self::Run) -> Map<String, Value>;
-    /// What a card says of `mutant`, in function `name`, given the inputs its tests passed.
-    fn advise(mutant: &Mutant, name: &str, seen: &BTreeMap<String, Vec<i128>>) -> Advice {
-        crate::words::advise::<Self::Idioms>(mutant, name, seen)
+    /// What a card says of `mutant`, in function `name`, given the inputs its tests passed and the
+    /// function's [`inputs`](Reporting::inputs).
+    fn advise(
+        mutant: &Mutant,
+        name: &str,
+        seen: &BTreeMap<String, Vec<i128>>,
+        inputs: &[String],
+    ) -> Advice {
+        crate::words::advise::<Self::Idioms>(mutant, name, seen, inputs)
+    }
+
+    /// The names of `function`'s parameters that are its inputs, as a card's fix may name them
+    /// (decision 78): each the body neither assigns nor shadows. None by default, and a fix then
+    /// says the comparison rather than an input.
+    fn inputs(_function: &Function<Self>) -> Vec<String> {
+        Vec::new()
     }
 
     /// The value a suggested call to `function` is at the edge of, when the source names it.

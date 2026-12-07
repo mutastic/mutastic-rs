@@ -279,6 +279,7 @@ pub fn entries<E: crate::report::Reporting>(report: &crate::run::Report<E>) -> V
                     mutant,
                     &function.name,
                     &Default::default(),
+                    &[],
                 )
                 .change,
             };

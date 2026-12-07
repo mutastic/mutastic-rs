@@ -22,6 +22,8 @@ impl Extension for Rust {
 pub struct Function {
     /// How a test calls it with whole numbers alone, when one can: what a suggested test writes.
     pub callable: Option<Callable>,
+    /// Its parameters that are its inputs, as a card's fix may name them (decision 78).
+    pub inputs: Vec<String>,
 }
 
 /// The package under test, as Cargo has it.
