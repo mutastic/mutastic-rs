@@ -417,6 +417,12 @@ mod tests {
             1,
             "{full}"
         );
+        assert!(
+            full.contains("   = mutant  - return 0;\n             + return 1;\n   = operator  mutastic/return-value\n"),
+            "{full}"
+        );
+        assert!(!full.contains("· m00000002"), "{full}");
+        assert!(!agent.contains("not covered m00000002:"), "{agent}");
         let classic = super::super::render(&both, Format::Full, style(Vocabulary::Classic));
         assert!(
             classic
@@ -452,6 +458,31 @@ mod tests {
         );
         assert!(help(&view, &both.results[0]).is_some());
         assert_eq!(help(&view, &both.results[1]), None);
+        // The reason is a not-covered mutant's only.
+        let mut caught = uncovered(0, true);
+        caught.status = Status::Killed;
+        assert!(!is_only_failing(&caught));
+    }
+
+    /// With none that only failing tests reached, no card and no heading for them; and a caught
+    /// mutant is in neither list.
+    #[test]
+    fn with_none_there_is_no_card() {
+        let mut caught = uncovered(0, false);
+        caught.status = Status::Killed;
+        caught.killed_by = Some("a::good".to_string());
+        let plain = style(Vocabulary::Plain);
+        let none = report(vec![caught.clone(), uncovered(1, false)], false);
+        let full = super::super::render(&none, Format::Full, plain);
+        assert!(!full.contains("only tests that fail"), "{full}");
+        assert!(
+            full.contains("○ src/lib.txt:2 total() (1 mutant)"),
+            "{full}"
+        );
+        caught.mutant = 1;
+        let carded = report(vec![uncovered(0, true), caught], false);
+        let agent = super::super::render(&carded, Format::Agent, plain);
+        assert!(!agent.contains("no test reaches these lines"), "{agent}");
     }
 
     /// Asked for by id, its fate says why, with its card; `explain` gives what to do as its help.
