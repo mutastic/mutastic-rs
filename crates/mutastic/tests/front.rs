@@ -486,6 +486,20 @@ fn install(root: &Path, sum: Option<&str>) -> (Output, PathBuf) {
 }
 
 fn install_version(root: &Path, sum: Option<&str>, version: &str) -> (Output, PathBuf) {
+    let bin = root.join("bin");
+    let output = installer(root, sum, version)
+        .env("HOME", root)
+        .env("MUTASTIC_HOME", root.join("home"))
+        .env("MUTASTIC_BIN_DIR", &bin)
+        .output()
+        .unwrap();
+    (output, bin)
+}
+
+/// The installer, to run on `version`, published under `root` with each archive's checksum, or
+/// `sum`, as SHA256SUMS lists it. It gets only a `PATH` from this environment, as in a container,
+/// so nothing here, such as a `MUTASTIC_HOME`, sends it elsewhere.
+fn installer(root: &Path, sum: Option<&str>, version: &str) -> Command {
     let releases = root.join("releases");
     let at = releases.join(format!("download/v{version}"));
     std::fs::create_dir_all(&at).unwrap();
@@ -523,21 +537,18 @@ fn install_version(root: &Path, sum: Option<&str>, version: &str) -> (Output, Pa
         sums.push_str(&format!("{}  {name}.tar.gz\n", sum.unwrap_or(&actual)));
     }
     write(&at.join("SHA256SUMS"), &sums);
-    let bin = root.join("bin");
-    let installer = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/install.sh");
-    let output = Command::new("sh")
-        .arg(installer)
-        .env("HOME", root)
-        .env("MUTASTIC_HOME", root.join("home"))
-        .env("MUTASTIC_BIN_DIR", &bin)
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/install.sh");
+    let mut command = Command::new("sh");
+    command
+        .arg(script)
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
         .env("MUTASTIC_NATIVE_VERSION", version)
         .env(
             "MUTASTIC_NATIVE_RELEASES",
             format!("file://{}", releases.display()),
-        )
-        .output()
-        .unwrap();
-    (output, bin)
+        );
+    command
 }
 
 #[test]
@@ -563,6 +574,37 @@ fn the_installer_checks_the_native_command_and_links_it() {
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     let ran = Command::new(bin.join("mutastic")).output().unwrap();
     assert_eq!(text(&ran.stdout), "native 1.4.0\n");
+}
+
+/// A container sets no `SHELL`, and `env -i` no `HOME` either: the installer installs with only a
+/// `PATH` and where to install, says which line puts the commands on it, and with no `HOME` to
+/// put them in, asks for one.
+#[test]
+fn the_installer_runs_in_a_bare_container() {
+    let root = scratch("install-bare");
+    let bin = root.join("bin");
+    let output = installer(&root, None, "9.9.9")
+        .env("MUTASTIC_HOME", root.join("home"))
+        .env("MUTASTIC_BIN_DIR", &bin)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert_eq!(text(&output.stderr), "");
+    assert!(text(&output.stdout).contains(&format!(
+        "  export PATH=\"{}:$PATH\"   (in your shell's startup file)\n",
+        bin.display()
+    )));
+    let ran = Command::new(bin.join("mutastic")).output().unwrap();
+    assert_eq!(text(&ran.stdout), "native 9.9.9\n");
+
+    let root = scratch("install-homeless");
+    let output = installer(&root, None, "9.9.9").output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        text(&output.stderr),
+        "mutastic: HOME isn't set: set it, or MUTASTIC_HOME and MUTASTIC_BIN_DIR, to say where \
+         mutastic goes\n"
+    );
 }
 
 /// A Swift package or an Xcode project is the Swift edition's: with none named, installed or found
