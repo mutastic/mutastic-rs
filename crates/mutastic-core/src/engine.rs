@@ -640,6 +640,7 @@ fn run_from<E: Running>(
         mutants: selected.len(),
         flaky: flaky.len(),
         cost: costs.iter().map(|cost| cost.expected).sum(),
+        runs: costs.iter().map(|cost| cost.runs).sum(),
         notes: &notes,
     });
 
@@ -684,7 +685,7 @@ fn run_from<E: Running>(
         files.finished(
             (&found, project),
             &result,
-            (worker, cost.expected),
+            (worker, cost.expected, cost.runs),
             progress,
         );
         let audit = unskipped
@@ -958,19 +959,21 @@ fn estimate_from<E: Running>(
     let sites = measured(&found, &live, &built.unviable, &tests, &reach, true);
     let first = first_at_site(&found, &live, &built.unviable);
     let limits = limits_for(edition, options.workers, options, &reach);
+    let costs: Vec<Cost> = live
+        .iter()
+        .map(|&m| {
+            let at = (&built.unviable, &limits);
+            cost(&found, m, first[m], at, &tests, &reach)
+        })
+        .collect();
     progress(Progress::Covered {
         tests: tests.len(),
         toolchain: &edition.toolchain(),
         took: covering.elapsed(),
         mutants: live.len(),
         flaky,
-        cost: live
-            .iter()
-            .map(|&m| {
-                let at = (&built.unviable, &limits);
-                cost(&found, m, first[m], at, &tests, &reach).expected
-            })
-            .sum(),
+        cost: costs.iter().map(|cost| cost.expected).sum(),
+        runs: costs.iter().map(|cost| cost.runs).sum(),
         // The estimate runs no mutants, so there's none to run one at a time.
         notes: &[],
     });
@@ -1287,7 +1290,7 @@ impl Files {
         &self,
         (found, project): (&Crate<X>, &Project<X>),
         result: &MutantResult,
-        (worker, cost): (usize, Duration),
+        (worker, cost, runs): (usize, Duration, usize),
         progress: &(dyn Fn(Progress<X>) + Sync),
     ) {
         let Ok(mut state) = self.state.lock() else {
@@ -1304,6 +1307,7 @@ impl Files {
             project,
             worker,
             cost,
+            runs,
         });
         if file.left == 0 {
             file.done.sort_by_key(|r| r.mutant);
@@ -1538,12 +1542,14 @@ fn first_at_site<X: crate::edition::Extension>(
 
 /// What a mutant should take, and when it's slow: its covering tests' own time, and three times
 /// that or half its limit, whichever comes first; and its limit, each artifact's added up, under
-/// the ceiling. One no test reaches, or that isn't run, costs nothing.
+/// the ceiling; and its test runs, one for each artifact its covering tests are in. One no test
+/// reaches, or that isn't run, costs nothing.
 struct Cost {
     expected: Duration,
     slow: Duration,
     limit: Duration,
     tests: usize,
+    runs: usize,
 }
 
 fn cost<X: crate::edition::Extension>(
@@ -1559,6 +1565,7 @@ fn cost<X: crate::edition::Extension>(
         slow: Duration::ZERO,
         limit: Duration::ZERO,
         tests: 0,
+        runs: 0,
     };
     let mutant = &found.mutants[index];
     if mutant.skipped.is_some() || unviable.contains_key(&index) {
@@ -1579,6 +1586,7 @@ fn cost<X: crate::edition::Extension>(
         slow: (expected * 3).min(limit / 2),
         limit,
         tests: covering,
+        runs: by_artifact.len(),
     }
 }
 
