@@ -185,4 +185,4 @@ mutastic run --from-shards=shares --threshold=70
 
 For a member of a workspace, name its directory in both commands. See
 [One run across CI jobs](concepts/how-a-run-works.md#one-run-across-ci-jobs), with a workflow for
-GitHub Actions and GitLab.
+GitHub Actions, GitLab and Jenkins.
