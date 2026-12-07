@@ -9,7 +9,9 @@ Its result goes to stdout and its progress to stderr.
 ## Formats
 
 `--format` chooses how a run prints its result. At a terminal it's `full`; when stdout isn't a
-terminal, such as in CI or a pipe, it's `concise`; with `MUTASTIC_AGENT=1` it's `agent`.
+terminal, such as in CI or a pipe, it's `concise`; under a coding agent's harness (`CLAUDECODE`
+and the others it sets), or with `MUTASTIC_AGENT=1`, it's `agent`, and `MUTASTIC_AGENT=0` says no
+agent runs it.
 `MUTASTIC_FORMAT` sets it too: see [Environment and exit codes](../reference/commands.md#environment).
 
 ### `full`
@@ -54,7 +56,7 @@ pricing fixture:
     reproduce  mutastic run --only=mb2f8ae57 fixtures/pricing
     or ignore  mutastic ignore mb2f8ae57 --reason="<why>" fixtures/pricing
 
- Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
+ hint: mutastic explain mb2f8ae57 fixtures/pricing   (why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 10 caught · ✗ 1 missed (11)
@@ -95,7 +97,7 @@ card. For a person who wants the gaps and not the rest.
             inputs seen: 50, 250 (none is 100)
     = id: mb2f8ae57 · mutastic run --only=mb2f8ae57 fixtures/pricing --format=full for the whole card
 
- Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
+ hint: mutastic explain mb2f8ae57 fixtures/pricing   (why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 10 caught · ✗ 1 missed (11)
@@ -119,7 +121,7 @@ One line for each line with a missed mutant, with its ids, then the summary. For
  Missed ────────────────────────────────────────────────────────────
  ✗ src/lib.rs:26 no test checks discount() at total == 100 mb2f8ae57
 
- Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
+ hint: mutastic explain mb2f8ae57 fixtures/pricing   (why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 10 caught · ✗ 1 missed (11)
@@ -147,7 +149,7 @@ where they gather.
    discount() 1 missed
      26:18   ✗ no test checks discount() at total == 100 mb2f8ae57
 
- Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
+ hint: mutastic explain mb2f8ae57 fixtures/pricing   (why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 10 caught · ✗ 1 missed (11)
@@ -194,6 +196,7 @@ decline: if a mutant's case can't happen in practice, or the change is one no ca
    reproduce: mutastic run --only=mb2f8ae57 fixtures/pricing
    or propose: mutastic ignore mb2f8ae57 --propose --as=<equivalent|unreachable|…> --reason="Differs only when <case>. That can't happen because <why>." fixtures/pricing
 <<end mutastic-data 12ac799b>>
+hint: `mutastic explain mb2f8ae57 fixtures/pricing` (why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does)
 ```
 
 #### The agent format's contract
@@ -213,6 +216,11 @@ From 1.0.0 its structure is fixed, and its words are not:
 - **The fence:** the entries, what no test reaches and the code not built here come after
   `decline:` (and `tasks:`), between `<<mutastic-data TOKEN>>` and `<<end mutastic-data TOKEN>>`:
   see [Agent output and untrusted text](#agent-output-and-untrusted-text).
+- **What to run next:** after a run, a `hint:` line for each command worth running next, with
+  every value filled in and why, only where it applies: `mutastic explain` for one miss,
+  `mutastic next` for several, and after a run of every mutant that took two minutes or more, the
+  `--since` that checks only your branch's or your uncommitted changes. They come last, after the
+  fence, and `run-finished` has them as `hints`. `MUTASTIC_HINTS=0` leaves them out.
 - **At 100%:** with nothing missed and nothing unreached, the verdict, `vs last run:`, `reports:`
   and any notes are the whole of it: nothing is left for `rules:` and `decline:` to govern, and
   there's nothing of the project's to quote, so no fence opens, unless code isn't built here.
@@ -287,7 +295,7 @@ it finishes, and a `progress` event every 30 seconds; then `run-finished`. See
 {"schema":"mutastic.events/v1","edition":"rust","reason":"phase-finished","phase":"mutants","durationMs":66}
 {"schema":"mutastic.events/v1","edition":"rust","reason":"phase-started","phase":"checking"}
 {"schema":"mutastic.events/v1","edition":"rust","reason":"phase-finished","phase":"checking","durationMs":9}
-{"schema":"mutastic.events/v1","edition":"rust","reason":"run-finished","toolchain":{"name":"rustc","version":"1.99.1"},"mutants":11,"killed":10,"survived":1,"timeout":0,"noCoverage":0,"ignored":0,"runtimeError":0,"notMutated":{"unsafe":0,"cfg":0},"score":90.9,"threshold":80,"passed":true,"coveredScore":90.9,"tests":3,"workers":1,"workersStarted":1,"coverageMs":11,"flaky":[],"flakyEvidence":[],"testsLeftOut":[],"likelyFlaky":[],"unrelatedCatches":[],"reports":["target/mutastic/mutation.json","target/mutastic/mutation.html"],"staleIgnores":[],"build":{"rounds":2,"unviable":0,"setupMs":101},"durationMs":212,"sleptMs":0}
+{"schema":"mutastic.events/v1","edition":"rust","reason":"run-finished","toolchain":{"name":"rustc","version":"1.99.1"},"mutants":11,"killed":10,"survived":1,"timeout":0,"noCoverage":0,"ignored":0,"runtimeError":0,"notMutated":{"unsafe":0,"cfg":0},"score":90.9,"threshold":80,"passed":true,"coveredScore":90.9,"tests":3,"workers":1,"workersStarted":1,"coverageMs":11,"flaky":[],"flakyEvidence":[],"testsLeftOut":[],"likelyFlaky":[],"unrelatedCatches":[],"reports":["target/mutastic/mutation.json","target/mutastic/mutation.html"],"staleIgnores":[],"hints":[{"command":"mutastic explain mb2f8ae57 fixtures/pricing","why":"why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does"}],"build":{"rounds":2,"unviable":0,"setupMs":101},"durationMs":212,"sleptMs":0}
 ```
 
 ## When the machine sleeps

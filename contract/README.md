@@ -58,7 +58,9 @@ It needs node. The newest pin is read in `tests/contract.rs` itself, as the chec
 
 The contract states each behaviour once. This edition follows every shared entry, fills each slot
 (a difference with `each`) with its binding's `says`, and keeps only the deviations that name
-`rust`. One that is `pending` has an issue and a target release, and `scripts/release-check.sh`
+`rust` and don't mark it `implemented`: one it has carried out is gone for it, while the entry
+waits for the other editions it names, so its items are checked as the shared text says. One that
+is `pending` has an issue and a target release, and `scripts/release-check.sh`
 refuses a release while any such entry has no issue or target, or a target gone by, or a `dated`
 one has reached its `until`: the shared `contract.mjs release rust X.Y.Z`, on the contract at the
 pin.

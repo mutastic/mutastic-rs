@@ -18,11 +18,9 @@ const COLUMN: usize = 26;
 /// The tool's `--help`, at `version`: every command, examples, every option by its group, the
 /// environment and the exit codes.
 pub fn general<D: Declaring>(version: &str) -> String {
-    let mut out = vec![
-        format!("{} {version}: {}", D::TOOL, D::TAGLINE),
-        String::new(),
-        "Usage:".to_string(),
-    ];
+    let mut out = vec![tagline::<D>(version)];
+    out.extend(start_here_section::<D>());
+    out.extend([String::new(), "Usage:".to_string()]);
     let usage: Vec<Entry> = D::COMMANDS
         .iter()
         .map(|command| Entry {
@@ -58,6 +56,41 @@ pub fn general<D: Declaring>(version: &str) -> String {
         WIDTH,
     ));
     out.join("\n")
+}
+
+/// The tool with no arguments, at `version`: the tagline, what to run first and where the rest is,
+/// not the whole reference, which buries the few commands a newcomer needs. The whole `--help`
+/// when the tool names nothing to start with.
+pub fn start_here<D: Declaring>(version: &str) -> String {
+    if D::START_HERE.is_empty() {
+        return general::<D>(version);
+    }
+    let mut out = vec![tagline::<D>(version)];
+    out.extend(start_here_section::<D>());
+    out.push(String::new());
+    out.extend(wrapped(
+        &format!(
+            "{} --help shows every command and option. Docs: {}",
+            D::TOOL,
+            D::DOCS
+        ),
+        WIDTH,
+    ));
+    out.join("\n")
+}
+
+/// `mutastic 1.5.1: finds the changes your tests don't notice.`
+fn tagline<D: Declaring>(version: &str) -> String {
+    format!("{} {version}: {}", D::TOOL, D::TAGLINE)
+}
+
+/// `Start here:` and its recipes after a blank line, laid out as `Usage:`'s entries; nothing when
+/// the tool names none.
+fn start_here_section<D: Declaring>() -> Vec<String> {
+    if D::START_HERE.is_empty() {
+        return Vec::new();
+    }
+    section("Start here:", D::START_HERE)
 }
 
 /// `<tool> run --help`: its usage, what it does, how it exits, examples, its options, the exit

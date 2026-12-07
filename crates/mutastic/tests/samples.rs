@@ -5777,6 +5777,9 @@ fn assert_commands_are_mutastics(text: &str) {
         let command = found.as_str();
         let command = command.strip_suffix(" passes").unwrap_or(command);
         let command = command.strip_suffix(')').unwrap_or(command);
+        // The explain hint's why names the verify that proves a fix: `then mutastic verify <id>
+        // <dir> once one does`.
+        let command = command.strip_suffix(" once one does").unwrap_or(command);
         assert!(
             strict.iter().any(|shape| shape.is_match(command)),
             "a command not in mutastic's shape: {command:?}\n{text}"
@@ -7052,4 +7055,121 @@ fn coverage_instrumentation_is_left_out_of_the_build_and_the_tests() {
     assert_eq!(profraws(&profiles), Vec::<std::path::PathBuf>::new());
     assert_eq!(profraws(&copy), Vec::<std::path::PathBuf>::new());
     std::fs::remove_dir_all(&profiles).ok();
+}
+
+/// `mutastic` on `args`, with `env` set, from a shell no coding agent runs: stdout and stderr.
+fn mutastic_with(args: &[&str], env: &[(&str, &str)]) -> (String, String) {
+    let mut command = common::mutastic_command();
+    command
+        .args(args)
+        .env_remove("MUTASTIC_FORMAT")
+        .env_remove("MUTASTIC_AGENT")
+        .env_remove("MUTASTIC_HINTS")
+        .env("NO_COLOR", "1");
+    for (name, value) in env {
+        command.env(name, value);
+    }
+    let output = command.output().unwrap();
+    (
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// After a run, what to run next, with every value filled in (decision 74): `explain` for the one
+/// miss, as a ` hint:` line under it, the agent format's `hint:` line where the switch puts it, and
+/// `run-finished`'s `hints`; `next` for two or more; and `MUTASTIC_HINTS=0` says none of it.
+#[test]
+fn a_run_hints_what_to_run_next_where_it_applies() {
+    let dir = fixture("pricing");
+    let explain = format!(
+        "mutastic explain mb2f8ae57 {dir}` (why no test catches it; then mutastic verify \
+         mb2f8ae57 {dir} once one does)"
+    );
+    let (concise, _) = mutastic_with(&["run", &dir, "--format=concise"], &[]);
+    assert!(
+        concise.contains(&format!(
+            "\n hint: mutastic explain mb2f8ae57 {dir}   (why no test catches it; then mutastic \
+             verify mb2f8ae57 {dir} once one does)\n\n"
+        )),
+        "{concise}"
+    );
+    assert!(!concise.contains("Next:"), "{concise}");
+    let (agent, _) = mutastic_with(&["run", &dir, "--format=agent"], &[]);
+    let hint = format!("hint: `{explain}\n");
+    let fence_closes = agent.rfind("<<end mutastic-data ").unwrap();
+    let fence_opens = agent.find("<<mutastic-data ").unwrap();
+    let at = agent.find(&hint).unwrap_or_else(|| panic!("{agent}"));
+    match mutastic_core::hints::AGENT_PLACEMENT {
+        mutastic_core::hints::Placement::AfterFence => {
+            assert!(at > fence_closes && agent.ends_with(&hint), "{agent}")
+        }
+        mutastic_core::hints::Placement::BeforeFence => assert!(at < fence_opens, "{agent}"),
+    }
+    let (jsonl, _) = mutastic_with(&["run", &dir, "--format=jsonl"], &[]);
+    let finished = events(&jsonl).pop().unwrap();
+    assert_eq!(finished["reason"], "run-finished");
+    assert_eq!(
+        finished["hints"],
+        serde_json::json!([{
+            "command": format!("mutastic explain mb2f8ae57 {dir}"),
+            "why": format!("why no test catches it; then mutastic verify mb2f8ae57 {dir} once one does"),
+        }])
+    );
+    let errors: Vec<String> = schema()
+        .iter_errors(&finished)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{finished}\n{}", errors.join("\n"));
+
+    let (stronger, _) = mutastic_with(
+        &["run", &dir, "--operators=stronger", "--format=concise"],
+        &[],
+    );
+    assert!(
+        stronger.contains(&format!(
+            "\n hint: mutastic next {dir}   (the 8 missed mutants one at a time, the one most worth \
+             a test first)\n"
+        )),
+        "{stronger}"
+    );
+
+    let off = [("MUTASTIC_HINTS", "0")];
+    let (concise, _) = mutastic_with(&["run", &dir, "--format=concise"], &off);
+    let (agent, _) = mutastic_with(&["run", &dir, "--format=agent"], &off);
+    let (jsonl, _) = mutastic_with(&["run", &dir, "--format=jsonl"], &off);
+    assert!(!concise.contains("hint:"), "{concise}");
+    assert!(!agent.contains("hint:"), "{agent}");
+    assert_eq!(
+        events(&jsonl).pop().unwrap()["hints"],
+        serde_json::json!([])
+    );
+}
+
+/// A coding agent's harness picks the agent format when none is asked for, and its failures end in
+/// `run-failed` (decision 75); `MUTASTIC_AGENT=0` says no agent runs it; a variable a person's
+/// shell can have too changes only progress; and a format asked for still wins.
+#[test]
+fn a_coding_agents_harness_picks_the_agent_format() {
+    let dir = fixture("pricing");
+    let agent = |env: &[(&str, &str)]| {
+        mutastic_with(&["run", &dir], env)
+            .0
+            .starts_with("mutastic: PASS · score 90.9%")
+    };
+    assert!(agent(&[("CLAUDECODE", "1")]));
+    assert!(agent(&[("AI_AGENT", "claude-code")]));
+    assert!(agent(&[("MUTASTIC_AGENT", "1")]));
+    assert!(!agent(&[]));
+    assert!(!agent(&[("CLAUDECODE", "1"), ("MUTASTIC_AGENT", "0")]));
+    assert!(!agent(&[("REPL_ID", "x")]));
+    assert!(!agent(&[
+        ("CLAUDECODE", "1"),
+        ("MUTASTIC_FORMAT", "concise")
+    ]));
+    let (stdout, _) = mutastic_with(&["run", &dir, "--format=concise"], &[("CLAUDECODE", "1")]);
+    assert!(!stdout.starts_with("mutastic: "), "{stdout}");
+    let (failed, _) = mutastic_with(&["run", &dir, "--threshold=x"], &[("CLAUDECODE", "1")]);
+    let event: Value = serde_json::from_str(failed.lines().last().unwrap()).unwrap();
+    assert_eq!(event["reason"], "run-failed", "{failed}");
 }

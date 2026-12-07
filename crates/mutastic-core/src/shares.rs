@@ -488,6 +488,7 @@ impl Shares {
             written: Vec::new(),
             pages: None,
             stale_ignores: run.stale_ignores,
+            hints: Vec::new(),
             scope: None,
             flaky: self.flaky(),
             likely_flaky: self.likely_flaky(),

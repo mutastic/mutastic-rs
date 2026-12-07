@@ -38,7 +38,8 @@ in.
 
 Put this in the project's `AGENTS.md`, which Codex and opencode read. Claude Code reads
 `CLAUDE.md`: put it there, or a line `@AGENTS.md` that brings it in. Or paste it into the prompt
-with the spec.
+with the spec. `mutastic init --agents` prints shorter notes on using mutastic for that file,
+which `--write` adds to it, or replaces where an older version's are.
 
 ```md
 ## Working test-first
@@ -149,6 +150,7 @@ not covered (no test reaches these lines; fix the missed mutants first):
   or propose: mutastic ignore m3cb93ad0 --propose --as=<equivalent|unreachable|…> --reason="Differs only when <case>. That can't happen because <why>." fixtures/pricing
   start with: assert_eq!(Pricing::new().loyalty_credit(0), 0);
 <<end mutastic-data b81f7056>>
+hint: `mutastic next --since=HEAD --format=agent fixtures/pricing` (the 2 missed mutants one at a time, the one most worth a test first)
 ```
 
 The `rules:` line comes first: tests only, and never production code changed to make a mutant go

@@ -30,15 +30,15 @@
     [2mreproduce [0m mutastic run --only=mb2f8ae57 fixtures/pricing
     [2mor ignore [0m mutastic ignore mb2f8ae57 --reason="<why>" fixtures/pricing
 
-[2m Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing[0m
+[2m hint: mutastic explain mb2f8ae57 fixtures/pricing   (why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does)[0m
 
  [2m    Files[0m  [32m[1m0 clean[0m[0m[2m | [0m[1;31m[1m1 with misses[0m[0m
  [2m  Mutants[0m  [32m✓ [1m10 caught[0m[0m[2m · [0m[1;31m✗ [1m1 missed[0m[0m[2m (11)[0m
  [2m Worst at[0m  Pricing::discount() 1 ✗
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  13[2m (33 without coverage selection)[0m
- [2m Start at[0m  09:44:02
- [2m Duration[0m  6.1s [2m(setup 1.6s, build 4.2s, coverage 11ms, mutants 91ms, checking 49ms, reports 81ms)[0m
- [2m    Tests[0m  3 on rustc 1.100.0 · 4 workers
+ [2m Start at[0m  03:46:25
+ [2m Duration[0m  515ms [2m(setup 22ms, build 447ms, coverage 3ms, mutants 21ms, checking 2ms, reports 2ms)[0m
+ [2m    Tests[0m  3 on rustc 1.99.1 · 4 workers
  [2m  Reports[0m  fixtures/pricing/target/mutastic/mutation.json[2m · [0mfixtures/pricing/target/mutastic/mutation.html
  [2m    Score[0m  [32m[1m90.9%[0m[0m  [42;30;1m PASS [0m [32m1 missed, above the threshold of 80.[0m

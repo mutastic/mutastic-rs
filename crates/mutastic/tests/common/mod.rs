@@ -201,6 +201,10 @@ pub fn own_copy(name: &str, label: &str) -> PathBuf {
 /// itself sets, would put every project's build, and mutastic's lock and run record with it, in
 /// that one directory: two tests on copies of one package then wait for each other, and one
 /// reads the other's runs. A test that wants a target directory sets its own.
+///
+/// Nor do the variables a coding agent's harness sets in its shell, which pick the agent format
+/// (decision 75): a test run from an agent's shell sees mutastic as a person does, as CI does. A
+/// test that wants an agent's sets one.
 #[allow(
     dead_code,
     reason = "only some test crates run mutastic, and an `expect` would fail in the others"
@@ -210,6 +214,12 @@ pub fn mutastic_command() -> std::process::Command {
     command
         .env_remove("CARGO_TARGET_DIR")
         .env_remove("CARGO_BUILD_TARGET_DIR");
+    for harness in mutastic_core::harness::HARNESSES
+        .iter()
+        .chain(mutastic_core::harness::PROGRESS_ONLY)
+    {
+        command.env_remove(harness);
+    }
     command
 }
 

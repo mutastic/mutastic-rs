@@ -124,6 +124,12 @@ pub enum Step<'a, X: Extension> {
         /// in the directory they share, so the mutants run one at a time (decision 37), and that
         /// they depend on their order (decision 40).
         notes: &'a [String],
+        /// The mutants found, and those of them about to run, by index: what a run of every
+        /// mutant plans by, such as how many a run of a change would take of them (decision 74).
+        found: &'a Crate<X>,
+        chosen: &'a [usize],
+        /// The workers the mutants run on.
+        workers: usize,
     },
     /// The results are the shares' (`--from-shards`): none run here.
     FromShares { summary: &'a str, mutants: usize },
@@ -229,23 +235,6 @@ const CI: &[&str] = &[
     "CIRCLECI",
 ];
 
-/// Set by a coding agent's harness, as std-env reads them.
-const AGENTS: &[&str] = &[
-    "CLAUDECODE",
-    "CLAUDE_CODE",
-    "GEMINI_CLI",
-    "CODEX_SANDBOX",
-    "CODEX_THREAD_ID",
-    "OPENCODE",
-    "COPILOT_AGENT",
-    "COPILOT_CLI",
-    "CURSOR_AGENT",
-    "REPL_ID",
-    "JUNIE_DATA",
-    "GOOSE_PROVIDER",
-    "AUGMENT_AGENT",
-];
-
 /// Whether a CI service runs this: some pretend to be a terminal, and a redrawn line in a log is
 /// noise.
 pub fn in_ci() -> bool {
@@ -254,10 +243,10 @@ pub fn in_ci() -> bool {
 }
 
 /// Whether a coding agent runs this: it reads the output as text, after the fact, and a harness
-/// stops a process that's quiet for too long. It changes how progress is shown, never stdout.
+/// stops a process that's quiet for too long. Progress comes as lines for it
+/// ([`crate::harness::agent_progress`]).
 pub fn under_agent() -> bool {
-    std::env::var_os("MUTASTIC_AGENT").is_some_and(|value| value == "1")
-        || AGENTS.iter().any(|name| std::env::var_os(name).is_some())
+    crate::harness::agent_progress(&crate::harness::process)
 }
 
 /// `--progress`, else `MUTASTIC_PROGRESS`, else a live block on a terminal that isn't `dumb`,
@@ -749,6 +738,7 @@ impl<E: Progressing> Inner<E> {
                 cost,
                 runs,
                 notes,
+                ..
             } => {
                 state.counts.total = mutants;
                 state.work.cost = cost;

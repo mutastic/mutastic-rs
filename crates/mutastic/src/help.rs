@@ -30,7 +30,41 @@ mod tests {
     fn every_help() -> Vec<String> {
         let mut every: Vec<String> = commands::COMMANDS.iter().map(of).collect();
         every.push(general());
+        every.push(start_here());
         every
+    }
+
+    fn start_here() -> String {
+        core::start_here::<Rust>(env!("CARGO_PKG_VERSION"))
+    }
+
+    /// With no arguments, what to run first and where the rest is (decision 77); `--help` starts
+    /// with the same, before `Usage:`.
+    #[test]
+    fn where_to_start_comes_first() {
+        let recipes = "\n\
+            Start here:\n\
+            \x20 mutastic run                      Every mutant in the project, and which ones no test catches\n\
+            \x20 mutastic run --since=HEAD         While you change code: only what changed since the last commit\n\
+            \x20 mutastic run --since=origin/main  On a branch or pull request: only the lines it changes\n\
+            \x20 mutastic next                     The missed mutants one at a time, the one most worth a test\n\
+            \x20                                   first\n\
+            \x20 mutastic explain ID               Why no test catches a mutant, and a test that would\n\
+            \x20 mutastic verify ID                Whether a test catches it now\n\
+            \x20 mutastic baseline                 Today's misses, so run --fail-on-new fails only on new ones\n\
+            \x20 mutastic init --agents            Notes for a coding agent's AGENTS.md; agents read --format=agent\n";
+        let tagline = format!(
+            "mutastic {}: finds the changes your tests don't notice.\n",
+            env!("CARGO_PKG_VERSION")
+        );
+        assert_eq!(
+            start_here(),
+            format!(
+                "{tagline}{recipes}\nmutastic --help shows every command and option. Docs: \
+                 https://docs.mutastic.io/rust/"
+            )
+        );
+        assert!(general().starts_with(&format!("{tagline}{recipes}\nUsage:\n")));
     }
 
     #[test]

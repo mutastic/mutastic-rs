@@ -482,7 +482,6 @@ fn readme_card(output: &str, id: &str) -> String {
     let verdict: String = output
         .lines()
         .skip_while(|line| !plain(line).trim_start().starts_with("Score "))
-        .take_while(|line| !plain(line).trim_start().starts_with("Next:"))
         .map(|line| format!("{line}\n"))
         .collect();
     assert!(plain(&verdict).contains("[PASS]"), "{output}");

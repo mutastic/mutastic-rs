@@ -122,7 +122,7 @@ mutastic run fixtures/pricing --since=HEAD
    ○ src/lib.rs:45 loyalty_credit() (1 mutant)
      try: assert_eq!(Pricing::new().loyalty_credit(0), 0);
 
- Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
+ hint: mutastic next --since=HEAD fixtures/pricing   (the 2 missed mutants one at a time, the one most worth a test first)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 2 caught · ✗ 2 missed · ○ 1 not covered (5)

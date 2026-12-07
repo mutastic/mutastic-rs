@@ -143,7 +143,7 @@ mutastic run fixtures/checkout --format=concise
  ✗ src/lib.rs:16 no test checks what receipt.push(format!("discount {off}")); does in pay() ma1e58306
  ✗ src/lib.rs:17 no test checks what pay() returns here mc509a35e
 
- Next: mutastic verify <id> fixtures/checkout · mutastic run --only=<id> fixtures/checkout · mutastic explain <id> fixtures/checkout
+ hint: mutastic next fixtures/checkout   (the 6 missed mutants one at a time, the one most worth a test first)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 4 caught · ✗ 6 missed (10)
@@ -206,7 +206,7 @@ mutastic run fixtures/checkout
    reproduce  mutastic run --only=ma4286e9f fixtures/checkout
    or ignore  mutastic ignore ma4286e9f --reason="<why>" fixtures/checkout
 
- Next: mutastic verify <id> fixtures/checkout · mutastic run --only=<id> fixtures/checkout · mutastic explain <id> fixtures/checkout
+ hint: mutastic explain ma4286e9f fixtures/checkout   (why no test catches it; then mutastic verify ma4286e9f fixtures/checkout once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 9 caught · ✗ 1 missed (10)
@@ -424,7 +424,7 @@ mutastic run fixtures/checkout --operators=stronger
     reproduce  mutastic run --only=md6d95190 fixtures/checkout
     or ignore  mutastic ignore md6d95190 --reason="<why>" fixtures/checkout
 
- Next: mutastic verify <id> fixtures/checkout · mutastic run --only=<id> fixtures/checkout · mutastic explain <id> fixtures/checkout
+ hint: mutastic explain md6d95190 fixtures/checkout   (why no test catches it; then mutastic verify md6d95190 fixtures/checkout once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 36 caught · ✗ 1 missed (37)
