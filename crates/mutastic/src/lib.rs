@@ -51,6 +51,7 @@ pub mod gate_budget;
 pub mod gate_count;
 pub mod help;
 pub mod id;
+pub mod incremental;
 pub mod java;
 pub mod limits;
 pub mod locate;

@@ -443,10 +443,7 @@ pub fn environment(command: &mut Command, project: &Project) {
             crate::cfg::PACKAGE,
             project.copy_dir().join(&project.package_dir),
         )
-        .env(
-            "CARGO_INCREMENTAL",
-            std::env::var("MUTASTIC_INCREMENTAL").unwrap_or_else(|_| "1".into()),
-        )
+        .env("CARGO_INCREMENTAL", crate::incremental::of(project).value)
         .env("CARGO_TERM_COLOR", "never")
         .env_remove("MUTASTIC_ACTIVE")
         .env_remove("MUTASTIC_COVERAGE");

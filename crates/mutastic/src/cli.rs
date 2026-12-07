@@ -364,7 +364,14 @@ impl Commanding for Rust {
     }
 
     fn note(project: &workspace::Project) -> Option<String> {
-        crate::properties::note(project)
+        let notes: Vec<String> = [
+            crate::incremental::of(project).note(),
+            crate::properties::note(project),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        (!notes.is_empty()).then(|| notes.join("\n"))
     }
 
     fn code_under_test(found: &sites::Crate) -> String {
