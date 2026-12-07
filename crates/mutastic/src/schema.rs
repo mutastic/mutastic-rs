@@ -164,19 +164,17 @@ fn quieted<'a>(
     live: &'a BTreeSet<usize>,
     recorders: &'a BTreeSet<usize>,
 ) -> impl Iterator<Item = &'a Function> {
+    let holding: BTreeSet<usize> = live
+        .iter()
+        .map(|&mutant| found.mutants[mutant].function)
+        .collect();
     found
         .functions
         .iter()
         .enumerate()
         .filter(move |(_, function)| function.file == file)
         .filter(move |(index, function)| {
-            (recorders.contains(index) && !function.numbers.is_empty())
-                || live.iter().any(|&mutant| {
-                    let mutant = &found.mutants[mutant];
-                    mutant.file == file
-                        && function.range.start <= mutant.site.start
-                        && mutant.site.end <= function.range.end
-                })
+            holding.contains(index) || (recorders.contains(index) && !function.numbers.is_empty())
         })
         .map(|(_, function)| function)
 }
