@@ -182,7 +182,305 @@ fn human_card<E: Reporting>(out: &mut String, view: &View<E>, result: &MutantRes
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::path::PathBuf;
+    use std::time::{Duration, SystemTime};
+
     use super::*;
+    use crate::report::{Format, Labels, Plain};
+    use crate::run::{LikelyFlaky, Report};
+    use crate::sites::{Change, Crate, File, Form, Function, Mutant};
+
+    const TEXT: &str = "fn total() {\n    return 0;\n}\n";
+    const BROKEN: &str = "a::fails_alone";
+
+    /// The mutant `m0000000{n}`: `total()`'s `0` becoming `{n}`.
+    fn mutant(n: usize) -> Mutant {
+        Mutant {
+            ordinal: n as u32,
+            id: format!("m0000000{n}"),
+            fingerprint: String::new(),
+            operator: "mutastic/return-value",
+            change: Change::Returns {
+                value: n.to_string(),
+            },
+            file: "src/lib.txt".into(),
+            site: 24..25,
+            caret: 24..25,
+            replacement: n.to_string(),
+            operands: Vec::new(),
+            line: 2,
+            column: 12,
+            function: 0,
+            near_unsafe: None,
+            form: Form::Expression,
+            claimed: None,
+            skipped: None,
+            twin_keys: Vec::new(),
+        }
+    }
+
+    /// Not covered: with [`ONLY_FAILING`] as its reason when `only_failing`, else none.
+    fn uncovered(mutant: usize, only_failing: bool) -> MutantResult {
+        MutantResult {
+            mutant,
+            status: Status::NoCoverage,
+            reason: only_failing.then(|| ONLY_FAILING.to_string()),
+            covered_by: Vec::new(),
+            killed_by: None,
+            killed_with: None,
+            killed_input: None,
+            killed_by_all: Vec::new(),
+            unconfirmed: None,
+            failure_origin: None,
+            false_catch_by: None,
+            flaky_catch_by: None,
+            tests_run: 0,
+            limit: None,
+            took: Duration::ZERO,
+            inputs: BTreeMap::new(),
+            suggestion: None,
+            by_assertion: false,
+        }
+    }
+
+    /// A test the run named, for `reason`, with the mutants it reached that ran again.
+    fn named(test: &str, reason: Reason, rerun: &[&str]) -> LikelyFlaky {
+        LikelyFlaky {
+            test: test.to_string(),
+            by_reason: BTreeMap::from([(reason, BTreeSet::new())]),
+            rerun: rerun.iter().map(|id| id.to_string()).collect(),
+        }
+    }
+
+    /// A run of `m00000001` and `m00000002`, with `results`: `BROKEN` failed on its own and
+    /// reached the first; another test, named for another reason, reached both.
+    fn report(results: Vec<MutantResult>, only: bool) -> Report<Plain> {
+        let function = Function {
+            ordinal: 1,
+            name: "total".to_string(),
+            path: "lib::total".to_string(),
+            module: "lib".to_string(),
+            file: "src/lib.txt".into(),
+            range: 0..TEXT.len(),
+            body_open: 12,
+            numbers: Vec::new(),
+            public: true,
+            ext: (),
+        };
+        Report {
+            project: crate::project::Project {
+                given: "here".to_string(),
+                workspace: PathBuf::from("/nowhere/here"),
+                target: PathBuf::from("/nowhere/here/target"),
+                package: "here".to_string(),
+                package_dir: PathBuf::new(),
+                roots: Vec::new(),
+                ext: (),
+            },
+            found: Crate {
+                files: vec![File {
+                    path: "src/lib.txt".into(),
+                    text: TEXT.to_string(),
+                    unparsed: Vec::new(),
+                }],
+                functions: vec![function],
+                mutants: vec![mutant(1), mutant(2)],
+                ..Crate::default()
+            },
+            results,
+            tests: 2,
+            test_runs: 2,
+            rounds: 1,
+            workers: 1,
+            threshold: 80.0,
+            setup: Duration::ZERO,
+            build: Duration::ZERO,
+            coverage: Duration::ZERO,
+            mutants: Duration::ZERO,
+            checking: None,
+            reporting: None,
+            streamed: false,
+            took: Duration::ZERO,
+            slept: Duration::ZERO,
+            started_at: None,
+            started: SystemTime::UNIX_EPOCH,
+            reports: Vec::new(),
+            written: Vec::new(),
+            pages: None,
+            stale_ignores: Vec::new(),
+            hints: Vec::new(),
+            scope: None,
+            flaky: Vec::new(),
+            revised: BTreeMap::new(),
+            likely_flaky: vec![
+                named(BROKEN, Reason::FailsAlone, &["m00000001"]),
+                named(
+                    "b::not_repeated",
+                    Reason::NotRepeated,
+                    &["m00000001", "m00000002"],
+                ),
+                named("c::elsewhere", Reason::FailsAlone, &["m00000002"]),
+            ],
+            watched: Vec::new(),
+            order_dependent: Vec::new(),
+            share: None,
+            operators: Vec::new(),
+            comparison: None,
+            fail_on_new: None,
+            built: true,
+            only,
+            at: Vec::new(),
+            audited: Vec::new(),
+            left_out: Vec::new(),
+            measured: BTreeMap::new(),
+            ext: (),
+        }
+    }
+
+    fn style(words: Vocabulary) -> Style {
+        Style {
+            color: false,
+            links: false,
+            words,
+            labels: Labels::Square,
+            each_mutant: false,
+        }
+    }
+
+    /// The card, as the agent format and `rendered` write it.
+    fn card(not_covered: &str) -> String {
+        format!(
+            "{not_covered} m00000001: covered only by a test that fails without the mutant\n   at \
+             src/lib.txt:2\n   - return 0;\n   + return 1;\n   operator: mutastic/return-value\n   \
+             covered by: {BROKEN}; it fails even without the mutant, so nothing could catch the \
+             change\n   fix: make {BROKEN} pass on its own, with no mutant in, or exclude it under \
+             `exclude-tests:` in mutastic.yaml with the reason; then run the mutant again\n   \
+             reproduce: mutastic run --only=m00000001 here\n"
+        )
+    }
+
+    /// The mutant only a failing test reached has its card wherever a run's mutants are said, in
+    /// place of a line among those no test reaches; the one no test reached keeps that line.
+    #[test]
+    fn a_mutant_only_failing_tests_reached_has_its_card() {
+        let both = report(vec![uncovered(0, true), uncovered(1, false)], false);
+        let plain = style(Vocabulary::Plain);
+
+        let agent = super::super::render(&both, Format::Agent, plain);
+        assert!(
+            agent.contains(&format!("\n1. {}", card("not covered"))),
+            "{agent}"
+        );
+        assert!(
+            agent.contains("\n- src/lib.txt:2 total() (1 mutant)\n"),
+            "{agent}"
+        );
+        assert!(
+            agent.contains("or propose: mutastic ignore m00000002 "),
+            "{agent}"
+        );
+        assert!(
+            !agent.contains("or propose: mutastic ignore m00000001 "),
+            "{agent}"
+        );
+        let classic = super::super::render(&both, Format::Agent, style(Vocabulary::Classic));
+        assert!(
+            classic.contains(&format!("\n1. {}", card("no coverage"))),
+            "{classic}"
+        );
+
+        let full = super::super::render(&both, Format::Full, plain);
+        assert!(
+            full.contains(
+                "\n Not covered (only tests that fail without the mutant reach these)\n\n \
+                 [○ NOT COVERED] covered only by a test that fails without the mutant · \
+                 m00000001\n"
+            ),
+            "{full}"
+        );
+        assert!(
+            full.contains(&format!(
+                "   = note: {BROKEN} fails even without the mutant, so nothing could catch the \
+                 change\n   = help: make {BROKEN} pass on its own, with no mutant in, or exclude \
+                 it under exclude-tests: in mutastic.yaml with the reason; then run the mutant \
+                 again\n\n   reproduce  mutastic run --only=m00000001 here\n"
+            )),
+            "{full}"
+        );
+        assert!(
+            full.contains("\n Not covered (no test reaches these lines, or only a flaky one does)"),
+            "{full}"
+        );
+        assert_eq!(
+            full.matches("○ src/lib.txt:2 total() (1 mutant)").count(),
+            1,
+            "{full}"
+        );
+        let classic = super::super::render(&both, Format::Full, style(Vocabulary::Classic));
+        assert!(
+            classic
+                .contains("\n No coverage (only tests that fail without the mutant reach these)"),
+            "{classic}"
+        );
+
+        let jsonl = super::super::render(&both, Format::Jsonl, plain);
+        let events: Vec<serde_json::Value> = jsonl
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .filter(|event: &serde_json::Value| event["reason"] == "mutant-finished")
+            .collect();
+        assert_eq!(events[0]["statusReason"], ONLY_FAILING, "{jsonl}");
+        assert_eq!(events[0]["rendered"], card("not covered"), "{jsonl}");
+        assert!(events[1].get("statusReason").is_none(), "{jsonl}");
+        assert!(events[1].get("rendered").is_none(), "{jsonl}");
+
+        let files = super::super::files::json(&both).to_string();
+        assert!(
+            files.contains(&format!("\"statusReason\":\"{ONLY_FAILING}\"")),
+            "{files}"
+        );
+        assert!(
+            files.contains("\"statusReason\":\"no test reaches this line\""),
+            "{files}"
+        );
+
+        let view = View::of(&both, true);
+        assert_eq!(
+            super::super::only_flaky(&both.likely_flaky, "m00000001", &both.results[0]).as_deref(),
+            Some(ONLY_FAILING)
+        );
+        assert!(help(&view, &both.results[0]).is_some());
+        assert_eq!(help(&view, &both.results[1]), None);
+    }
+
+    /// Asked for by id, its fate says why, with its card; `explain` gives what to do as its help.
+    #[test]
+    fn asked_for_by_id_it_says_why_and_what_to_do() {
+        let one = report(vec![uncovered(0, true)], true);
+        let plain = style(Vocabulary::Plain);
+        let agent = super::super::render(&one, Format::Agent, plain);
+        assert!(
+            agent.starts_with(
+                "mutastic: m00000001 isn't covered: covered only by a test that fails without \
+                 the mutant\n"
+            ),
+            "{agent}"
+        );
+        assert!(agent.contains(&card("not covered")), "{agent}");
+        let explained = super::super::explained(&one, None, plain);
+        assert!(
+            explained.contains(&format!(
+                "   = help: make {BROKEN} pass on its own, with no mutant in, or exclude it under \
+                 exclude-tests: in mutastic.yaml with the reason; then run the mutant again\n"
+            )),
+            "{explained}"
+        );
+        let plain_one = report(vec![uncovered(0, false)], true);
+        let explained = super::super::explained(&plain_one, None, plain);
+        assert!(!explained.contains("help:"), "{explained}");
+        assert!(!super::super::render(&plain_one, Format::Agent, plain).contains("<<mutastic-data"));
+    }
 
     #[test]
     fn the_card_names_the_failing_tests_and_what_to_do() {

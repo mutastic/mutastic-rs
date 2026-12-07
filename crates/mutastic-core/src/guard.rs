@@ -476,5 +476,22 @@ mod tests {
         marked[1].reason = None;
         covered_only_by_failing(&mut marked, &guarded);
         assert_eq!(marked[1].reason, None);
+        // Not covered after running again, but a test that doesn't fail on its own reached it
+        // first, as a likely flaky one left out; or none reached it at all.
+        let mut others = vec![
+            result(0, Status::NoCoverage, &[], None),
+            result(1, Status::NoCoverage, &[], None),
+        ];
+        let first = Guarded {
+            first: BTreeMap::from([
+                (0, result(0, Status::Killed, &["aa", "flaky"], Some("aa"))),
+                (1, result(1, Status::Survived, &[], None)),
+            ]),
+            failing_alone: vec!["aa".to_string()],
+            ..Guarded::default()
+        };
+        covered_only_by_failing(&mut others, &first);
+        assert_eq!(others[0].reason, None);
+        assert_eq!(others[1].reason, None);
     }
 }
