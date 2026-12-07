@@ -245,10 +245,19 @@ fn next(asked: Asked, missed: usize, dir: &str) -> Hint {
     }
 }
 
-/// `--operators=stronger`, the run's as typed and quoted for a shell, when it had them: what a
-/// command that follows on from the run carries, so it's of the same mutants.
+/// `--operators=stronger,-stream`, the words the run's `--operators` gave, in the order given and
+/// joined with `,`, without the spaces around them, as the Java edition gives them; quoted for a
+/// shell only where a word still needs it. What a command that follows on from the run carries, so
+/// it's of the same mutants (decision 74).
 fn operators_typed(operators: Option<&str>) -> Option<String> {
-    operators.map(|operators| format!("--operators={}", untrusted::shell_word(operators)))
+    operators.map(|operators| {
+        let words: Vec<&str> = operators
+            .split(',')
+            .map(str::trim)
+            .filter(|word| !word.is_empty())
+            .collect();
+        format!("--operators={}", untrusted::shell_word(&words.join(",")))
+    })
 }
 
 /// `mutastic explain mb2f8ae57 fixtures/pricing`: why no test catches the one miss, and how a fix
@@ -621,7 +630,8 @@ mod tests {
                 "why": "the 2 missed mutants one at a time, the one most worth a test first",
             })
         );
-        // Given twice, as the run took them; with `--since`, after it; quoted where a shell needs.
+        // Given twice, as the run took them; with `--since`, after it; without the spaces around
+        // each word, and quoted only where a word still needs it.
         let both = Asked {
             since: Some("main"),
             operators: Some("stronger,-mutastic/boundary"),
@@ -638,7 +648,15 @@ mod tests {
         };
         assert_eq!(
             said(spaced, &missed, &|| None)[0].command(),
-            "mutastic next --operators='stronger, -stream' fixtures/pricing"
+            "mutastic next --operators=stronger,-stream fixtures/pricing"
+        );
+        let quoted = Asked {
+            operators: Some(" stronger , , my op"),
+            ..asked()
+        };
+        assert_eq!(
+            said(quoted, &missed, &|| None)[0].command(),
+            "mutastic next --operators='stronger,my op' fixtures/pricing"
         );
         let one = said(stronger, &ran(&mutants, QUICK, &["m00000003"]), &|| None);
         assert_eq!(
