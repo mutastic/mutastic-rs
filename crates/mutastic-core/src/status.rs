@@ -23,6 +23,11 @@ pub const NOT_REACHED: &str =
 something kept for the whole test process can hold code from before the mutant was in. Replace \
 what was kept in the tests' setup so each test meets the code under test";
 
+/// Why a mutant is [`Status::NoCoverage`] when tests did reach it, but each fails on its own with
+/// no mutant in, so it was left out and the mutant ran again without it: its `statusReason`. Not a
+/// status of its own; the mutant gets a card that says what to do.
+pub const ONLY_FAILING: &str = "covered only by a test that fails without the mutant";
+
 impl Status {
     /// The mutation-testing report schema's name.
     pub fn schema_name(self) -> &'static str {

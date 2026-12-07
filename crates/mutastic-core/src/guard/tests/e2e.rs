@@ -85,3 +85,54 @@ fn a_new_catcher_is_checked_in_turn() {
     assert_eq!(results[0].false_catch_by.as_deref(), Some("bbb"));
     assert_eq!(guarded.first[&0].killed_by.as_deref(), Some("aa"));
 }
+
+/// A mutant that ran again and is now not covered has its own reason when every test that
+/// reached it fails on its own; one some other test reached, or that's covered still, hasn't.
+#[test]
+fn a_mutant_reached_only_by_failing_tests_says_so() {
+    let mut results = vec![
+        // Reached only by tests that fail on their own.
+        result(0, Status::Killed, &["bbb", "aa"], Some("aa")),
+        // Reached by one, missed, and so not covered once it's left out.
+        result(1, Status::Survived, &["aa"], None),
+        // Reached by a sound test too, which misses it.
+        result(2, Status::Killed, &["aa", "weak"], Some("aa")),
+        // No test reached it from the start: nothing ran again.
+        result(3, Status::NoCoverage, &[], None),
+    ];
+    let runs = fake(&["aa", "bbb"], &["bbb"]);
+    let guarded = check(&mut results, &runs);
+    covered_only_by_failing(&mut results, &guarded);
+    let reasons: Vec<Option<&str>> = results.iter().map(|r| r.reason.as_deref()).collect();
+    assert_eq!(
+        reasons,
+        [Some(ONLY_FAILING), Some(ONLY_FAILING), None, None]
+    );
+    assert_eq!(results[2].status, Status::Survived);
+    assert_eq!(results[0].covered_only_by, ["aa", "bbb"]);
+    assert_eq!(results[1].covered_only_by, ["aa"]);
+    assert!(results[2].covered_only_by.is_empty());
+    // A result that ran again for another reason, and isn't marked, stays as it is.
+    let mut marked = results.clone();
+    marked[1].status = Status::Killed;
+    marked[1].reason = None;
+    covered_only_by_failing(&mut marked, &guarded);
+    assert_eq!(marked[1].reason, None);
+    // Not covered after running again, but a test that doesn't fail on its own reached it
+    // first, as a likely flaky one left out; or none reached it at all.
+    let mut others = vec![
+        result(0, Status::NoCoverage, &[], None),
+        result(1, Status::NoCoverage, &[], None),
+    ];
+    let first = Guarded {
+        first: BTreeMap::from([
+            (0, result(0, Status::Killed, &["aa", "flaky"], Some("aa"))),
+            (1, result(1, Status::Survived, &[], None)),
+        ]),
+        failing_alone: vec!["aa".to_string()],
+        ..Guarded::default()
+    };
+    covered_only_by_failing(&mut others, &first);
+    assert_eq!(others[0].reason, None);
+    assert_eq!(others[1].reason, None);
+}

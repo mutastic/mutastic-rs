@@ -213,6 +213,7 @@ mod tests {
             inputs: BTreeMap::new(),
             suggestion: None,
             by_assertion: false,
+            covered_only_by: Vec::new(),
         }
     }
 

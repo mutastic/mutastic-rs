@@ -275,7 +275,7 @@
         },
         "statusReason": {
           "type": "string",
-          "description": "Why it has its status, kind first: for a skipped mutant, why it was skipped, `arid: trivial getter of name`; in the Rust edition also why a mutant is a runtime error, `crash: SIGSEGV inside unsafe code, which may be undefined behaviour`. Not for another status."
+          "description": "Why it has its status, kind first: for a skipped mutant, why it was skipped, `arid: trivial getter of name`; in the Rust edition also why a mutant is a runtime error, `crash: SIGSEGV inside unsafe code, which may be undefined behaviour`; for a `NoCoverage` mutant whose tests all fail without the mutant, `covered only by a test that fails without the mutant` (decision 80). Not for another status."
         },
         "skipKind": {
           "enum": ["generated", "equivalent", "unviable", "arid", "user", "twin"],
@@ -294,6 +294,11 @@
           "type": "array",
           "items": { "$ref": "#/$defs/test" },
           "description": "The tests that reach the mutant's line: its own test class's first (PricingTest's, for Pricing), then the rest, each by name, whatever order they ran in. Empty when none does, or when it was skipped."
+        },
+        "coveredOnlyBy": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/test" },
+          "description": "For a `NoCoverage` mutant, the tests that alone reached it and were left out for failing without the mutant, on their own (decision 27's `fails-alone`) or for what earlier runs left in the working directory (decision 79's `left files`), by name, sorted: no test whose catches count reaches it, but these do, and once they pass on their own they decide it (decision 80). Only then."
         },
         "caughtBy": {
           "$ref": "#/$defs/test",
@@ -453,7 +458,7 @@
         },
         "rendered": {
           "type": "string",
-          "description": "The mutant's entry as `--format=agent` writes it. Only for a missed mutant. Its words are for reading, and change between releases."
+          "description": "The mutant's entry as `--format=agent` writes it. Only for a missed mutant, and a `NoCoverage` one whose `statusReason` is `covered only by a test that fails without the mutant`, whose card has the same shape, with its own `covered by`, `fix` and `done when` and no `or propose` (decision 80). Its words are for reading, and change between releases."
         },
         "ids": {
           "type": "array",
@@ -557,7 +562,7 @@
         "reasons": {
           "type": "array",
           "items": { "enum": ["changed-since-last-run", "catch-not-repeated", "fails-alone"] },
-          "description": "`changed-since-last-run`: with the same code and mutastic, a mutant it caught changed result. `catch-not-repeated`: its catch didn't repeat when confirmed, under `--confirm-catches` or while it's watched. `fails-alone`: run again after the mutants on its own with no mutant in, it failed."
+          "description": "`changed-since-last-run`: with the same code and mutastic, a mutant it caught changed result. `catch-not-repeated`: its catch didn't repeat when confirmed, under `--confirm-catches` or while it's watched. `fails-alone`: run again after the mutants on its own with no mutant in, it failed; where earlier runs left files in the working directory, in a clean copy of it too (decision 79)."
         },
         "rerun": {
           "type": "array",
@@ -586,6 +591,17 @@
         "test": { "$ref": "#/$defs/test" },
         "after": { "type": "array", "items": { "$ref": "#/$defs/test" }, "description": "The tests listed before it where it first failed that way; when it was listed first, the others there." },
         "mutants": { "type": "array", "items": { "$ref": "#/$defs/mutantId" }, "description": "The mutants judged on the full suite because it failed without them, in the order found." }
+      }
+    },
+    "leftFiles": {
+      "type": "object",
+      "description": "A test that caught mutants, failed on its own after them with no mutant in, and passed in a clean copy of the working directory (decision 79): what earlier runs left there made it fail. None of its catches count, as for `fails-alone`, but it doesn't stop the run passing.",
+      "required": ["test", "files", "failure", "rerun"],
+      "properties": {
+        "test": { "$ref": "#/$defs/test" },
+        "files": { "type": "array", "items": { "type": "string" }, "description": "The files the run's tests made, changed or deleted in the working directory, which the clean copy left out: by path from it, with `/`, sorted, at most 10." },
+        "failure": { "type": "string", "description": "What it failed with in the working directory: in the Java edition the exception, by class name; in Rust's what `caughtWith` says, `panic`. Empty when the worker didn't say." },
+        "rerun": { "type": "array", "items": { "$ref": "#/$defs/mutantId" }, "description": "The mutants it reached that ran again without it, so that none of its catches count." }
       }
     },
     "unrelatedCatch": {
@@ -774,6 +790,11 @@
           "type": "array",
           "items": { "$ref": "#/$defs/orderDependent" },
           "description": "Tests that fail with no mutant in when only a mutant's tests run, in their order, but pass in the full suite (decision 39). Only when there are any."
+        },
+        "leftFiles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/leftFiles" },
+          "description": "Tests that failed on their own after the mutants only for the files earlier runs left in the working directory: each passed in a clean copy of it (decision 79). Their catches don't count, but they don't stop the run passing. Only when there are any."
         },
         "unrelatedCatches": {
           "type": "array",

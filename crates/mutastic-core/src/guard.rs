@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use crate::run::MutantResult;
-use crate::status::Status;
+use crate::status::{Status, ONLY_FAILING};
 
 /// What progress calls checking each catching test, as it goes.
 pub const CATCHERS: &str = "running each catching test on the unmutated code";
@@ -139,6 +139,28 @@ pub fn check(results: &mut [MutantResult], runs: &impl Runs) -> Guarded {
         }
     }
     guarded
+}
+
+/// Gives [`ONLY_FAILING`] as the reason of each mutant in `results` that ran again and is now not
+/// covered, when every test that reached it before was one that fails on its own, and names those
+/// tests, sorted, as `covered_only_by`: tests did reach it, but none could catch it (decision 80).
+/// Run once every test is left out that will be, as a later run again gives a result with
+/// neither.
+pub fn covered_only_by_failing(results: &mut [MutantResult], guarded: &Guarded) {
+    for (&index, first) in &guarded.first {
+        let reached_only_by_failing = !first.covered_by.is_empty()
+            && first
+                .covered_by
+                .iter()
+                .all(|test| guarded.failing_alone.contains(test));
+        let result = &mut results[index];
+        if result.status == Status::NoCoverage && reached_only_by_failing {
+            result.reason = Some(ONLY_FAILING.to_string());
+            let mut tests = first.covered_by.clone();
+            tests.sort();
+            result.covered_only_by = tests;
+        }
+    }
 }
 
 /// The tests that caught a mutant and haven't been checked, fastest first, then by name. A crash's
@@ -316,6 +338,7 @@ mod tests {
             inputs: BTreeMap::new(),
             suggestion: None,
             by_assertion: false,
+            covered_only_by: Vec::new(),
         }
     }
 
