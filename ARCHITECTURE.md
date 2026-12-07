@@ -360,7 +360,8 @@ editions' contract names. Every event says `"edition": "rust"`. Where the editio
 judge), `unreached` (code no test reaches, for the assertion to start with), `repeats`
 (identical lines in one function), `flaky` (a test that fails on its first
 try, and passes after), `properties` (proptest and quickcheck properties, one boundary only some draws catch), `false-catches` (a test that passes before any mutant and fails on its own
-after them), `mod-in-macro` (a module a macro declares), `spin` and `timeout-sum` (a loop a mutant never
+after them), `mod-in-macro` (a module a macro declares), `nested-build` (a test that builds a crate depending on
+this one with `cargo` itself, under `forbid(unsafe_code)` and `deny(warnings)`), `spin` and `timeout-sum` (a loop a mutant never
 ends, reached by one fast test, and by twenty slow ones besides), `transfers` (a small crate whose
 ids are kept) and `workspace`. `samples.rs` and
 `truth.rs` run mutastic on them in place, so its copy goes in each fixture's own `target/`;
