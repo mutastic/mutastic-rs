@@ -3757,6 +3757,8 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     // `fee()`'s `*` becoming `/`: caught only by the broken test, and missed by the one that only
     // checks the fee isn't negative.
     let fee_mutant = "m2d2460c0";
+    // `total()`'s `return Ok(0)` becoming `Ok(1)`: only the broken test reaches it.
+    let uncovered = "m23076e4f";
 
     let (code, agent) = mutastic_in(&dir, &["run", "--format=agent", "--report=none"]);
     assert_eq!(code, 3, "{agent}");
@@ -3779,10 +3781,23 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
         )),
         "{agent}"
     );
-    assert!(
-        agent.contains("no test reaches these lines, or only a flaky one does"),
+    // What only the broken test reached is not covered for a reason of its own, with a card that
+    // says so: tests do reach it, so "no test reaches these lines" would send a reader to write one.
+    let card = format!(
+        "not covered {uncovered}: covered only by a test that fails without the mutant\n   at src/lib.rs:36\n   - return Ok(0);\n   + return Ok(1);\n   operator: mutastic/return-value\n   covered by: {broken}; it fails even without the mutant, so nothing could catch the change\n   fix: make {broken} pass on its own, with no mutant in, or exclude it under `exclude-tests:` in mutastic.yaml with the reason; then run the mutant again\n   reproduce: mutastic run --only={uncovered} .\n"
+    );
+    assert!(agent.contains(&format!("\n5. {card}")), "{agent}");
+    assert_eq!(
+        agent
+            .matches(": covered only by a test that fails without the mutant\n")
+            .count(),
+        6,
         "{agent}"
     );
+    assert!(!agent.contains("no test reaches these lines"), "{agent}");
+    let reproduce = format!("run --only={uncovered} .");
+    let words: Vec<String> = reproduce.split(' ').map(str::to_string).collect();
+    assert_eq!(mutastic::cli::check(&words), Ok(()), "{reproduce}");
 
     // What the cards claim, checked against the run itself: the test did catch the mutant first,
     // the mutant then ran again without it, and the other covering test missed it.
@@ -3810,6 +3825,16 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     );
     assert_eq!(revised["falseCatchBy"], broken, "{revised}");
     assert!(revised.get("caughtBy").is_none(), "{revised}");
+    let only_failing = found
+        .iter()
+        .find(|e| e["reason"] == "mutant-revised" && e["id"] == uncovered)
+        .unwrap_or_else(|| panic!("no mutant-revised for {uncovered}: {jsonl}"));
+    assert_eq!(only_failing["status"], "NoCoverage", "{only_failing}");
+    assert_eq!(
+        only_failing["statusReason"], "covered only by a test that fails without the mutant",
+        "{only_failing}"
+    );
+    assert_eq!(only_failing["rendered"], card, "{only_failing}");
     // Every mutant the broken test reached was sent again, and no last result rests on it.
     let revisions = found.iter().filter(|e| e["reason"] == "mutant-revised");
     assert_eq!(revisions.clone().count(), 15, "{jsonl}");
@@ -3845,6 +3870,31 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     assert!(
         full.contains("[FAIL] A test that caught mutants fails on its own, with no mutant in, so its catches don't count: see the flaky tests above."),
         "{full}"
+    );
+    assert!(
+        full.contains(&format!(
+            "\n Not covered (only tests that fail without the mutant reach these)\n\n [○ NOT COVERED] covered only by a test that fails without the mutant · {uncovered}\n"
+        )),
+        "{full}"
+    );
+    assert!(
+        full.contains(&format!(
+            "    = note: {broken} fails even without the mutant, so nothing could catch the change\n    = help: make {broken} pass on its own, with no mutant in, or exclude it under exclude-tests: in mutastic.yaml with the reason; then run the mutant again\n\n    reproduce  mutastic run --only={uncovered} .\n"
+        )),
+        "{full}"
+    );
+    let (code, explained) = mutastic_in(&dir, &["explain", uncovered]);
+    assert_eq!(code, 0, "{explained}");
+    assert!(
+        explained
+            .contains(" [○ NOT COVERED] covered only by a test that fails without the mutant\n"),
+        "{explained}"
+    );
+    assert!(
+        explained.contains(&format!(
+            "    = help: make {broken} pass on its own, with no mutant in, or exclude it under exclude-tests: in mutastic.yaml with the reason; then run the mutant again\n"
+        )),
+        "{explained}"
     );
 
     // `verify` checks its catches too: a mutant only a broken test caught isn't proved caught.

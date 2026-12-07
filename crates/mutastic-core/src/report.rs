@@ -24,6 +24,7 @@ mod edition;
 pub mod files;
 pub mod github;
 pub mod next;
+mod only_failing;
 pub mod sarif;
 
 #[cfg(test)]
@@ -845,7 +846,8 @@ fn false_catch(test: &str) -> String {
 /// for several, `only a and b reached it, and they're likely flaky: their catches didn't count`
 /// (`…: they were left out`). Which tests reached it is each named test whose `rerun` has it; one
 /// had caught it when the mutant is among its changed mutants, or names it as `flakyCatchBy` or
-/// `falseCatchBy`.
+/// `falseCatchBy`. One that only tests failing on their own reached says that, its reason
+/// ([`crate::status::ONLY_FAILING`]).
 pub fn only_flaky(
     likely_flaky: &[crate::run::LikelyFlaky],
     id: &str,
@@ -853,6 +855,9 @@ pub fn only_flaky(
 ) -> Option<String> {
     if result.status != Status::NoCoverage {
         return None;
+    }
+    if only_failing::is_only_failing(result) {
+        return Some(crate::status::ONLY_FAILING.to_string());
     }
     let reached: Vec<&crate::run::LikelyFlaky> = likely_flaky
         .iter()
@@ -1230,6 +1235,7 @@ fn human<E: Reporting>(report: &Report<E>, style: Style, format: Format) -> Stri
             }
         }
     }
+    only_failing::human_cards(&mut out, &view, style);
     not_covered(&mut out, &view, or_only_flaky(report), style);
     warnings(&mut out, report, style);
     summary(&mut out, report, style);
@@ -1957,8 +1963,9 @@ fn not_covered_places<E: Reporting>(view: &View<E>) -> Vec<NotCovered> {
     // A place is a function, with one of its lines when by line; a mutant there, its line and id.
     type Place = (usize, Option<usize>);
     let mut by_place: Vec<(Place, Vec<(usize, String)>)> = Vec::new();
+    // One only failing tests reached has a card of its own: tests do reach it.
     for result in view.results {
-        if result.status == Status::NoCoverage {
+        if result.status == Status::NoCoverage && !only_failing::is_only_failing(result) {
             let mutant = view.mutant(result);
             let found = (mutant.line, mutant.id.clone());
             let place = (mutant.function, view.each.then_some(mutant.line));
@@ -2914,6 +2921,11 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
             entries.len() - 10
         );
     }
+    quoted.push_str(&only_failing::agent_cards(
+        &view,
+        entries.len().min(10) + 1,
+        words,
+    ));
     // As the Java edition's agent text: what no test reaches, after the misses.
     let places = not_covered_places(&view);
     if !places.is_empty() {
@@ -3048,6 +3060,11 @@ fn agent_fates<E: Reporting>(view: &View<E>, words: Vocabulary) -> String {
                 };
                 // The entry quotes the code and the test run: fenced, as the whole run's are.
                 out.push_str(&untrusted::fence(&agent_entry(view, &entry, words)));
+            }
+            if only_failing::is_only_failing(result) {
+                out.push_str(&untrusted::fence(&only_failing::agent_card(
+                    view, result, words,
+                )));
             }
             out
         })
@@ -3584,6 +3601,9 @@ fn mutant_event<E: Reporting>(view: &View<E>, result: &MutantResult) -> Value {
         // A machine format: the standard words, whatever the vocabulary.
         event["rendered"] = json!(agent_entry(view, &entry, Vocabulary::Plain));
     }
+    if only_failing::is_only_failing(result) {
+        event["rendered"] = json!(only_failing::agent_card(view, result, Vocabulary::Plain));
+    }
     event
 }
 
@@ -3835,6 +3855,15 @@ fn outcome_card<E: Reporting>(
         } else {
             let _ = writeln!(out, "{g}        {}", style.dim(&style.code(note)));
         }
+    }
+    if let Some(help) = only_failing::help(view, result) {
+        let _ = writeln!(
+            out,
+            "{g}{} {}: {}",
+            style.dim("="),
+            style.green(&style.bold("help")),
+            style.code(&help)
+        );
     }
     let _ = writeln!(
         out,

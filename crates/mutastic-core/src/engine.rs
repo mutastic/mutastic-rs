@@ -725,6 +725,7 @@ fn run_from<E: Running>(
         &runs,
         &|mutant| found.mutants[mutant].id.clone(),
     );
+    crate::guard::covered_only_by_failing(&mut results, &guarded);
     let mut flaky = flaky;
     flaky.extend(guarded.failing_alone.iter().filter_map(|failing| {
         let index = tests.iter().position(|test| &test.display == failing)?;

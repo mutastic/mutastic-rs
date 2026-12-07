@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use crate::run::MutantResult;
-use crate::status::Status;
+use crate::status::{Status, ONLY_FAILING};
 
 /// What progress calls checking each catching test, as it goes.
 pub const CATCHERS: &str = "running each catching test on the unmutated code";
@@ -139,6 +139,24 @@ pub fn check(results: &mut [MutantResult], runs: &impl Runs) -> Guarded {
         }
     }
     guarded
+}
+
+/// Gives [`ONLY_FAILING`] as the reason of each mutant in `results` that ran again and is now not
+/// covered, when every test that reached it before was one that fails on its own: tests did reach
+/// it, but none could catch it. Run once every test is left out that will be, as a later run again
+/// gives a result with no reason.
+pub fn covered_only_by_failing(results: &mut [MutantResult], guarded: &Guarded) {
+    for (&index, first) in &guarded.first {
+        let reached_only_by_failing = !first.covered_by.is_empty()
+            && first
+                .covered_by
+                .iter()
+                .all(|test| guarded.failing_alone.contains(test));
+        let result = &mut results[index];
+        if result.status == Status::NoCoverage && reached_only_by_failing {
+            result.reason = Some(ONLY_FAILING.to_string());
+        }
+    }
 }
 
 /// The tests that caught a mutant and haven't been checked, fastest first, then by name. A crash's
@@ -427,5 +445,36 @@ mod tests {
         assert_eq!(results[0].status, Status::NoCoverage);
         assert_eq!(results[0].false_catch_by.as_deref(), Some("bbb"));
         assert_eq!(guarded.first[&0].killed_by.as_deref(), Some("aa"));
+    }
+
+    /// A mutant that ran again and is now not covered has its own reason when every test that
+    /// reached it fails on its own; one some other test reached, or that's covered still, hasn't.
+    #[test]
+    fn a_mutant_reached_only_by_failing_tests_says_so() {
+        let mut results = vec![
+            // Reached only by tests that fail on their own.
+            result(0, Status::Killed, &["aa", "bbb"], Some("aa")),
+            // Reached by one, missed, and so not covered once it's left out.
+            result(1, Status::Survived, &["aa"], None),
+            // Reached by a sound test too, which misses it.
+            result(2, Status::Killed, &["aa", "weak"], Some("aa")),
+            // No test reached it from the start: nothing ran again.
+            result(3, Status::NoCoverage, &[], None),
+        ];
+        let runs = fake(&["aa", "bbb"], &["bbb"]);
+        let guarded = check(&mut results, &runs);
+        covered_only_by_failing(&mut results, &guarded);
+        let reasons: Vec<Option<&str>> = results.iter().map(|r| r.reason.as_deref()).collect();
+        assert_eq!(
+            reasons,
+            [Some(ONLY_FAILING), Some(ONLY_FAILING), None, None]
+        );
+        assert_eq!(results[2].status, Status::Survived);
+        // A result that ran again for another reason, and isn't marked, stays as it is.
+        let mut marked = results.clone();
+        marked[1].status = Status::Killed;
+        marked[1].reason = None;
+        covered_only_by_failing(&mut marked, &guarded);
+        assert_eq!(marked[1].reason, None);
     }
 }

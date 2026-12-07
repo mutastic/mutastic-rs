@@ -470,7 +470,10 @@ fn status_reason<E: Reporting>(result: &MutantResult, headline: &str) -> String 
             Some(note) => format!("the tests {note}"),
             None => "the tests didn't finish in time".into(),
         },
-        Status::NoCoverage => "no test reaches this line".into(),
+        Status::NoCoverage => result
+            .reason
+            .clone()
+            .unwrap_or_else(|| "no test reaches this line".into()),
     }
 }
 
