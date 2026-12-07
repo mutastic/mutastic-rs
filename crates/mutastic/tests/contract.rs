@@ -212,11 +212,33 @@ fn mine() -> Vec<&'static Value> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|difference| {
-            difference["each"].as_bool().unwrap_or(false)
-                || difference["editions"].get(EDITION).is_some()
-        })
+        .filter(|difference| claims(difference))
         .collect()
+}
+
+/// Whether this edition claims `difference`: a slot (`each`), or a deviation that names it and
+/// that it hasn't marked `implemented`. One it has implemented is gone for it, as if it didn't
+/// name it, while the entry waits for the other editions.
+fn claims(difference: &Value) -> bool {
+    difference["each"].as_bool().unwrap_or(false)
+        || (difference["editions"].get(EDITION).is_some()
+            && !difference["editions"][EDITION]["implemented"]
+                .as_bool()
+                .unwrap_or(false))
+}
+
+#[test]
+fn a_deviation_this_edition_implemented_is_no_longer_its_own() {
+    let deviation = |rust: Value| serde_json::json!({"editions": {"rust": rust, "swift": {}}});
+    assert!(claims(&deviation(serde_json::json!({"kind": "pending"}))));
+    assert!(claims(&deviation(
+        serde_json::json!({"kind": "pending", "implemented": false})
+    )));
+    assert!(!claims(&deviation(
+        serde_json::json!({"kind": "pending", "implemented": true})
+    )));
+    assert!(!claims(&serde_json::json!({"editions": {"swift": {}}})));
+    assert!(claims(&serde_json::json!({"each": true})));
 }
 
 /// What fails: each item found that no difference for this edition names, and each difference for
