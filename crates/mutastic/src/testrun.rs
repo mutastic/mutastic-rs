@@ -697,6 +697,22 @@ pub use mutastic_core::engine::{parallel, parallel_on};
 mod tests {
     use super::*;
 
+    /// `run`, again while the script it runs couldn't start. Writing an executable while another
+    /// test's thread forks lets that child inherit the open file until it execs, and running the
+    /// file then fails with ETXTBSY; a moment later it's free. It says nothing of the run.
+    #[cfg(unix)]
+    fn once_free(mut run: impl FnMut() -> Outcome) -> Outcome {
+        let mut outcome = run();
+        for _ in 0..20 {
+            if outcome.failure.as_deref() != Some("couldn't start") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+            outcome = run();
+        }
+        outcome
+    }
+
     /// No run sets a framework's shrinking: a test can check what a failure shrank to, and with
     /// shrinking off on a mutant's run alone such a test catches every mutant it reaches, as the
     /// false-catch guard's run of the unmutated code shrinks and passes.
@@ -835,7 +851,7 @@ mod tests {
         let watched = |each: &BTreeMap<String, Duration>| {
             let started = Instant::now();
             let limits = (Duration::from_secs(3), each, Duration::ZERO);
-            let outcome = run_watched(&binary, &dir, &["a", "b"], &[], limits);
+            let outcome = once_free(|| run_watched(&binary, &dir, &["a", "b"], &[], limits));
             (outcome, started.elapsed())
         };
         let own = BTreeMap::from([("b".to_owned(), Duration::from_millis(200))]);
@@ -870,7 +886,7 @@ mod tests {
             path: script,
             env: crate::cargo_env::of(&package),
         };
-        let outcome = run(&binary, &dir, &[], &[], Duration::from_secs(10));
+        let outcome = once_free(|| run(&binary, &dir, &[], &[], Duration::from_secs(10)));
         let manifest = dir.join("Cargo.toml");
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(
