@@ -15,36 +15,53 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::engine::{Reach, Running};
+use crate::engine::Reach;
 use crate::limits::Limits;
-use crate::parts::{Outcome, Switches, Test};
+use crate::parts::{Outcome, Switches, Test, TestRunner};
 
 /// The tests of `tests` that fail when each artifact's run them together, one at a time, with no
-/// mutant in, by name: none when they all pass, or an artifact has fewer than two.
-pub fn suspects<E: Running>(
-    edition: &E,
+/// mutant in, by name: none when they all pass, or an artifact has fewer than two. The artifacts
+/// run one after another, as a test of one can share a file with a test of another; `ran` hears
+/// how many of them have, of how many, before the first and after each. `one_at_a_time` is the
+/// edition's word for running them so ([`crate::engine::Running::ONE_AT_A_TIME`]).
+pub fn suspects<E: TestRunner>(
+    (edition, one_at_a_time): (&E, &str),
     artifacts: &[E::Artifact],
     cwd: &Path,
     (tests, reach): (&[Test], &[Reach]),
     limits: &Limits,
+    ran: &dyn Fn(usize, usize),
 ) -> BTreeSet<String> {
+    let checked = in_order(artifacts.len(), tests);
     let mut failing = BTreeSet::new();
-    for (index, artifact) in artifacts.iter().enumerate() {
-        let of_it: Vec<usize> = (0..tests.len())
-            .filter(|&t| tests[t].artifact == index)
-            .collect();
-        if of_it.len() < 2 {
-            continue;
-        }
+    for (done, of_it) in checked.iter().enumerate() {
+        ran(done, checked.len());
+        let artifact = &artifacts[tests[of_it[0]].artifact];
         let mut names: Vec<&str> = of_it.iter().map(|&t| tests[t].name.as_str()).collect();
-        names.push(E::ONE_AT_A_TIME);
+        names.push(one_at_a_time);
         let timeout: Duration = limits.group(of_it.iter().map(|&t| reach[t].own()), true);
-        let ran = edition.run(artifact, cwd, &names, Switches::Off, timeout);
-        if !ran.passed && !ran.timed_out {
-            failing.extend(ran.failures);
+        let outcome = edition.run(artifact, cwd, &names, Switches::Off, timeout);
+        if !outcome.passed && !outcome.timed_out {
+            failing.extend(outcome.failures);
         }
     }
+    if !checked.is_empty() {
+        ran(checked.len(), checked.len());
+    }
     failing
+}
+
+/// Each artifact's tests, by index into `tests`, for the artifacts the check runs: those with two
+/// or more, in the artifacts' order.
+fn in_order(artifacts: usize, tests: &[Test]) -> Vec<Vec<usize>> {
+    (0..artifacts)
+        .map(|index| {
+            (0..tests.len())
+                .filter(|&t| tests[t].artifact == index)
+                .collect::<Vec<usize>>()
+        })
+        .filter(|of_it| of_it.len() >= 2)
+        .collect()
 }
 
 /// Whether each suspect failed run alone with a mutant in, by test and mutant: each is run once.
@@ -110,6 +127,142 @@ pub fn without_order(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use std::sync::Mutex;
+
+    use crate::failure::Failure;
+
+    /// Test binaries by name, each run recorded with its tests: `orders` fails its second test
+    /// when they run together, `hangs` times out failing, and any other passes.
+    #[derive(Default)]
+    struct Binaries {
+        runs: Mutex<Vec<(&'static str, Vec<String>)>>,
+    }
+
+    impl TestRunner for Binaries {
+        type Artifact = &'static str;
+
+        fn list(&self, _: &[&'static str], _: &Path) -> Result<Vec<Test>, Failure> {
+            Ok(Vec::new())
+        }
+
+        fn run(
+            &self,
+            artifact: &&'static str,
+            _cwd: &Path,
+            tests: &[&str],
+            switches: Switches,
+            _timeout: Duration,
+        ) -> Outcome {
+            assert_eq!(switches, Switches::Off);
+            let named: Vec<String> = tests.iter().map(|&test| test.to_owned()).collect();
+            self.runs
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push((artifact, named));
+            match *artifact {
+                "orders" => Outcome {
+                    passed: false,
+                    failures: vec!["orders::second".to_owned()],
+                    ..Outcome::default()
+                },
+                // A run that passed names no failure as one, whatever its output listed.
+                "excused" => Outcome {
+                    passed: true,
+                    failures: vec!["excused::second".to_owned()],
+                    ..Outcome::default()
+                },
+                "hangs" => Outcome {
+                    passed: false,
+                    timed_out: true,
+                    failures: vec!["hangs::second".to_owned()],
+                    ..Outcome::default()
+                },
+                _ => Outcome::passed(),
+            }
+        }
+    }
+
+    const NAMES: [&str; 3] = ["first", "second", "third"];
+
+    fn tests_of(artifacts: &[(&str, usize)]) -> Vec<Test> {
+        artifacts
+            .iter()
+            .enumerate()
+            .flat_map(|(artifact, (name, count))| {
+                NAMES[..*count].iter().map(move |test| Test {
+                    artifact,
+                    name: format!("{name}::{test}"),
+                    display: format!("{name}::{test}"),
+                })
+            })
+            .collect()
+    }
+
+    /// Each binary with two tests or more runs them together, one at a time, in turn, and says
+    /// how many have run before the first and after each; one with a single test isn't run. A
+    /// test that fails there is a suspect, unless the run timed out.
+    #[test]
+    fn each_binary_runs_its_tests_in_order_and_says_so() {
+        let artifacts = ["orders", "single", "passes", "excused", "hangs"];
+        let tests = tests_of(&[
+            ("orders", 2),
+            ("single", 1),
+            ("passes", 3),
+            ("excused", 2),
+            ("hangs", 2),
+        ]);
+        let reach = vec![Reach::default(); tests.len()];
+        let limits = Limits::new(1, 1, None, Duration::from_secs(1));
+        let binaries = Binaries::default();
+        let heard = Mutex::new(Vec::new());
+        let ran = |done, total| heard.lock().unwrap().push((done, total));
+        let suspects = suspects(
+            (&binaries, "--alone"),
+            &artifacts,
+            Path::new("."),
+            (&tests, &reach),
+            &limits,
+            &ran,
+        );
+        assert_eq!(suspects, BTreeSet::from(["orders::second".to_owned()]));
+        assert_eq!(
+            heard.into_inner().unwrap(),
+            [(0, 4), (1, 4), (2, 4), (3, 4), (4, 4)]
+        );
+        let runs = binaries.runs.into_inner().unwrap();
+        let run: Vec<&str> = runs.iter().map(|(artifact, _)| *artifact).collect();
+        assert_eq!(run, ["orders", "passes", "excused", "hangs"]);
+        assert_eq!(
+            runs[1].1,
+            [
+                "passes::first",
+                "passes::second",
+                "passes::third",
+                "--alone"
+            ]
+        );
+    }
+
+    /// With no binary of two tests, nothing runs and nothing is said.
+    #[test]
+    fn a_check_with_nothing_to_run_says_nothing() {
+        let tests = tests_of(&[("single", 1)]);
+        let binaries = Binaries::default();
+        let heard = Mutex::new(Vec::new());
+        let ran = |done, total| heard.lock().unwrap().push((done, total));
+        let suspects = suspects(
+            (&binaries, "--alone"),
+            &["single"],
+            Path::new("."),
+            (&tests, &[Reach::default()]),
+            &Limits::new(1, 1, None, Duration::from_secs(1)),
+            &ran,
+        );
+        assert!(suspects.is_empty());
+        assert!(heard.into_inner().unwrap().is_empty());
+        assert!(binaries.runs.into_inner().unwrap().is_empty());
+    }
 
     fn failed(tests: &[&str]) -> Outcome {
         Outcome {

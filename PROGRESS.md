@@ -59,7 +59,11 @@ spinner (`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`, one frame per redraw) and the phase w
 
 The spinner is green (`ESC[32m`), the phase word bold (`ESC[1m`, its padding not), the `└` line
 dim (`ESC[2m`, the whole line), each closed with `ESC[0m`. The clock is the phase's own. Before the coverage pass has listed its tests it says `listing the
-tests`. `└` lines are dim, and show the build tool's latest line: Cargo's `Checking`/`Compiling`
+tests`. Once they've all run, the check for tests that depend on their order runs each test
+binary's tests together, one binary at a time, and the line says so, with the binaries done:
+`⠧ coverage  302 tests · running each test binary's tests in order, 1/3 · 2m10s`, without worker
+lines (a heartbeat: `coverage  [302/302 tests] · running each test binary's tests in order, 1/3 ·
+2m10s`). The coverage line's time counts it. `└` lines are dim, and show the build tool's latest line: Cargo's `Checking`/`Compiling`
 for the last crate it started (its round counts check and build apart: `cargo build, round 2`),
 Gradle's or Maven's last log line. Java's building line names the tool's task:
 `⠴ building  gradle testClasses · 3m12s`.
