@@ -219,8 +219,9 @@ From 1.0.0 its structure is fixed, and its words are not:
 - **What to run next:** after a run, a `hint:` line for each command worth running next, with
   every value filled in and why, only where it applies: `mutastic explain` for one miss,
   `mutastic next` for several, and after a run of every mutant that took two minutes or more, the
-  `--since` that checks only your branch's or your uncommitted changes. They come last, after the
-  fence, and `run-finished` has them as `hints`. `MUTASTIC_HINTS=0` leaves them out.
+  `--since` that checks only your branch's or your uncommitted changes. `next` and that `run`
+  carry the run's `--operators` as you typed it, so they're of the same mutants. They come last,
+  after the fence, and `run-finished` has them as `hints`. `MUTASTIC_HINTS=0` leaves them out.
 - **At 100%:** with nothing missed and nothing unreached, the verdict, `vs last run:`, `reports:`
   and any notes are the whole of it: nothing is left for `rules:` and `decline:` to govern, and
   there's nothing of the project's to quote, so no fence opens, unless code isn't built here.

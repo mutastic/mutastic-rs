@@ -601,6 +601,18 @@ fn a_module_a_macro_declares_is_mutated() {
     assert!(stdout.contains("Score  100.0%"), "{stdout}");
 }
 
+/// A test that runs `cargo build` itself, on a crate that depends on the package by path, builds
+/// mutastic's copy outside its wrapper, with the package's own lints: `unsafe_code = "forbid"` and
+/// `#![deny(warnings)]`. The copy holds no unsafe code there, and its rewrite trips no lint, so
+/// that test passes without a mutant, as it does under `cargo test`, and the run goes on.
+#[test]
+fn a_build_a_test_runs_itself_keeps_the_crates_own_lints() {
+    let dir = fixture("nested-build");
+    let (code, stdout) = mutastic(&["run", &dir]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(stdout.contains("Score  100.0%"), "{stdout}");
+}
+
 /// A test that calls what `main` calls, in the tests' own process, where a mutant makes it call
 /// `process::exit`. Status 2 fails `cargo test`, so the test that was running caught it, by the
 /// exit, not a crash; status 0 passes it, so it's no catch, and the tests after it decide. A loop
@@ -7177,17 +7189,42 @@ fn a_run_hints_what_to_run_next_where_it_applies() {
         .collect();
     assert!(errors.is_empty(), "{finished}\n{}", errors.join("\n"));
 
+    // `next` carries the run's `--operators` as typed, so it walks the misses this run made.
     let (stronger, _) = mutastic_with(
         &["run", &dir, "--operators=stronger", "--format=concise"],
         &[],
     );
+    let why = "the 8 missed mutants one at a time, the one most worth a test first";
     assert!(
         stronger.contains(&format!(
-            "\n hint: mutastic next {dir}   (the 8 missed mutants one at a time, the one most worth \
-             a test first)\n"
+            "\n hint: mutastic next --operators=stronger {dir}   ({why})\n"
         )),
         "{stronger}"
     );
+    let (agent, _) = mutastic_with(
+        &["run", &dir, "--operators=stronger", "--format=agent"],
+        &[],
+    );
+    assert!(
+        agent.contains(&format!(
+            "\nhint: `mutastic next --operators=stronger --format=agent {dir}` ({why})\n"
+        )),
+        "{agent}"
+    );
+    let (jsonl, _) = mutastic_with(
+        &["run", &dir, "--operators", "stronger", "--format=jsonl"],
+        &[],
+    );
+    assert_eq!(
+        events(&jsonl).pop().unwrap()["hints"],
+        serde_json::json!([{
+            "command": format!("mutastic next --operators=stronger {dir}"),
+            "why": why,
+        }])
+    );
+    let next = format!("next --operators=stronger {dir}");
+    let words: Vec<String> = next.split(' ').map(str::to_string).collect();
+    assert_eq!(mutastic::cli::check(&words), Ok(()), "{next}");
 
     let off = [("MUTASTIC_HINTS", "0")];
     let (concise, _) = mutastic_with(&["run", &dir, "--format=concise"], &off);

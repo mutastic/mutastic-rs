@@ -231,6 +231,7 @@ pub fn run<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     }
     let planning = hints_on() && every_mutant::<E>(parsed);
     let typed = shell_word_with::<E>(&project.given);
+    let operators = parsed.operators_given.as_deref();
     let mut report = crate::engine::run(&E::default(), &project, &options, &|step| match step {
         Step::Covered {
             tests,
@@ -251,7 +252,7 @@ pub fn run<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
                 chosen.iter().map(|&mutant| &found.mutants[mutant]),
                 cost / u32::try_from(workers.max(1)).unwrap_or(u32::MAX),
                 &|| scope::<E>(dir),
-                &typed,
+                (&typed, operators),
             ));
             progress.step(Step::Covered {
                 tests,
@@ -625,6 +626,7 @@ pub fn hints<E: Commanding>(parsed: &Parsed<E>, report: &Report<E>) -> Vec<crate
     }
     let asked = crate::hints::Asked {
         since: parsed.since.as_deref(),
+        operators: parsed.operators_given.as_deref(),
         every_mutant: every_mutant::<E>(parsed),
         words: style(parsed, false).words,
     };

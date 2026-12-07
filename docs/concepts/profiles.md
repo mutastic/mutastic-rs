@@ -87,8 +87,9 @@ Compare scores only between runs whose `profile` matches.
 ## What isn't changed
 
 - **`panic = "abort"`** doesn't reach tests: Cargo always builds tests to unwind, as libtest needs.
-- **Your rustflags** in `.cargo/config.toml` or the environment still apply. mutastic adds its one
-  flag through `RUSTC_WORKSPACE_WRAPPER`, which reaches only your own crates, so your dependencies
+- **Your rustflags** in `.cargo/config.toml` or the environment still apply. mutastic adds its
+  flags through `RUSTC_WORKSPACE_WRAPPER`, which reaches only your own crates, so your dependencies
   aren't built again.
 - **Lints** are capped, so a `#![deny(warnings)]` in your crate doesn't stop a build whose rewritten
-  code it was never meant to judge.
+  code it was never meant to judge. A build one of your tests runs itself keeps your lints, and the
+  rewritten code passes them: see [How a run works](how-a-run-works.md).
