@@ -21,6 +21,7 @@ use crate::sites::{
 };
 
 pub use mutastic_core::report::first_sentence;
+use mutastic_core::report::operator_page;
 
 /// The page under `operators/` that has `operator`'s section, for each of mutastic's own.
 fn family(operator: &str) -> Option<&'static str> {
@@ -84,21 +85,7 @@ fn page(family: &str) -> Option<&'static str> {
 /// the other way round. … never notice." `explain`, SARIF's rules and the docs say the same.
 /// `None` for a rules file's operator, whose explanation is its own.
 pub fn explanation(operator: &str) -> Option<String> {
-    let text = page(family(operator)?)?;
-    let opening = format!("`{operator}`, ");
-    let mut lines = text.lines().skip_while(|line| !line.starts_with(&opening));
-    let paragraph: Vec<&str> = lines
-        .by_ref()
-        .take_while(|line| !line.trim().is_empty())
-        .map(str::trim)
-        .collect();
-    let paragraph = paragraph.join(" ");
-    let (_, rest) = paragraph.split_once(". ")?;
-    // A paragraph that opens a table of what becomes what ends as a sentence here.
-    Some(match rest.strip_suffix(':') {
-        Some(before) => format!("{before}."),
-        None => rest.to_string(),
-    })
+    operator_page::explanation(page(family(operator)?)?, operator)
 }
 
 #[cfg(test)]

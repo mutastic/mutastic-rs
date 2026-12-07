@@ -24,6 +24,7 @@ mod edition;
 pub mod files;
 pub mod github;
 pub mod next;
+pub mod operator_page;
 pub mod sarif;
 
 #[cfg(test)]

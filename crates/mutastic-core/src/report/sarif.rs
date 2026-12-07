@@ -68,22 +68,42 @@ pub fn document<E: Reporting>(report: &Report<E>) -> Value {
     })
 }
 
-/// An operator as a rule, as the Java edition writes one: what it changes, from a rules file's own
-/// explanation or, for mutastic's own, its section in the docs, whose first sentence is the short
-/// description; and for mutastic's own that section,
-/// `https://docs.mutastic.io/rust/operators/conditions/#boundary`, as its `helpUri`.
+/// An operator as a rule: what it changes, from a rules file's own explanation or, for mutastic's
+/// own, its section in the docs, whose first sentence is the short description; and for mutastic's
+/// own, as help and `helpUri`, that section,
+/// `https://docs.mutastic.io/rust/operators/conditions/#boundary`, with how to write the test that
+/// catches it.
 fn rule<E: Reporting>(operator: &str) -> Value {
     let explained = E::explanation(operator)
         .unwrap_or_else(|| format!("A mutant of {operator} that no test catches."));
+    rule_of(operator, &explained, E::operator_url(operator))
+}
+
+/// A rule from what it says. Each `text` is plain, as code scanning shows it as it is, and a
+/// `markdown` beside it keeps the code marked where a viewer renders one. The short description
+/// has no `markdown`, as Jenkins' Warnings NG takes one before the text and shows it unrendered.
+/// The help adds to the description, never says it again: an operator with no section in the
+/// docs has none.
+fn rule_of(operator: &str, explained: &str, url: Option<String>) -> Value {
+    let plain = crate::words::plain;
     let mut rule = serde_json::Map::new();
     rule.insert("id".into(), json!(operator));
     rule.insert(
         "shortDescription".into(),
-        json!({ "text": super::first_sentence(&explained) }),
+        json!({ "text": plain(super::first_sentence(explained)) }),
     );
-    rule.insert("fullDescription".into(), json!({ "text": explained }));
-    rule.insert("help".into(), json!({ "text": explained }));
-    if let Some(url) = E::operator_url(operator) {
+    rule.insert(
+        "fullDescription".into(),
+        json!({ "text": plain(explained), "markdown": explained }),
+    );
+    if let Some(url) = url {
+        rule.insert(
+            "help".into(),
+            json!({
+                "text": format!("How to write the test that catches it: {url}"),
+                "markdown": format!("[How to write the test that catches it]({url})"),
+            }),
+        );
         rule.insert("helpUri".into(), json!(url));
     }
     rule.insert("defaultConfiguration".into(), json!({ "level": "warning" }));
@@ -116,9 +136,9 @@ fn result_entry<E: Reporting>(
         "ruleId": mutant.operator,
         "ruleIndex": rule_index,
         "level": if result.status == Status::Survived { "warning" } else { "note" },
-        // The card's headline: plain as text, with its code marked as Markdown, which viewers
-        // render.
-        "message": { "text": crate::words::plain(&advice.headline), "markdown": advice.headline },
+        // The card's headline, plain. No `markdown`: Jenkins' Warnings NG takes it before the
+        // text and shows its backticks, and code scanning reads only the text.
+        "message": { "text": crate::words::plain(&advice.headline) },
         "locations": [{ "physicalLocation": {
             "artifactLocation": { "uri": uri, "uriBaseId": "%SRCROOT%" },
             "region": region,
@@ -163,5 +183,59 @@ fn directory_uri(dir: &Path) -> String {
         format!("file://{path}")
     } else {
         format!("file://{path}/")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BOUNDARY: &str = "https://docs.mutastic.io/rust/operators/conditions/#boundary";
+
+    /// The descriptions say what the operator does, plain as text, and the help links its
+    /// section in the docs, never the description again.
+    #[test]
+    fn a_rule_describes_its_operator_and_links_the_test_that_catches_it() {
+        let rule = rule_of(
+            "mutastic/boundary",
+            "`<` becomes `<=`. It finds the off-by-one.",
+            Some(BOUNDARY.into()),
+        );
+        assert_eq!(rule["id"], "mutastic/boundary");
+        assert_eq!(
+            rule["shortDescription"],
+            json!({ "text": "< becomes <=." }),
+            "no markdown, which Warnings NG would show unrendered"
+        );
+        assert_eq!(
+            rule["fullDescription"],
+            json!({
+                "text": "< becomes <=. It finds the off-by-one.",
+                "markdown": "`<` becomes `<=`. It finds the off-by-one.",
+            })
+        );
+        assert_eq!(
+            rule["help"],
+            json!({
+                "text": format!("How to write the test that catches it: {BOUNDARY}"),
+                "markdown": format!("[How to write the test that catches it]({BOUNDARY})"),
+            })
+        );
+        assert_eq!(rule["helpUri"], BOUNDARY);
+        assert_eq!(rule["defaultConfiguration"]["level"], "warning");
+        assert_eq!(
+            rule["properties"]["tags"],
+            json!(["mutation-testing", "tests"])
+        );
+    }
+
+    /// A rules file's operator has no section in the docs, so no help to repeat its description
+    /// with, and no `helpUri`.
+    #[test]
+    fn a_rule_with_no_section_has_no_help() {
+        let own = rule_of("acme/remove-trim", "Drops a `trim()`. Then more.", None);
+        assert!(own.get("help").is_none(), "{own}");
+        assert!(own.get("helpUri").is_none(), "{own}");
+        assert_eq!(own["shortDescription"]["text"], "Drops a trim().");
     }
 }
