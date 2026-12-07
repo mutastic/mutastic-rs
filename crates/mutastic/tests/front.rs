@@ -423,8 +423,12 @@ fn a_download_that_fails_its_checksum_or_a_jdk_too_old_keeps_nothing() {
     releases.publish("9.9.8", Some(&"0".repeat(64)));
     let (output, given) = releases.run(&shop, &["run"], "9.9.8");
     assert_eq!((output.status.code(), given), (Some(2), None));
-    assert!(
-        text(&output.stderr).contains("doesn't match its checksum"),
+    assert_eq!(
+        text(&output.stderr).lines().last(),
+        Some(
+            "mutastic: the Java edition's download doesn't match its checksum, so it wasn't kept: \
+             mutastic-9.9.8.tar"
+        ),
         "{}",
         text(&output.stderr)
     );
@@ -869,6 +873,26 @@ fn a_swift_edition_that_cant_start_exits_2_and_says_why() {
         )
     );
 
+    // One that says nothing is told by how it ended.
+    for (script, why) in [
+        ("#!/bin/sh\nexit 1\n", "it exited 1, saying nothing"),
+        ("#!/bin/sh\nkill -9 $$\n", "a signal ended it"),
+    ] {
+        let silent = root.join(format!("silent-{}/mutastic-swift", why.len()));
+        executable(&silent, script);
+        let output = busy_again(|| {
+            output_of(mutastic(&package, &["run"]).env("MUTASTIC_SWIFT_ENGINE", &silent))
+        });
+        assert_eq!(output.status.code(), Some(2), "{}", said(&output));
+        assert_eq!(
+            text(&output.stderr),
+            format!(
+                "mutastic: the Swift edition at {} couldn't start: {why}\n",
+                silent.display()
+            )
+        );
+    }
+
     let engine = root.join("engine/mutastic-swift");
     executable(&engine, ENGINE);
     let record = package.join("record");
@@ -898,7 +922,7 @@ fn a_java_edition_fetched_that_cant_start_exits_2_and_isnt_kept() {
         env!("CARGO_PKG_VERSION_MINOR")
     );
     releases.publish_engine(&version, None, CANT_START);
-    let (output, recorded) = releases.run(&shop, &["run"], &version);
+    let (output, given) = releases.run(&shop, &["run"], &version);
     assert_eq!(output.status.code(), Some(2), "{}", said(&output));
     let launcher = shop.join(format!("home/mutastic-{version}/bin/mutastic"));
     assert!(
@@ -910,22 +934,42 @@ fn a_java_edition_fetched_that_cant_start_exits_2_and_isnt_kept() {
         "{}",
         said(&output)
     );
-    assert_eq!(recorded, None);
+    assert_eq!(given, None);
     assert!(!shop.join(format!("home/mutastic-{version}")).exists());
 
-    releases.publish(&version, None);
-    let record = shop.join("record");
-    let low = mutastic(&shop, &["run"])
-        .env("MUTASTIC_VERSION", &version)
-        .env("MUTASTIC_JAVA_RELEASES", &releases.url)
-        .env("JAVA_HOME", &releases.jdk)
-        .env("RECORD", &record)
-        .env("FAKE_EXIT", "1")
-        .output()
-        .unwrap();
-    assert_eq!(low.status.code(), Some(1), "{}", said(&low));
+    // One that starts, on the JDK mutastic found for it, is run once to start it, then kept and
+    // run as it is; scoring low, it ends with 1.
+    releases.publish_engine(&version, None, STARTS_ON_ITS_JDK);
+    let calls = shop.join("calls");
+    let low = || {
+        mutastic(&shop, &["run"])
+            .env("MUTASTIC_VERSION", &version)
+            .env("MUTASTIC_JAVA_RELEASES", &releases.url)
+            .env("JAVA_HOME", &releases.jdk)
+            .env("CALLS", &calls)
+            .env("FAKE_EXIT", "1")
+            .output()
+            .unwrap()
+    };
+    let fetched = low();
+    assert_eq!(fetched.status.code(), Some(1), "{}", said(&fetched));
     assert!(launcher.is_file());
+    assert_eq!(recorded(&calls).unwrap(), ["--version", "run"]);
+    std::fs::remove_file(&calls).unwrap();
+    let kept = low();
+    assert_eq!(kept.status.code(), Some(1), "{}", said(&kept));
+    assert_eq!(recorded(&calls).unwrap(), ["run"]);
 }
+
+/// A Java edition that starts only on the JDK mutastic gives it, writing each command it's given to
+/// `CALLS`, and exiting with `FAKE_EXIT`.
+const STARTS_ON_ITS_JDK: &str = "#!/bin/sh\n\
+    echo \"$1\" >> \"$CALLS\"\n\
+    if [ \"$1\" = --version ]; then\n\
+      [ -d \"$MUTASTIC_JAVA_HOME\" ] || { echo 'no JDK' >&2; exit 1; }\n\
+      echo 'mutastic 9.9.9'; exit 0\n\
+    fi\n\
+    exit \"${FAKE_EXIT:-0}\"\n";
 
 /// A release with no SHA256SUMS isn't fetched, for either edition: what's kept and run would be
 /// unchecked code. Nothing is kept, and the run says why.
