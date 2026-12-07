@@ -137,6 +137,10 @@ pub fn placed_at(placement: Placement, agent: &str, hints: &[Hint]) -> String {
 pub struct Asked<'a> {
     /// `--since` as typed: `Some("")` when it was given bare, `Some("main")`, or `None`.
     pub since: Option<&'a str>,
+    /// `--operators` as typed, `Some("stronger")`, or `None`: given twice, both, as the run took
+    /// them, `stronger,-stream`. `next` and a cheaper `run` carry it, so they're of the mutants
+    /// this run made.
+    pub operators: Option<&'a str>,
     /// Whether the run was of every mutant: no `--since`, `--only`, `--at`, `--shard` or
     /// `--from-shards`.
     pub every_mutant: bool,
@@ -208,7 +212,7 @@ pub fn said(asked: Asked, ran: &Ran, scope: &dyn Fn() -> Option<Scope>) -> Vec<H
         let cheaper = scope().and_then(|scope| {
             scope
                 .counted(ran.workspace, ran.mutants.iter().copied())
-                .map(|counted| counted.hint(ran.took, &ran.dir))
+                .map(|counted| counted.hint(ran.took, &ran.dir, asked.operators))
         });
         hints.extend(cheaper);
     }
@@ -221,7 +225,8 @@ pub fn said(asked: Asked, ran: &Ran, scope: &dyn Fn() -> Option<Scope>) -> Vec<H
     hints
 }
 
-/// `mutastic next fixtures/pricing`, with the run's `--since` as typed: the misses one at a time.
+/// `mutastic next fixtures/pricing`, with the run's `--since` and `--operators` as typed: the
+/// misses one at a time.
 fn next(asked: Asked, missed: usize, dir: &str) -> Hint {
     let mut words = vec!["next".to_string()];
     match asked.since {
@@ -229,6 +234,7 @@ fn next(asked: Asked, missed: usize, dir: &str) -> Hint {
         Some(since) => words.push(format!("--since={}", untrusted::shell_word(since))),
         None => {}
     }
+    words.extend(operators_typed(asked.operators));
     Hint {
         words,
         dir: dir.to_string(),
@@ -237,6 +243,12 @@ fn next(asked: Asked, missed: usize, dir: &str) -> Hint {
             asked.words.undetected()
         ),
     }
+}
+
+/// `--operators=stronger`, the run's as typed and quoted for a shell, when it had them: what a
+/// command that follows on from the run carries, so it's of the same mutants.
+fn operators_typed(operators: Option<&str>) -> Option<String> {
+    operators.map(|operators| format!("--operators={}", untrusted::shell_word(operators)))
 }
 
 /// `mutastic explain mb2f8ae57 fixtures/pricing`: why no test catches the one miss, and how a fix
@@ -338,13 +350,16 @@ pub struct Counted<'a> {
 }
 
 impl Counted<'_> {
-    /// `mutastic run --since=origin/main fixtures/pricing`, after a run that took `took`.
-    pub fn hint(&self, took: Duration, dir: &str) -> Hint {
+    /// `mutastic run --since=origin/main fixtures/pricing`, after a run that took `took`, with the
+    /// run's `--operators` as typed.
+    pub fn hint(&self, took: Duration, dir: &str, operators: Option<&str>) -> Hint {
+        let mut words = vec![
+            "run".to_string(),
+            format!("--since={}", untrusted::shell_word(&self.scope.reference)),
+        ];
+        words.extend(operators_typed(operators));
         Hint {
-            words: vec![
-                "run".to_string(),
-                format!("--since={}", untrusted::shell_word(&self.scope.reference)),
-            ],
+            words,
             dir: dir.to_string(),
             why: format!(
                 "only the {} on {}, of the {} this run checked in {}",
@@ -358,13 +373,13 @@ impl Counted<'_> {
 
     /// `about 2m30s for 400 mutants; mutastic run --since=origin/main . would check 12 of them
     /// (this branch's changes)`: the progress note before a run expected to take `expected` on
-    /// each worker.
-    pub fn note(&self, expected: Duration, dir: &str) -> String {
+    /// each worker, its command with the run's `--operators` as typed.
+    pub fn note(&self, expected: Duration, dir: &str, operators: Option<&str>) -> String {
         format!(
             "about {} for {} mutants; {} would check {} of them ({})",
             crate::amounts::duration(expected),
             self.of,
-            self.hint(expected, dir).command(),
+            self.hint(expected, dir, operators).command(),
             self.within,
             self.scope.changes()
         )
@@ -373,20 +388,20 @@ impl Counted<'_> {
 
 /// The progress note before a run of every mutant, `mutants` at their files in `workspace`,
 /// expected to take `expected` on each worker: none unless that's [`SLOW`] or longer, and `scope`
-/// has a cheaper one.
+/// has a cheaper one. Its command is in `dir`, with `operators` as typed.
 pub fn note<'m>(
     workspace: &Path,
     mutants: impl Iterator<Item = &'m Mutant>,
     expected: Duration,
     scope: &dyn Fn() -> Option<Scope>,
-    dir: &str,
+    (dir, operators): (&str, Option<&str>),
 ) -> Option<String> {
     if expected < SLOW {
         return None;
     }
     let scope = scope()?;
     let counted = scope.counted(workspace, mutants)?;
-    Some(counted.note(expected, dir))
+    Some(counted.note(expected, dir, operators))
 }
 
 /// git in a directory: what it prints for the arguments, or `None` when it fails or isn't there.
@@ -477,6 +492,7 @@ mod tests {
     fn asked() -> Asked<'static> {
         Asked {
             since: None,
+            operators: None,
             every_mutant: true,
             words: Vocabulary::Plain,
         }
@@ -563,6 +579,7 @@ mod tests {
         let missed = ran(&mutants, QUICK, &["m00000003", "m00000004"]);
         let since = |since| Asked {
             since: Some(since),
+            operators: None,
             every_mutant: false,
             words: Vocabulary::Plain,
         };
@@ -573,6 +590,60 @@ mod tests {
         assert_eq!(
             said(since(""), &missed, &|| None)[0].for_agent(),
             "mutastic next --since --format=agent fixtures/pricing"
+        );
+    }
+
+    /// `next` carries the run's `--operators` as typed, after its `--since`, so it walks the
+    /// misses this run made (#440); `explain` names one mutant by id, so has nothing to carry.
+    #[test]
+    fn next_keeps_the_runs_operators_as_typed() {
+        let mutants = ten();
+        let missed = ran(&mutants, QUICK, &["m00000003", "m00000004"]);
+        let stronger = Asked {
+            operators: Some("stronger"),
+            ..asked()
+        };
+        let hints = said(stronger, &missed, &|| None);
+        assert_eq!(
+            lines(&hints),
+            [" hint: mutastic next --operators=stronger fixtures/pricing   (the 2 missed mutants \
+              one at a time, the one most worth a test first)"]
+        );
+        assert_eq!(
+            hints[0].agent_line(),
+            "hint: `mutastic next --operators=stronger --format=agent fixtures/pricing` (the 2 \
+             missed mutants one at a time, the one most worth a test first)"
+        );
+        assert_eq!(
+            hints[0].json(),
+            json!({
+                "command": "mutastic next --operators=stronger fixtures/pricing",
+                "why": "the 2 missed mutants one at a time, the one most worth a test first",
+            })
+        );
+        // Given twice, as the run took them; with `--since`, after it; quoted where a shell needs.
+        let both = Asked {
+            since: Some("main"),
+            operators: Some("stronger,-mutastic/boundary"),
+            every_mutant: false,
+            ..asked()
+        };
+        assert_eq!(
+            said(both, &missed, &|| None)[0].command(),
+            "mutastic next --since=main --operators=stronger,-mutastic/boundary fixtures/pricing"
+        );
+        let spaced = Asked {
+            operators: Some("stronger, -stream"),
+            ..asked()
+        };
+        assert_eq!(
+            said(spaced, &missed, &|| None)[0].command(),
+            "mutastic next --operators='stronger, -stream' fixtures/pricing"
+        );
+        let one = said(stronger, &ran(&mutants, QUICK, &["m00000003"]), &|| None);
+        assert_eq!(
+            one[0].command(),
+            "mutastic explain m00000003 fixtures/pricing"
         );
     }
 
@@ -628,6 +699,57 @@ mod tests {
         assert_eq!(uncommitted.len(), 1);
     }
 
+    /// The cheaper `run --since` carries the run's `--operators` as typed too, after `--since`,
+    /// in the human line, the agent's and `run-finished`'s, and in the note before the wait.
+    #[test]
+    fn the_cheaper_scope_keeps_the_runs_operators_as_typed() {
+        let mutants = ten();
+        let slow = ran(&mutants, SLOW_RUN, &["m00000003", "m00000004"]);
+        let stronger = Asked {
+            operators: Some("stronger"),
+            ..asked()
+        };
+        let hints = said(stronger, &slow, &|| Some(scope(true, &[2, 3])));
+        assert_eq!(
+            lines(&hints),
+            [
+                " hint: mutastic run --since=origin/main --operators=stronger fixtures/pricing   \
+                 (only the 2 mutants on this branch's changes, of the 10 this run checked in \
+                 2m30s)",
+                " hint: mutastic next --operators=stronger fixtures/pricing   (the 2 missed \
+                 mutants one at a time, the one most worth a test first)",
+            ]
+        );
+        assert_eq!(
+            hints[0].agent_line(),
+            "hint: `mutastic run --since=origin/main --operators=stronger --format=agent \
+             fixtures/pricing` (only the 2 mutants on this branch's changes, of the 10 this run \
+             checked in 2m30s)"
+        );
+        assert_eq!(
+            hints[0].json(),
+            json!({
+                "command": "mutastic run --since=origin/main --operators=stronger fixtures/pricing",
+                "why": "only the 2 mutants on this branch's changes, of the 10 this run checked \
+                        in 2m30s",
+            })
+        );
+        assert_eq!(
+            note(
+                Path::new(WORKSPACE),
+                mutants.iter(),
+                SLOW_RUN,
+                &|| Some(scope(false, &[1, 2, 3])),
+                ("fixtures/pricing", Some("all")),
+            )
+            .as_deref(),
+            Some(
+                "about 2m30s for 10 mutants; mutastic run --since=HEAD --operators=all \
+                 fixtures/pricing would check 3 of them (your uncommitted changes)"
+            )
+        );
+    }
+
     #[test]
     fn the_cheaper_scope_waits_for_a_slow_run_of_every_mutant() {
         let mutants = ten();
@@ -681,7 +803,7 @@ mod tests {
                 mutants.iter(),
                 expected,
                 &|| Some(scope(true, &[1, 2, 3])),
-                "fixtures/pricing",
+                ("fixtures/pricing", None),
             )
         };
         assert_eq!(
@@ -699,7 +821,7 @@ mod tests {
                 mutants.iter(),
                 SLOW,
                 &|| scope.clone(),
-                "fixtures/pricing",
+                ("fixtures/pricing", None),
             )
         };
         assert_eq!(scoped(None), None, "git can't say");

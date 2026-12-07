@@ -7122,17 +7122,42 @@ fn a_run_hints_what_to_run_next_where_it_applies() {
         .collect();
     assert!(errors.is_empty(), "{finished}\n{}", errors.join("\n"));
 
+    // `next` carries the run's `--operators` as typed, so it walks the misses this run made.
     let (stronger, _) = mutastic_with(
         &["run", &dir, "--operators=stronger", "--format=concise"],
         &[],
     );
+    let why = "the 8 missed mutants one at a time, the one most worth a test first";
     assert!(
         stronger.contains(&format!(
-            "\n hint: mutastic next {dir}   (the 8 missed mutants one at a time, the one most worth \
-             a test first)\n"
+            "\n hint: mutastic next --operators=stronger {dir}   ({why})\n"
         )),
         "{stronger}"
     );
+    let (agent, _) = mutastic_with(
+        &["run", &dir, "--operators=stronger", "--format=agent"],
+        &[],
+    );
+    assert!(
+        agent.contains(&format!(
+            "\nhint: `mutastic next --operators=stronger --format=agent {dir}` ({why})\n"
+        )),
+        "{agent}"
+    );
+    let (jsonl, _) = mutastic_with(
+        &["run", &dir, "--operators", "stronger", "--format=jsonl"],
+        &[],
+    );
+    assert_eq!(
+        events(&jsonl).pop().unwrap()["hints"],
+        serde_json::json!([{
+            "command": format!("mutastic next --operators=stronger {dir}"),
+            "why": why,
+        }])
+    );
+    let next = format!("next --operators=stronger {dir}");
+    let words: Vec<String> = next.split(' ').map(str::to_string).collect();
+    assert_eq!(mutastic::cli::check(&words), Ok(()), "{next}");
 
     let off = [("MUTASTIC_HINTS", "0")];
     let (concise, _) = mutastic_with(&["run", &dir, "--format=concise"], &off);
