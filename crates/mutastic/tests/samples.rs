@@ -5683,6 +5683,52 @@ fn a_piped_run_is_never_quiet_for_longer_than_its_heartbeat() {
     }
 }
 
+/// After the coverage pass, each test binary's tests run together, in order, to find those that
+/// depend on it: with two tests of three seconds, that's six seconds the heartbeat names, not the
+/// pass's count standing still, and the coverage line's time counts it.
+#[test]
+fn the_order_check_after_the_coverage_pass_says_so() {
+    let dir = copy_of("sleepy", "order-check");
+    let lib = dir.join("src/lib.rs");
+    let source = std::fs::read_to_string(&lib).unwrap();
+    let twice = source.replace(
+        "    #[test]\n    fn doubles_slowly() {",
+        "    #[test]\n    fn doubles_again_slowly() {\n        \
+         std::thread::sleep(std::time::Duration::from_secs(3));\n        \
+         assert_eq!(super::double(4), 8);\n    }\n\n    #[test]\n    fn doubles_slowly() {",
+    );
+    assert_ne!(twice, source);
+    std::fs::write(&lib, twice).unwrap();
+    let output = common::mutastic_command()
+        .args(["run", &dir.display().to_string(), "--report=none"])
+        .env("MUTASTIC_PROGRESS", "counter")
+        .env("MUTASTIC_HEARTBEAT", "1")
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = said.lines().collect();
+    let checking = lines
+        .iter()
+        .position(|line| {
+            line.starts_with(
+                "coverage  [2/2 tests] · running each test binary's tests in order, 0/1 · ",
+            )
+        })
+        .unwrap_or_else(|| panic!("{said}"));
+    let covered = lines
+        .iter()
+        .position(|line| line.starts_with("coverage  2 tests on "))
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(checking < covered, "{said}");
+    let took = regex::Regex::new(r" in (?<seconds>\d+)\.\ds · ").unwrap();
+    let seconds: u64 = took
+        .captures(lines[covered])
+        .and_then(|found| found["seconds"].parse().ok())
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(seconds >= 6, "{said}");
+}
+
 /// `kill -USR1` asks a run what's running, piped as on a terminal: here, during the coverage
 /// pass's three-second test, which test it is and how long it's run.
 #[cfg(unix)]

@@ -20,31 +20,47 @@ use crate::limits::Limits;
 use crate::parts::{Outcome, Switches, Test};
 
 /// The tests of `tests` that fail when each artifact's run them together, one at a time, with no
-/// mutant in, by name: none when they all pass, or an artifact has fewer than two.
+/// mutant in, by name: none when they all pass, or an artifact has fewer than two. The artifacts
+/// run one after another, as a test of one can share a file with a test of another; `ran` hears
+/// how many of them have, of how many, before the first and after each.
 pub fn suspects<E: Running>(
     edition: &E,
     artifacts: &[E::Artifact],
     cwd: &Path,
     (tests, reach): (&[Test], &[Reach]),
     limits: &Limits,
+    ran: &dyn Fn(usize, usize),
 ) -> BTreeSet<String> {
+    let checked = in_order(artifacts.len(), tests);
     let mut failing = BTreeSet::new();
-    for (index, artifact) in artifacts.iter().enumerate() {
-        let of_it: Vec<usize> = (0..tests.len())
-            .filter(|&t| tests[t].artifact == index)
-            .collect();
-        if of_it.len() < 2 {
-            continue;
-        }
+    for (done, of_it) in checked.iter().enumerate() {
+        ran(done, checked.len());
+        let artifact = &artifacts[tests[of_it[0]].artifact];
         let mut names: Vec<&str> = of_it.iter().map(|&t| tests[t].name.as_str()).collect();
         names.push(E::ONE_AT_A_TIME);
         let timeout: Duration = limits.group(of_it.iter().map(|&t| reach[t].own()), true);
-        let ran = edition.run(artifact, cwd, &names, Switches::Off, timeout);
-        if !ran.passed && !ran.timed_out {
-            failing.extend(ran.failures);
+        let outcome = edition.run(artifact, cwd, &names, Switches::Off, timeout);
+        if !outcome.passed && !outcome.timed_out {
+            failing.extend(outcome.failures);
         }
     }
+    if !checked.is_empty() {
+        ran(checked.len(), checked.len());
+    }
     failing
+}
+
+/// Each artifact's tests, by index into `tests`, for the artifacts the check runs: those with two
+/// or more, in the artifacts' order.
+fn in_order(artifacts: usize, tests: &[Test]) -> Vec<Vec<usize>> {
+    (0..artifacts)
+        .map(|index| {
+            (0..tests.len())
+                .filter(|&t| tests[t].artifact == index)
+                .collect::<Vec<usize>>()
+        })
+        .filter(|of_it| of_it.len() >= 2)
+        .collect()
 }
 
 /// Whether each suspect failed run alone with a mutant in, by test and mutant: each is run once.

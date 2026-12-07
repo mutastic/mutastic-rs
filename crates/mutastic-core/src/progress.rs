@@ -106,6 +106,9 @@ pub enum Step<'a, X: Extension> {
     TestStarted { worker: usize, name: &'a str },
     /// The coverage pass has run `done` of its `total` tests.
     Tested { done: usize, total: usize },
+    /// The check for tests that depend on their order, after the coverage pass, has run `done` of
+    /// its `total` test binaries.
+    Ordering { done: usize, total: usize },
     /// The tests ran once each, recording what they reach; the mutants run next.
     Covered {
         tests: usize,
@@ -709,7 +712,14 @@ impl<E: Progressing> Inner<E> {
                     record.line(&started);
                 }
                 self.phase_event(state, Some("coverage"));
-                self.enter(state, Phase::Coverage { done: 0, total: 0 });
+                self.enter(
+                    state,
+                    Phase::Coverage {
+                        done: 0,
+                        total: 0,
+                        order: None,
+                    },
+                );
                 let line = frames::built_line(&state.builder, mutants, took, rounds, withdrawn);
                 self.write(state, &line);
             }
@@ -727,7 +737,17 @@ impl<E: Progressing> Inner<E> {
                 }
             }
             Step::Tested { done, total } => {
-                state.phase = Phase::Coverage { done, total };
+                state.phase = Phase::Coverage {
+                    done,
+                    total,
+                    order: None,
+                };
+            }
+            Step::Ordering { done, total } => {
+                if let Phase::Coverage { order, .. } = &mut state.phase {
+                    *order = Some((done, total));
+                }
+                state.workers.iter_mut().for_each(|worker| *worker = None);
             }
             Step::Covered {
                 tests,
@@ -912,7 +932,9 @@ impl<E: Progressing> Inner<E> {
                 event["round"] = (*round).into();
                 event["crates"] = (*units).into();
             }
-            Phase::Coverage { done, total } | Phase::Checking { done, total, .. } if *total > 0 => {
+            Phase::Coverage { done, total, .. } | Phase::Checking { done, total, .. }
+                if *total > 0 =>
+            {
                 event["done"] = (*done).into();
                 event["total"] = (*total).into();
             }
