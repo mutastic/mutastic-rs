@@ -193,6 +193,26 @@ what's missed:
           category: mutastic
 ```
 
+On Jenkins, the Warnings NG plugin reads it into the build's page, an issue on its line for each
+mutant missed or reached by no test, and counts which are new since the build before and which
+were fixed. In a declarative `Jenkinsfile`, after a run with `--report=json --report=html
+--report=sarif`:
+
+```groovy
+  post {
+    always {
+      archiveArtifacts artifacts: 'target/mutastic/mutation.*',
+        allowEmptyArchive: true
+      recordIssues enabledForFailure: true,
+        tools: [sarif(pattern: 'target/mutastic/mutation.sarif')]
+    }
+  }
+```
+
+Without `enabledForFailure: true`, `recordIssues` skips a build that failed, which is the one whose
+misses you want to see. Jenkins serves an archived file under a Content Security Policy that blocks
+`mutation.html`'s scripts and styles, so download it and open it from disk.
+
 ## On GitHub Actions
 
 A pull request's reviewer reads its changed files, not a job's log. So on GitHub Actions, where
