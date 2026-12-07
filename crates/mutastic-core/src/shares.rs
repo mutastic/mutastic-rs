@@ -732,6 +732,7 @@ fn result_of(index: usize, event: &Value) -> Option<MutantResult> {
             .unwrap_or_default(),
         suggestion: suggestion_of(&event["suggestion"]),
         by_assertion: false,
+        covered_only_by: strings(&event["coveredOnlyBy"]),
     })
 }
 
@@ -783,6 +784,21 @@ fn numbers(value: &Value) -> Vec<i128> {
 #[cfg(test)]
 mod tests {
     use super::Shard;
+
+    /// A share's mutant that only failing tests reached comes back with its reason and those
+    /// tests, so a merge of the shares names them on its card (decision 80).
+    #[test]
+    fn a_share_keeps_the_tests_that_alone_reached_a_mutant() {
+        let event = serde_json::json!({
+            "status": "NoCoverage",
+            "statusReason": crate::status::ONLY_FAILING,
+            "coveredBy": [],
+            "coveredOnlyBy": ["a::x", "b::y"],
+        });
+        let result = super::result_of(3, &event).unwrap();
+        assert_eq!(result.reason.as_deref(), Some(crate::status::ONLY_FAILING));
+        assert_eq!(result.covered_only_by, ["a::x", "b::y"]);
+    }
 
     #[test]
     fn a_share_is_read_as_n_of_m() {

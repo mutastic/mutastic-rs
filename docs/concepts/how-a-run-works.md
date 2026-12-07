@@ -325,6 +325,80 @@ mutation-score:
     - mutastic run --from-shards=target/mutastic/shares --threshold=70
 ```
 
+In Jenkins, a declarative `Jenkinsfile`'s `matrix` runs the shares side by side, each on an agent
+of its own, here a Docker agent (the Docker Pipeline plugin) in the Rust image, pinned by its
+version tag. Each share stashes its folder, and the last stage unstashes them all into `shares/`,
+empty first, and puts them together. Jenkins runs the image as its own user, who has no home
+directory there, so `-e HOME=/tmp` gives the installer one:
+
+```groovy
+pipeline {
+  agent none
+  stages {
+    stage('Shares') {
+      matrix {
+        axes {
+          axis {
+            name 'SHARE'
+            values '1', '2', '3', '4'
+          }
+        }
+        agent {
+          docker {
+            image 'rust:1.99.1'
+            args '-e HOME=/tmp'
+          }
+        }
+        stages {
+          stage('Share') {
+            steps {
+              sh '''
+                curl -fsSL https://mutastic.io/install.sh | sh
+                export PATH="$HOME/.local/bin:$PATH"
+                mutastic run --shard=$SHARE/4 --threshold=0
+              '''
+              dir('target/mutastic/shares') {
+                stash name: "share-$SHARE", includes: "$SHARE-of-4/**"
+              }
+            }
+          }
+        }
+      }
+    }
+    stage('Mutation score') {
+      agent {
+        docker {
+          image 'rust:1.99.1'
+          args '-e HOME=/tmp'
+        }
+      }
+      steps {
+        dir('shares') {
+          deleteDir()
+          unstash 'share-1'
+          unstash 'share-2'
+          unstash 'share-3'
+          unstash 'share-4'
+        }
+        sh '''
+          curl -fsSL https://mutastic.io/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          mutastic run --from-shards=shares --threshold=70
+        '''
+      }
+    }
+  }
+}
+```
+
+```text
++ mutastic run --from-shards=shares --threshold=70
+…
+     Score  90.9%  [PASS] 1 missed, above the threshold of 70.  = vs last run (same code)
+…
+Finished: SUCCESS
+```
+
 When a share's job fails, the pipeline fails, and the last job doesn't run; when they all pass, the
 last job fails if the whole score is below the threshold. The last job builds nothing: it installs
 a release and puts the shares together. For a member of a workspace, name its directory in both
