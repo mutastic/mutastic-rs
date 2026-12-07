@@ -581,6 +581,13 @@ mod tests {
         let plain_one = report(vec![uncovered(0, false)], true);
         let explained = super::super::explained(&plain_one, None, plain);
         assert!(!explained.contains("help:"), "{explained}");
+        assert!(
+            explained.contains(
+                " [○ NOT COVERED] only a::fails_alone and b::not_repeated reached it, and they're \
+                 likely flaky: they were left out\n"
+            ),
+            "{explained}"
+        );
         assert!(!super::super::render(&plain_one, Format::Agent, plain).contains("<<mutastic-data"));
     }
 
