@@ -462,7 +462,10 @@ wraps it, and gives every test process `PROPTASTIC_SEED`, the run's seed as prop
 `0x0`, unless you've set it: yours, `0x` and hex digits, is passed on as it is, and one proptastic
 can't read fails the tests with proptastic's own error. `PROPTASTIC_EVENTS`, `PROPTASTIC_REPLAY`
 and `PROPTASTIC_CORPUS` are off for every test process, so nothing is written to your tree and two
-runs of the same code draw the same inputs, and `PROPTASTIC_COLOR=never` keeps its report plain. It
+runs of the same code draw the same inputs, and `PROPTASTIC_COLOR=never` keeps its report plain.
+Every test process runs proptastic's `local` profile on its own tries, `PROPTASTIC_PROFILE=local`
+with `PROPTASTIC_TRIES` blank, whatever your shell or CI sets, so a nightly profile doesn't catch
+mutants a plain run misses, and `PROPTASTIC_REDRAWS=0` skips the check of which values mattered. It
 shrinks as you have it. The card's input comes from the counterexample line
 under proptastic's header for that test, or, when the value is wide, the stacked lines below it,
 joined onto one.

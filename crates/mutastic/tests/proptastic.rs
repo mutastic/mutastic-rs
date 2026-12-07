@@ -32,9 +32,41 @@ const FROM_14: &str = "mcd5941d2";
 /// `is_teen`'s `age <= 19` made `age < 19`: the youngest teen is still 13.
 const TO_18: &str = "mf2854d64";
 const YOUNGEST_TEEN: &str = "props::the_youngest_teen_is_thirteen";
+/// `stamps`'s `grams > 500` made `grams >= 500`: only 500 grams catches it, which the stand-in's
+/// 100 tries from `0x0` never draw, and 1,000 do.
+const FROM_500: &str = "mbfd538a2";
+/// What a person's shell and build can ask of proptastic that would change which mutants its
+/// tries catch: a nightly profile's ten times the tries, and tries of their own.
+const NIGHTLY: [(&str, &str); 2] = [
+    ("PROPTASTIC_PROFILE", "nightly"),
+    ("PROPTASTIC_TRIES", "5000"),
+];
 
 fn copy(label: &str) -> PathBuf {
     common::own_copy("proptastic", &format!("proptastic-{label}"))
+}
+
+/// The copy at `dir` asking for [`NIGHTLY`] in its Cargo configuration too, over any shell's.
+fn nightly_build(dir: &Path) {
+    let forced: String = NIGHTLY
+        .iter()
+        .map(|(name, value)| format!("{name} = {{ value = \"{value}\", force = true }}\n"))
+        .collect();
+    std::fs::create_dir_all(dir.join(".cargo")).unwrap();
+    std::fs::write(dir.join(".cargo/config.toml"), format!("[env]\n{forced}")).unwrap();
+}
+
+/// Runs mutastic on the copy at `dir` twice, the second time with [`NIGHTLY`] asked by the shell
+/// and the build: the events and stderr of each.
+fn plain_then_nightly(dir: &Path) -> [(Vec<Value>, String); 2] {
+    let run = |env: &[(&str, &str)]| {
+        let (code, stdout, stderr) = mutastic(dir, &["run", ".", "--format=jsonl"], env);
+        assert_eq!(code, 0, "{stdout}{stderr}");
+        (events(&stdout), stderr)
+    };
+    let plain = run(&[]);
+    nightly_build(dir);
+    [plain, run(&NIGHTLY)]
 }
 
 /// mutastic's exit code, stdout and stderr, with `env` set besides.
@@ -118,26 +150,21 @@ fn written(dir: &Path) -> Vec<PathBuf> {
 
 /// Two runs are one run, with proptastic found through the crate that wraps it, seeded from
 /// `0x0` (the stand-in refuses a bare number, so nothing would pass), and its counterexample read
-/// as it shrank it, as the person has proptastic shrink. No run writes the person's files: no
-/// events, no saved failure, no corpus.
+/// as it shrank it, as the person has proptastic shrink: the second's tries are the first's,
+/// though the person's shell and build ask for a nightly profile and 5,000 tries. No run writes
+/// the person's files: no events, no saved failure, no corpus.
 #[test]
 fn a_run_with_the_same_seed_is_the_same_run() {
     let dir = copy("twice");
-    let runs: Vec<(Vec<Value>, String)> = (0..2)
-        .map(|_| {
-            let (code, stdout, stderr) = mutastic(&dir, &["run", ".", "--format=jsonl"], &[]);
-            assert_eq!(code, 0, "{stdout}{stderr}");
-            (events(&stdout), stderr)
-        })
-        .collect();
-    assert_eq!(said(&runs[0].0), said(&runs[1].0));
-    let (events, stderr) = &runs[0];
+    let [(plain, stderr), (nightly, _)] = plain_then_nightly(&dir);
+    assert_eq!(said(&plain), said(&nightly));
+    assert!(!stderr.contains("note: property tests"), "{stderr}");
     assert_eq!(
-        started(events),
+        started(&plain),
         &json!({"frameworks": ["proptastic"], "seed": "0", "seeded": ["proptastic"]})
     );
-    assert!(!stderr.contains("note: property tests"), "{stderr}");
-    assert_eq!(finished(events)[SORTED_EMPTY]["caughtInput"], "[0]");
+    assert_eq!(finished(&plain)[SORTED_EMPTY]["caughtInput"], "[0]");
+    assert_eq!(finished(&nightly)[FROM_500]["status"], "Survived");
     assert_eq!(written(&dir), Vec::<PathBuf>::new());
 }
 
@@ -231,7 +258,8 @@ fn a_seed_proptastic_cannot_read_is_left_as_it_is() {
 /// or the path to its crate. Its counterexamples read as the stand-in's do, the value alone, `[0]`:
 /// a closure's parameter names can't be read at run time, so proptastic names no draws (its
 /// contract's `drawNames` binding for Rust). Each setting a run passes is held to what proptastic
-/// does with it: the seeds mutastic gives it and the person's, shrinking as the person has it, no
+/// does with it: the seeds mutastic gives it and the person's, the `local` profile's tries whatever
+/// the person's shell and build ask, shrinking as the person has it, no
 /// colour in what mutastic reads, nothing written, and a seed it can't read refused in its words.
 #[test]
 fn the_library_itself_is_seeded_and_read_the_same() {
@@ -245,13 +273,7 @@ fn the_library_itself_is_seeded_and_read_the_same() {
     let dir = copy("library");
     on_the_library(&dir, &library);
 
-    let runs: Vec<Vec<Value>> = (0..2)
-        .map(|_| {
-            let (code, stdout, stderr) = mutastic(&dir, &["run", ".", "--format=jsonl"], &[]);
-            assert_eq!(code, 0, "{stdout}{stderr}");
-            events(&stdout)
-        })
-        .collect();
+    let runs = plain_then_nightly(&dir).map(|(events, _)| events);
     assert_eq!(said(&runs[0]), said(&runs[1]));
     assert_eq!(
         started(&runs[0]),

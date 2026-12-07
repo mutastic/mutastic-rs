@@ -185,17 +185,9 @@ pub fn run(
     )
 }
 
-/// [`run`], killing it too when the test running has run longer than its limit in `each`, once the
-/// run is past `floor` ([`FLOOR`](mutastic_core::limits::FLOOR) for a mutant's tests).
-fn run_watched(
-    binary: &Binary,
-    cwd: &Path,
-    names: &[&str],
-    env: &[(&str, String)],
-    (timeout, each, floor): (Duration, &BTreeMap<String, Duration>, Duration),
-) -> Outcome {
-    let started = Instant::now();
-    let temp = RunTemp::create();
+/// The process that runs the named tests of one binary, with `env` set: every test process of a
+/// run, the coverage pass's, the baseline's and each mutant's, is this one.
+fn test_process(binary: &Binary, cwd: &Path, names: &[&str], env: &[(&str, String)]) -> Command {
     let mut command = Command::new(&binary.path);
     crate::instrumented::leave_out(&mut command);
     command
@@ -217,11 +209,26 @@ fn run_watched(
     // The same cases in every run, unless the person picked a seed: drawn afresh, a property's
     // cases would make a mutant caught in one run and missed in the next.
     command.envs(crate::properties::seeds());
-    if let Some(temp) = &temp {
-        temp.set_on(&mut command);
-    }
     for (key, value) in env {
         command.env(key, value);
+    }
+    command
+}
+
+/// [`run`], killing it too when the test running has run longer than its limit in `each`, once the
+/// run is past `floor` ([`FLOOR`](mutastic_core::limits::FLOOR) for a mutant's tests).
+fn run_watched(
+    binary: &Binary,
+    cwd: &Path,
+    names: &[&str],
+    env: &[(&str, String)],
+    (timeout, each, floor): (Duration, &BTreeMap<String, Duration>, Duration),
+) -> Outcome {
+    let started = Instant::now();
+    let temp = RunTemp::create();
+    let mut command = test_process(binary, cwd, names, env);
+    if let Some(temp) = &temp {
+        temp.set_on(&mut command);
     }
     let Ok(mut child) = command.spawn() else {
         return Outcome {
@@ -730,6 +737,38 @@ mod tests {
         for (key, _) in crate::properties::EVERY_RUN {
             assert!(!key.contains("SHRINK"), "{key}");
         }
+    }
+
+    /// Every test process runs proptastic's `local` profile on its own tries, with no check of
+    /// which values mattered, however the person's shell, CI or build sets them, and after the
+    /// package's own variables: the tries that judge a mutant are the same in every run. Shrinking
+    /// stays as the person has it.
+    #[test]
+    fn every_test_process_runs_proptastics_local_profile() {
+        let binary = Binary {
+            target: "props".into(),
+            kind: "test".into(),
+            path: "props".into(),
+            env: vec![
+                ("PROPTASTIC_PROFILE".into(), "nightly".into()),
+                ("PROPTASTIC_TRIES".into(), "5000".into()),
+            ],
+        };
+        let switched = switched(Switches::Live(3));
+        let process = test_process(&binary, Path::new("."), &["a"], &switched);
+        let given: BTreeMap<String, Option<String>> = process
+            .get_envs()
+            .map(|(key, value)| {
+                let value = value.map(|value| value.to_string_lossy().into_owned());
+                (key.to_string_lossy().into_owned(), value)
+            })
+            .collect();
+        let of = |key: &str| given.get(key).cloned().flatten();
+        assert_eq!(of("PROPTASTIC_PROFILE").as_deref(), Some("local"));
+        assert_eq!(of("PROPTASTIC_TRIES").as_deref(), Some(""));
+        assert_eq!(of("PROPTASTIC_REDRAWS").as_deref(), Some("0"));
+        assert_eq!(of("MUTASTIC_ACTIVE").as_deref(), Some("3"));
+        assert!(!given.contains_key("PROPTASTIC_SHRINK"), "{given:?}");
     }
 
     /// libtest's own count of the tests it started, and none when it ran nothing.

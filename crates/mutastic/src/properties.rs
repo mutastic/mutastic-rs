@@ -135,12 +135,21 @@ const SEEDED_FROM: (u64, u64) = (1, 7);
 ///   writes none of the person's files: a mutant's event would overwrite theirs, and a corpus that
 ///   grew between two runs would make them draw differently with the code unchanged. Plain, its
 ///   counterexample line reads as text.
-pub const EVERY_RUN: [(&str, &str); 5] = [
+/// - proptastic's `local` profile, its own tries, and its check of which values mattered off,
+///   whatever the person's shell, CI or build says: a mutant is judged by the same tries in every
+///   run, so a nightly profile can't catch a mutant a plain run misses, nor slow every run tenfold.
+///   A blank `PROPTASTIC_TRIES` is one not set, as both editions of proptastic read it, so the
+///   profile's tries are the run's. The check only adds a fact to a failure's report, after
+///   shrinking, which a run still does.
+pub const EVERY_RUN: [(&str, &str); 8] = [
     ("PROPTEST_DISABLE_FAILURE_PERSISTENCE", "1"),
     ("PROPTASTIC_REPLAY", "false"),
     ("PROPTASTIC_EVENTS", "false"),
     ("PROPTASTIC_CORPUS", "off"),
     ("PROPTASTIC_COLOR", "never"),
+    ("PROPTASTIC_PROFILE", "local"),
+    ("PROPTASTIC_TRIES", ""),
+    ("PROPTASTIC_REDRAWS", "0"),
 ];
 
 /// One framework the package uses that mutastic can't seed, and the version that's why, when it's
