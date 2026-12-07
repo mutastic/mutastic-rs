@@ -142,9 +142,10 @@ pub fn check(results: &mut [MutantResult], runs: &impl Runs) -> Guarded {
 }
 
 /// Gives [`ONLY_FAILING`] as the reason of each mutant in `results` that ran again and is now not
-/// covered, when every test that reached it before was one that fails on its own: tests did reach
-/// it, but none could catch it. Run once every test is left out that will be, as a later run again
-/// gives a result with no reason.
+/// covered, when every test that reached it before was one that fails on its own, and names those
+/// tests, sorted, as `covered_only_by`: tests did reach it, but none could catch it (decision 80).
+/// Run once every test is left out that will be, as a later run again gives a result with
+/// neither.
 pub fn covered_only_by_failing(results: &mut [MutantResult], guarded: &Guarded) {
     for (&index, first) in &guarded.first {
         let reached_only_by_failing = !first.covered_by.is_empty()
@@ -155,6 +156,9 @@ pub fn covered_only_by_failing(results: &mut [MutantResult], guarded: &Guarded) 
         let result = &mut results[index];
         if result.status == Status::NoCoverage && reached_only_by_failing {
             result.reason = Some(ONLY_FAILING.to_string());
+            let mut tests = first.covered_by.clone();
+            tests.sort();
+            result.covered_only_by = tests;
         }
     }
 }
@@ -334,6 +338,7 @@ mod tests {
             inputs: BTreeMap::new(),
             suggestion: None,
             by_assertion: false,
+            covered_only_by: Vec::new(),
         }
     }
 
@@ -453,7 +458,7 @@ mod tests {
     fn a_mutant_reached_only_by_failing_tests_says_so() {
         let mut results = vec![
             // Reached only by tests that fail on their own.
-            result(0, Status::Killed, &["aa", "bbb"], Some("aa")),
+            result(0, Status::Killed, &["bbb", "aa"], Some("aa")),
             // Reached by one, missed, and so not covered once it's left out.
             result(1, Status::Survived, &["aa"], None),
             // Reached by a sound test too, which misses it.
@@ -470,6 +475,9 @@ mod tests {
             [Some(ONLY_FAILING), Some(ONLY_FAILING), None, None]
         );
         assert_eq!(results[2].status, Status::Survived);
+        assert_eq!(results[0].covered_only_by, ["aa", "bbb"]);
+        assert_eq!(results[1].covered_only_by, ["aa"]);
+        assert!(results[2].covered_only_by.is_empty());
         // A result that ran again for another reason, and isn't marked, stays as it is.
         let mut marked = results.clone();
         marked[1].status = Status::Killed;

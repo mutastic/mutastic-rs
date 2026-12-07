@@ -1028,6 +1028,7 @@ fn skipped(index: usize, reason: String) -> MutantResult {
         inputs: BTreeMap::new(),
         suggestion: None,
         by_assertion: false,
+        covered_only_by: Vec::new(),
     }
 }
 

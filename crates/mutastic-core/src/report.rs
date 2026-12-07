@@ -846,8 +846,8 @@ fn false_catch(test: &str) -> String {
 /// for several, `only a and b reached it, and they're likely flaky: their catches didn't count`
 /// (`…: they were left out`). Which tests reached it is each named test whose `rerun` has it; one
 /// had caught it when the mutant is among its changed mutants, or names it as `flakyCatchBy` or
-/// `falseCatchBy`. One that only tests failing on their own reached says that, its reason
-/// ([`crate::status::ONLY_FAILING`]).
+/// `falseCatchBy`. One that only tests failing on their own reached says so, and names them
+/// (decision 80): `a::b fails even without the mutant, so nothing could catch the change`.
 pub fn only_flaky(
     likely_flaky: &[crate::run::LikelyFlaky],
     id: &str,
@@ -856,8 +856,8 @@ pub fn only_flaky(
     if result.status != Status::NoCoverage {
         return None;
     }
-    if only_failing::is_only_failing(result) {
-        return Some(crate::status::ONLY_FAILING.to_string());
+    if let Some(said) = only_failing::said(result) {
+        return Some(said);
     }
     let reached: Vec<&crate::run::LikelyFlaky> = likely_flaky
         .iter()
@@ -3537,6 +3537,9 @@ fn mutant_event<E: Reporting>(view: &View<E>, result: &MutantResult) -> Value {
         event["nearUnsafe"] = json!(near);
     }
     event["coveredBy"] = json!(result.covered_by);
+    if !result.covered_only_by.is_empty() {
+        event["coveredOnlyBy"] = json!(result.covered_only_by);
+    }
     if let Some(test) = &result.killed_by {
         event["caughtBy"] = json!(test);
     }
@@ -3806,8 +3809,12 @@ fn outcome_card<E: Reporting>(
         ),
         Status::NoCoverage => (
             style.label("○ NOT COVERED", CYAN),
-            view.only_flaky(result)
-                .unwrap_or_else(|| "no test reaches this line".to_string()),
+            if only_failing::is_only_failing(result) {
+                crate::status::ONLY_FAILING.to_string()
+            } else {
+                view.only_flaky(result)
+                    .unwrap_or_else(|| "no test reaches this line".to_string())
+            },
         ),
         Status::RuntimeError => (
             style.label("SKIPPED", CYAN),
@@ -3843,6 +3850,8 @@ fn outcome_card<E: Reporting>(
     }
     notes.extend(result.false_catch_by.as_deref().map(false_catch));
     notes.extend(result.flaky_catch_by.as_deref().map(flaky_catch));
+    // Only failing tests reached it: what happened comes first, as its card has it.
+    notes.splice(0..0, only_failing::said(result));
     for (index, note) in notes.iter().enumerate() {
         if index == 0 {
             let _ = writeln!(
@@ -3856,7 +3865,7 @@ fn outcome_card<E: Reporting>(
             let _ = writeln!(out, "{g}        {}", style.dim(&style.code(note)));
         }
     }
-    if let Some(help) = only_failing::help(view, result) {
+    if let Some(help) = only_failing::help(result) {
         let _ = writeln!(
             out,
             "{g}{} {}: {}",
@@ -4204,6 +4213,7 @@ mod tests {
             inputs: BTreeMap::new(),
             suggestion: None,
             by_assertion: false,
+            covered_only_by: Vec::new(),
         }
     }
 

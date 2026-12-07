@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use tastic_output::untrusted;
 
 use super::{Reporting, Style, View, Vocabulary, CYAN};
-use crate::run::{MutantResult, Reason};
+use crate::run::MutantResult;
 use crate::status::{Status, ONLY_FAILING};
 
 /// Whether `result` is not covered only because the tests that reached it fail on their own.
@@ -16,16 +16,20 @@ pub(super) fn is_only_failing(result: &MutantResult) -> bool {
     result.status == Status::NoCoverage && result.reason.as_deref() == Some(ONLY_FAILING)
 }
 
-/// The tests that reached the mutant and fail on their own, as the run named them, shown: none
-/// when the run didn't say which, as a share's events may not.
-fn failing_tests<E: Reporting>(view: &View<E>, result: &MutantResult) -> Vec<String> {
-    let id = &view.mutant(result).id;
-    view.likely_flaky
+/// The tests that reached the mutant and fail on their own, its `covered_only_by`, shown: none when
+/// the run didn't say which, as an older share's events don't.
+fn failing_tests(result: &MutantResult) -> Vec<String> {
+    result
+        .covered_only_by
         .iter()
-        .filter(|named| named.by_reason.contains_key(&Reason::FailsAlone))
-        .filter(|named| named.rerun.contains(id))
-        .map(|named| untrusted::value(&named.test))
+        .map(|test| untrusted::value(test))
         .collect()
+}
+
+/// What's said of `result`, after its id, when only failing tests reached it: `a::b fails even
+/// without the mutant, so nothing could catch the change`.
+pub(super) fn said(result: &MutantResult) -> Option<String> {
+    is_only_failing(result).then(|| what_happened(&failing_tests(result)))
 }
 
 /// `a::b fails even without the mutant, so nothing could catch the change`, or for several, `a and
@@ -54,28 +58,67 @@ fn covered_by(failing: &[String]) -> String {
     }
 }
 
-/// What to do: make the failing tests pass, or leave them out, then run the mutant again.
-fn what_to_do(failing: &[String]) -> String {
-    let (who, it) = match failing {
-        [] => ("the tests that reach it".to_string(), "them"),
-        [one] => (one.clone(), "it"),
-        several => (several.join(" and "), "them"),
+/// Who's to make pass, whether it's one, as `it` or `them`.
+fn who(failing: &[String]) -> (String, bool) {
+    match failing {
+        [] => ("the tests that reach it".to_string(), false),
+        [one] => (one.clone(), true),
+        several => (several.join(" and "), false),
+    }
+}
+
+/// Who reads what to do: a person leaves a test out; an agent proposes it, for the person to
+/// decide, as it does a red baseline's test.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    Person,
+    Agent,
+}
+
+/// What to do: make the failing tests pass, or leave them out (an agent proposes it), then run the
+/// mutant again.
+fn what_to_do(failing: &[String], reader: Reader) -> String {
+    let (who, one) = who(failing);
+    let (own, it) = if one {
+        ("its", "it")
+    } else {
+        ("their", "them")
+    };
+    let leave = match reader {
+        Reader::Person => {
+            format!("leave {it} out under `exclude-tests:` in mutastic.yaml with its reason")
+        }
+        Reader::Agent => format!(
+            "propose leaving {it} out under `exclude-tests:` in mutastic.yaml with its reason, for \
+             the person to decide"
+        ),
     };
     format!(
-        "make {who} pass on {} own, with no mutant in, or exclude {it} under `exclude-tests:` in \
-         mutastic.yaml with the reason; then run the mutant again",
-        if it == "it" { "its" } else { "their" }
+        "make {who} pass on {own} own, with no mutant in, or {leave}; then run the mutant again"
     )
 }
 
+/// When it's done: `a::b passes on its own, with no mutant in, and the mutant is caught or listed
+/// as missed`.
+fn done_when(failing: &[String]) -> String {
+    let (who, one) = who(failing);
+    let pass = if one {
+        "passes on its"
+    } else {
+        "pass on their"
+    };
+    format!("{who} {pass} own, with no mutant in, and the mutant is caught or listed as missed")
+}
+
 /// What to do about `result`, when only failing tests reached it: `explain`'s `help:`.
-pub(super) fn help<E: Reporting>(view: &View<E>, result: &MutantResult) -> Option<String> {
-    is_only_failing(result).then(|| what_to_do(&failing_tests(view, result)))
+pub(super) fn help(result: &MutantResult) -> Option<String> {
+    is_only_failing(result).then(|| what_to_do(&failing_tests(result), Reader::Person))
 }
 
 /// The card as the agent format writes it, and `rendered` in the events: as a missed mutant's
-/// entry, with what happened in place of what the tests let through, and the command that runs it
-/// again in place of the ones that prove a test or ignore it.
+/// entry, with what happened in place of what the tests let through, when it's done, and the
+/// command that runs it again; no `or propose:`, as ignoring the mutant isn't the fix
+/// (decision 80).
 pub(super) fn agent_card<E: Reporting>(
     view: &View<E>,
     result: &MutantResult,
@@ -83,7 +126,7 @@ pub(super) fn agent_card<E: Reporting>(
 ) -> String {
     let mutant = view.mutant(result);
     let shown = view.changed_lines(mutant);
-    let failing = failing_tests(view, result);
+    let failing = failing_tests(result);
     let mut out = String::new();
     let _ = writeln!(out, "{} {}: {ONLY_FAILING}", words.not_covered(), mutant.id);
     let _ = writeln!(out, "   at {}:{}", view.file(mutant), mutant.line);
@@ -95,7 +138,8 @@ pub(super) fn agent_card<E: Reporting>(
     }
     let _ = writeln!(out, "   operator: {}", mutant.operator);
     let _ = writeln!(out, "   covered by: {}", covered_by(&failing));
-    let _ = writeln!(out, "   fix: {}", what_to_do(&failing));
+    let _ = writeln!(out, "   fix: {}", what_to_do(&failing, Reader::Agent));
+    let _ = writeln!(out, "   done when: {}", done_when(&failing));
     let _ = writeln!(out, "   reproduce: {}", view.command("run", &mutant.id));
     out
 }
@@ -144,7 +188,7 @@ fn capitalized(words: &str) -> String {
 fn human_card<E: Reporting>(out: &mut String, view: &View<E>, result: &MutantResult, style: Style) {
     let mutant = view.mutant(result);
     let advice = view.advice(result);
-    let failing = failing_tests(view, result);
+    let failing = failing_tests(result);
     let _ = writeln!(
         out,
         "\n {} {}{}",
@@ -170,7 +214,7 @@ fn human_card<E: Reporting>(out: &mut String, view: &View<E>, result: &MutantRes
         out,
         "{g}{equals} {}: {}",
         style.green(&style.bold("help")),
-        style.code(&what_to_do(&failing))
+        style.code(&what_to_do(&failing, Reader::Person))
     );
     let _ = writeln!(
         out,
@@ -188,7 +232,7 @@ mod tests {
 
     use super::*;
     use crate::report::{Format, Labels, Plain};
-    use crate::run::{LikelyFlaky, Report};
+    use crate::run::{LikelyFlaky, Reason, Report};
     use crate::sites::{Change, Crate, File, Form, Function, Mutant};
 
     const TEXT: &str = "fn total() {\n    return 0;\n}\n";
@@ -220,7 +264,8 @@ mod tests {
         }
     }
 
-    /// Not covered: with [`ONLY_FAILING`] as its reason when `only_failing`, else none.
+    /// Not covered: with [`ONLY_FAILING`] as its reason when `only_failing`, `BROKEN` the test that
+    /// alone reached it; else neither.
     fn uncovered(mutant: usize, only_failing: bool) -> MutantResult {
         MutantResult {
             mutant,
@@ -241,6 +286,11 @@ mod tests {
             inputs: BTreeMap::new(),
             suggestion: None,
             by_assertion: false,
+            covered_only_by: if only_failing {
+                vec![BROKEN.to_string()]
+            } else {
+                Vec::new()
+            },
         }
     }
 
@@ -354,9 +404,11 @@ mod tests {
             "{not_covered} m00000001: covered only by a test that fails without the mutant\n   at \
              src/lib.txt:2\n   - return 0;\n   + return 1;\n   operator: mutastic/return-value\n   \
              covered by: {BROKEN}; it fails even without the mutant, so nothing could catch the \
-             change\n   fix: make {BROKEN} pass on its own, with no mutant in, or exclude it under \
-             `exclude-tests:` in mutastic.yaml with the reason; then run the mutant again\n   \
-             reproduce: mutastic run --only=m00000001 here\n"
+             change\n   fix: make {BROKEN} pass on its own, with no mutant in, or propose leaving \
+             it out under `exclude-tests:` in mutastic.yaml with its reason, for the person to \
+             decide; then run the mutant again\n   done when: {BROKEN} passes on its own, with no \
+             mutant in, and the mutant is caught or listed as missed\n   reproduce: mutastic run \
+             --only=m00000001 here\n"
         )
     }
 
@@ -402,9 +454,9 @@ mod tests {
         assert!(
             full.contains(&format!(
                 "   = note: {BROKEN} fails even without the mutant, so nothing could catch the \
-                 change\n   = help: make {BROKEN} pass on its own, with no mutant in, or exclude \
-                 it under exclude-tests: in mutastic.yaml with the reason; then run the mutant \
-                 again\n\n   reproduce  mutastic run --only=m00000001 here\n"
+                 change\n   = help: make {BROKEN} pass on its own, with no mutant in, or leave \
+                 it out under exclude-tests: in mutastic.yaml with its reason; then run the \
+                 mutant again\n\n   reproduce  mutastic run --only=m00000001 here\n"
             )),
             "{full}"
         );
@@ -438,6 +490,12 @@ mod tests {
             .collect();
         assert_eq!(events[0]["statusReason"], ONLY_FAILING, "{jsonl}");
         assert_eq!(events[0]["rendered"], card("not covered"), "{jsonl}");
+        assert_eq!(
+            events[0]["coveredOnlyBy"],
+            serde_json::json!([BROKEN]),
+            "{jsonl}"
+        );
+        assert!(events[1].get("coveredOnlyBy").is_none(), "{jsonl}");
         assert!(events[1].get("statusReason").is_none(), "{jsonl}");
         assert!(events[1].get("rendered").is_none(), "{jsonl}");
 
@@ -451,13 +509,12 @@ mod tests {
             "{files}"
         );
 
-        let view = View::of(&both, true);
         assert_eq!(
             super::super::only_flaky(&both.likely_flaky, "m00000001", &both.results[0]).as_deref(),
-            Some(ONLY_FAILING)
+            Some("a::fails_alone fails even without the mutant, so nothing could catch the change")
         );
-        assert!(help(&view, &both.results[0]).is_some());
-        assert_eq!(help(&view, &both.results[1]), None);
+        assert!(help(&both.results[0]).is_some());
+        assert_eq!(help(&both.results[1]), None);
         // The reason is a not-covered mutant's only.
         let mut caught = uncovered(0, true);
         caught.status = Status::Killed;
@@ -493,17 +550,31 @@ mod tests {
         let agent = super::super::render(&one, Format::Agent, plain);
         assert!(
             agent.starts_with(
-                "mutastic: m00000001 isn't covered: covered only by a test that fails without \
-                 the mutant\n"
+                "mutastic: m00000001 isn't covered: a::fails_alone fails even without the \
+                 mutant, so nothing could catch the change\n"
             ),
             "{agent}"
         );
         assert!(agent.contains(&card("not covered")), "{agent}");
         let explained = super::super::explained(&one, None, plain);
         assert!(
+            explained.contains(
+                " [○ NOT COVERED] covered only by a test that fails without the mutant\n"
+            ),
+            "{explained}"
+        );
+        assert!(
             explained.contains(&format!(
-                "   = help: make {BROKEN} pass on its own, with no mutant in, or exclude it under \
-                 exclude-tests: in mutastic.yaml with the reason; then run the mutant again\n"
+                "   = note: {BROKEN} fails even without the mutant, so nothing could catch the \
+                 change\n"
+            )),
+            "{explained}"
+        );
+        assert!(
+            explained.contains(&format!(
+                "   = help: make {BROKEN} pass on its own, with no mutant in, or leave it out \
+                 under exclude-tests: in mutastic.yaml with its reason; then run the mutant \
+                 again\n"
             )),
             "{explained}"
         );
@@ -531,14 +602,25 @@ mod tests {
              change"
         );
         assert_eq!(
-            what_to_do(&one),
-            "make a::x pass on its own, with no mutant in, or exclude it under `exclude-tests:` in \
-             mutastic.yaml with the reason; then run the mutant again"
+            what_to_do(&one, Reader::Person),
+            "make a::x pass on its own, with no mutant in, or leave it out under `exclude-tests:` \
+             in mutastic.yaml with its reason; then run the mutant again"
         );
         assert_eq!(
-            what_to_do(&two),
-            "make a::x and b::y pass on their own, with no mutant in, or exclude them under \
-             `exclude-tests:` in mutastic.yaml with the reason; then run the mutant again"
+            what_to_do(&two, Reader::Agent),
+            "make a::x and b::y pass on their own, with no mutant in, or propose leaving them out \
+             under `exclude-tests:` in mutastic.yaml with its reason, for the person to decide; \
+             then run the mutant again"
+        );
+        assert_eq!(
+            done_when(&one),
+            "a::x passes on its own, with no mutant in, and the mutant is caught or listed as \
+             missed"
+        );
+        assert_eq!(
+            done_when(&two),
+            "a::x and b::y pass on their own, with no mutant in, and the mutant is caught or \
+             listed as missed"
         );
         assert_eq!(
             covered_by(&one),
@@ -553,9 +635,9 @@ mod tests {
             "tests that fail even without the mutant, so nothing could catch the change"
         );
         assert_eq!(
-            what_to_do(&[]),
-            "make the tests that reach it pass on their own, with no mutant in, or exclude them \
-             under `exclude-tests:` in mutastic.yaml with the reason; then run the mutant again"
+            what_to_do(&[], Reader::Person),
+            "make the tests that reach it pass on their own, with no mutant in, or leave them out \
+             under `exclude-tests:` in mutastic.yaml with its reason; then run the mutant again"
         );
         assert_eq!(capitalized("no coverage"), "No coverage");
         assert_eq!(capitalized(""), "");

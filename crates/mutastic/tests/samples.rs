@@ -3784,7 +3784,7 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     // What only the broken test reached is not covered for a reason of its own, with a card that
     // says so: tests do reach it, so "no test reaches these lines" would send a reader to write one.
     let card = format!(
-        "not covered {uncovered}: covered only by a test that fails without the mutant\n   at src/lib.rs:36\n   - return Ok(0);\n   + return Ok(1);\n   operator: mutastic/return-value\n   covered by: {broken}; it fails even without the mutant, so nothing could catch the change\n   fix: make {broken} pass on its own, with no mutant in, or exclude it under `exclude-tests:` in mutastic.yaml with the reason; then run the mutant again\n   reproduce: mutastic run --only={uncovered} .\n"
+        "not covered {uncovered}: covered only by a test that fails without the mutant\n   at src/lib.rs:36\n   - return Ok(0);\n   + return Ok(1);\n   operator: mutastic/return-value\n   covered by: {broken}; it fails even without the mutant, so nothing could catch the change\n   fix: make {broken} pass on its own, with no mutant in, or propose leaving it out under `exclude-tests:` in mutastic.yaml with its reason, for the person to decide; then run the mutant again\n   done when: {broken} passes on its own, with no mutant in, and the mutant is caught or listed as missed\n   reproduce: mutastic run --only={uncovered} .\n"
     );
     assert!(agent.contains(&format!("\n5. {card}")), "{agent}");
     assert_eq!(
@@ -3835,6 +3835,11 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
         "{only_failing}"
     );
     assert_eq!(only_failing["rendered"], card, "{only_failing}");
+    assert_eq!(
+        only_failing["coveredOnlyBy"],
+        serde_json::json!([broken]),
+        "{only_failing}"
+    );
     // Every mutant the broken test reached was sent again, and no last result rests on it.
     let revisions = found.iter().filter(|e| e["reason"] == "mutant-revised");
     assert_eq!(revisions.clone().count(), 15, "{jsonl}");
@@ -3879,7 +3884,7 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     );
     assert!(
         full.contains(&format!(
-            "    = note: {broken} fails even without the mutant, so nothing could catch the change\n    = help: make {broken} pass on its own, with no mutant in, or exclude it under exclude-tests: in mutastic.yaml with the reason; then run the mutant again\n\n    reproduce  mutastic run --only={uncovered} .\n"
+            "    = note: {broken} fails even without the mutant, so nothing could catch the change\n    = help: make {broken} pass on its own, with no mutant in, or leave it out under exclude-tests: in mutastic.yaml with its reason; then run the mutant again\n\n    reproduce  mutastic run --only={uncovered} .\n"
         )),
         "{full}"
     );
@@ -3892,7 +3897,7 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     );
     assert!(
         explained.contains(&format!(
-            "    = help: make {broken} pass on its own, with no mutant in, or exclude it under exclude-tests: in mutastic.yaml with the reason; then run the mutant again\n"
+            "    = help: make {broken} pass on its own, with no mutant in, or leave it out under exclude-tests: in mutastic.yaml with its reason; then run the mutant again\n"
         )),
         "{explained}"
     );

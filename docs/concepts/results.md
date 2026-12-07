@@ -277,9 +277,11 @@ events' `statusReason` and in `mutation.json`, is `covered only by a test that f
 mutant`, and it gets a card of its own, under `Not covered (only tests that fail without the mutant
 reach these)`, rather than a place in the list of lines no test reaches. The card names the test,
 says it fails even without the mutant, so nothing could catch the change, and what to do: make the
-test pass on its own, or exclude it under `exclude-tests:` with the reason, then run the mutant
-again with the `mutastic run --only` it gives. In `--format=jsonl` the card is the `mutant-revised`
-event's `rendered`.
+test pass on its own, or leave it out under `exclude-tests:` with its reason, then run the mutant
+again with the `mutastic run --only` it gives. It's done when the test passes on its own and the
+mutant is caught or listed as missed. The agent format's card says to propose leaving the test out,
+for you to decide. In `--format=jsonl`, the `mutant-revised` event's `rendered` is the card, and
+its `coveredOnlyBy` names the tests.
 
 The run doesn't pass while such a test is there, whatever the score, and exits with status 3, as
 for a test that fails with no mutant in. `verify` and `gate check` check their catches the same
