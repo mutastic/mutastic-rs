@@ -69,6 +69,8 @@ page stands alone and links to the others by relative path.
   refactor they call for, with mutastic on the lines before and after it.
 - [Working test-first: with an agent](test-first-agent.md): the same cycle as a coding agent
   works it, with what mutastic and the gate tell it at each step, and where you come in.
+- [Faster runs](faster-runs.md): more workers, a kept build, sccache in CI, the slow test, and
+  what made no difference.
 
 ## Help
 
