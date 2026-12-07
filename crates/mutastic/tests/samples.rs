@@ -6941,3 +6941,60 @@ fn a_pass_with_mutants_no_test_reaches_counts_them() {
     );
     assert_eq!(run_finished(&jsonl)["noTestReached"], true, "{jsonl}");
 }
+
+/// sccache as the build's `RUSTC_WRAPPER` refuses every compile while `CARGO_INCREMENTAL` is 1,
+/// as here a stand-in named for it does, so the run builds without incremental compilation and
+/// says why; `MUTASTIC_INCREMENTAL` set is what it builds with, whatever the wrapper.
+#[cfg(unix)]
+#[test]
+fn a_wrapper_that_refuses_incremental_builds_gets_a_build_without_it() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let bin = std::env::temp_dir().join(format!("mutastic-sccache-{}", std::process::id()));
+    std::fs::create_dir_all(&bin).unwrap();
+    let wrapper = bin.join("sccache");
+    std::fs::write(
+        &wrapper,
+        "#!/bin/sh\nif [ \"$CARGO_INCREMENTAL\" = 1 ]; then\n  \
+         echo 'sccache: incremental compilation is prohibited'\n  exit 1\nfi\nexec \"$@\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let dir = copy_of("pricing", "sccache").display().to_string();
+    let run = |incremental: Option<&str>| {
+        let mut command = common::mutastic_command();
+        command
+            .args(["run", &dir, "--report=none", "--progress=none"])
+            .env("RUSTC_WRAPPER", &wrapper)
+            .env_remove("MUTASTIC_FORMAT")
+            .env_remove("MUTASTIC_AGENT")
+            .env_remove("SCCACHE_ALLOW_INCREMENTAL")
+            .env("NO_COLOR", "1");
+        match incremental {
+            Some(value) => command.env("MUTASTIC_INCREMENTAL", value),
+            None => command.env_remove("MUTASTIC_INCREMENTAL"),
+        };
+        let output = command.output().unwrap();
+        (
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let (code, err) = run(None);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(
+        err,
+        "note: the mutants were built without incremental compilation, which sccache, the \
+         RUSTC_WRAPPER, refuses: set MUTASTIC_INCREMENTAL to choose\n"
+    );
+    let (code, err) = run(Some("0"));
+    assert_eq!((code, err.as_str()), (Some(0), ""));
+    let (code, err) = run(Some("1"));
+    assert_eq!(code, Some(2), "{err}");
+    // Cargo shows the refusal only for `rustc -vV`, whose answer it keeps: a compile's is in
+    // the JSON messages mutastic reads.
+    assert!(
+        err.starts_with("mutastic: cargo failed in the copy"),
+        "{err}"
+    );
+    std::fs::remove_dir_all(&bin).ok();
+}

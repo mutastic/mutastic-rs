@@ -749,7 +749,8 @@ pub const ENVIRONMENT: &[Entry] = &[
         name: "MUTASTIC_INCREMENTAL",
         meaning: "0 to build the mutants without Cargo's incremental compilation",
         detail: "1 unless set: Cargo's `CARGO_INCREMENTAL` for the build mutastic makes with the \
-                 mutants in, which keeps the next run's build quick. 0 saves the disk it takes.",
+                 mutants in, which keeps the next run's build quick. 0 saves the disk it takes. \
+                 Unset, it's 0 when the build's rustc wrapper is sccache, which refuses it.",
     },
     Entry {
         name: "MUTASTIC_HOME",

@@ -514,7 +514,7 @@ mutastic verify mb2f8ae57 --edition=rust
 - `CARGO`: The cargo mutastic runs. Cargo sets it for `cargo mutastic`; `cargo` on the `PATH` otherwise.
 - `RUSTC`: The rustc Cargo builds with, as for any Cargo build. The result names its version.
 - `MUTASTIC_VERSION`: In a Maven or Gradle project, the Java edition's release to use. Such as `0.5.0`, fetched if it isn't kept. Unset, from 1.0.0 it's the newest release of this mutastic's own major and minor version.
-- `MUTASTIC_INCREMENTAL`: 0 to build the mutants without Cargo's incremental compilation. 1 unless set: Cargo's `CARGO_INCREMENTAL` for the build mutastic makes with the mutants in, which keeps the next run's build quick. 0 saves the disk it takes.
+- `MUTASTIC_INCREMENTAL`: 0 to build the mutants without Cargo's incremental compilation. 1 unless set: Cargo's `CARGO_INCREMENTAL` for the build mutastic makes with the mutants in, which keeps the next run's build quick. 0 saves the disk it takes. Unset, it's 0 when the build's rustc wrapper is sccache, which refuses it.
 - `MUTASTIC_HOME`: Where the Java edition's releases, and the Swift edition installed, are kept. `~/.mutastic` unless set.
 - `MUTASTIC_STDERR_TTY`: Whether stderr is a terminal, 1 or 0, for the Java edition. The JDK can't tell, so `mutastic` sets it when it runs the Java edition, unless it's set already.
 - `MUTASTIC_COLUMNS`: The terminal's width, for the Java edition. The JDK can't ask the terminal, so `mutastic` sets it when it runs the Java edition on a terminal, unless it's set already.

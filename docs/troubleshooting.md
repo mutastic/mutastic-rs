@@ -322,6 +322,17 @@ To see it in full:
 If your package builds and only mutastic's copy doesn't, that's a bug in mutastic, and it says so,
 with the copy's first error to report.
 
+## sccache as the compiler wrapper
+
+sccache refuses every compile while Cargo's incremental compilation is on, and mutastic builds the
+mutants incrementally so the next run's build is quick. So when sccache is the build's rustc
+wrapper, by `RUSTC_WRAPPER`, `CARGO_BUILD_RUSTC_WRAPPER` or `build.rustc-wrapper` in a Cargo
+config file, mutastic builds without it, and the run ends with a note on stderr saying so:
+`note: the mutants were built without incremental compilation, which sccache, the RUSTC_WRAPPER,
+refuses: …`. sccache still caches your dependencies. `MUTASTIC_INCREMENTAL` set chooses instead:
+0 builds the same way without the note, and 1 builds incrementally, which sccache accepts only with
+its own `SCCACHE_ALLOW_INCREMENTAL` set.
+
 ## A test fails before any mutant
 
 mutastic runs every test once, alone, before any mutant, and every test has to pass. One that
