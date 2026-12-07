@@ -25,6 +25,9 @@ const EMPTY: &str = "ma076681c";
 /// `sorted` returning `Vec::new()`: every list but the empty one fails, and the first drawn is
 /// wide.
 const SORTED_EMPTY: &str = "mc8346ed7";
+/// `sorted`'s `at > 0` made `false`: nothing moves, so any list out of order fails, and the
+/// smallest, `[1, 0]`, still holds two values.
+const UNMOVED: &str = "mf6604bf3";
 /// `is_adult` returning `false`: every age from 18 fails.
 const NEVER_ADULT: &str = "m23fadaeb";
 /// `is_teen`'s `age >= 13` made `age > 13`: the youngest teen is 14.
@@ -242,8 +245,9 @@ fn a_seed_proptastic_cannot_read_is_left_as_it_is() {
 /// a closure's parameter names can't be read at run time, so proptastic names no draws (its
 /// contract's `drawNames` binding for Rust). Each setting a run passes is held to what proptastic
 /// does with it: the seeds mutastic gives it and the person's, the `local` profile's search and
-/// shrinking on whatever the person's shell and build ask, blank settings read as unset, no
-/// colour in what mutastic reads, nothing written, and a seed it can't read refused in its words.
+/// shrinking on whatever the person's shell and build ask, blank settings read as unset, a stacked
+/// counterexample read on one line, no colour in what mutastic reads, nothing written, and a seed
+/// it can't read refused in its words.
 #[test]
 fn the_library_itself_is_seeded_and_read_the_same() {
     let Some(library) = std::env::var("MUTASTIC_PROPTASTIC")
@@ -277,6 +281,7 @@ fn the_library_itself_is_seeded_and_read_the_same() {
     assert_eq!(mutants[NEVER_ADULT]["caughtInput"], "18");
     assert_eq!(started(&all)["seed"], "42");
 
+    a_stacked_counterexample_is_read_on_one_line(&dir);
     let (code, stdout, stderr) = mutastic(
         &dir,
         &["run", ".", "--format=jsonl"],
@@ -288,6 +293,19 @@ fn the_library_itself_is_seeded_and_read_the_same() {
         "{stderr}"
     );
     assert_eq!(written(&dir), Vec::<PathBuf>::new());
+}
+
+/// In 40 columns proptastic stacks the facts of a list of two or more, its pin line past the
+/// width, shrunk as it is in every run: mutastic reads the stacked value, on one line. The
+/// youngest teen's test reads its counterexample from one line, so it fails at that width
+/// whatever the code does, and is left out.
+fn a_stacked_counterexample_is_read_on_one_line(dir: &Path) {
+    let only = format!("--only={UNMOVED}");
+    let exclude = format!("--exclude-tests={YOUNGEST_TEEN}");
+    let args = ["run", ".", "--format=jsonl", &only, &exclude];
+    let (code, stdout, stderr) = mutastic(dir, &args, &[("COLUMNS", "40")]);
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    assert_eq!(finished(&events(&stdout))[UNMOVED]["caughtInput"], "[1, 0]");
 }
 
 /// Points the copy at `dir` at proptastic itself, `library`, in place of the stand-in.
