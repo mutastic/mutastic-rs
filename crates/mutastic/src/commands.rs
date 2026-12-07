@@ -891,7 +891,8 @@ pub const EXIT_CODES: &[Entry] = &[
         meaning: "mutastic couldn't run: an unknown option, a word the command doesn't take, not \
                   a Cargo package, a workspace's root, an id that isn't a mutant of the package, \
                   shares --from-shards can't put together as one run, --fail-on-new with no \
-                  baseline, or no task open for gate check",
+                  baseline, a Java or Swift edition that can't start, or no task open for gate \
+                  check",
         detail: "",
     },
     Entry {

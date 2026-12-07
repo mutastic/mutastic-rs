@@ -335,7 +335,9 @@ mutastic: /home/you/project/both has both Cargo.toml and pom.xml, so either edit
 A Swift package (`Package.swift`), an Xcode project (`.xcodeproj`) or an Xcode workspace
 (`.xcworkspace`), which the Swift edition reads, and it can't run: none is installed and no release
 of it could be found to fetch, offline say; or a `MUTASTIC_SWIFT_ENGINE` that isn't a file; or a
-machine no Swift edition is released for, such as Windows, which is told to run it in WSL. Check
+machine no Swift edition is released for, such as Windows, which is told to run it in WSL; or one
+that can't start, built for a newer glibc than this machine's say, which says what the system said
+of it. Check
 the connection, or set `MUTASTIC_SWIFT_RELEASES` to a mirror. `MUTASTIC_SWIFT_ENGINE` names a Swift
 edition's `mutastic` built from its source, which then runs the command, or says why it can't. See
 [One command, two editions](../editions.md#the-swift-edition).
@@ -398,8 +400,8 @@ answer. Write a `#[test]` that calls the code.
 ## `java-edition`
 
 The Java edition can't run: no JDK 25 or later where mutastic looked, a `MUTASTIC_JAVA_HOME` that
-isn't one, a `MUTASTIC_JAVA_ENGINE` that isn't a file, no `HOME` to keep it in, or no release to
-fetch. See [One command, two editions](../editions.md#the-java-edition).
+isn't one, a `MUTASTIC_JAVA_ENGINE` that isn't a file, no `HOME` to keep it in, no release to
+fetch, or a release fetched that can't start, which isn't kept. See [One command, two editions](../editions.md#the-java-edition).
 
 ## `proc-macro`
 
