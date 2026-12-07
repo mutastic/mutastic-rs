@@ -53,6 +53,9 @@ pub struct MutantResult {
     /// Whether the test that caught it failed on an assertion of its own (`assert!`,
     /// `assert_eq!`), not on a panic in the code it ran: what an audit of the arid rules counts.
     pub by_assertion: bool,
+    /// For a mutant not covered only because the tests that reached it fail on their own, with no
+    /// mutant in, those tests, sorted (decision 80); empty otherwise.
+    pub covered_only_by: Vec<String>,
 }
 
 impl MutantResult {
