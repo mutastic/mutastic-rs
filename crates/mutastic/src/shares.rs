@@ -60,7 +60,7 @@ pub fn whole_run(
     let order: Vec<usize> = (0..found.mutants.len()).collect();
     let files = engine::Files::new(&found, &order);
     for result in &results {
-        files.finished((&found, project), result, (0, Duration::ZERO), progress);
+        files.finished((&found, project), result, (0, Duration::ZERO, 0), progress);
     }
     let profile = shares.profile();
     let run = Whole {

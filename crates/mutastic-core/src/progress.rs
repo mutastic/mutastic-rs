@@ -117,6 +117,9 @@ pub enum Step<'a, X: Extension> {
         flaky: usize,
         /// What the mutants should take, all told: each the time its covering tests took.
         cost: Duration,
+        /// How many test runs the mutants take, all told: one for each artifact a mutant's covering
+        /// tests are in. Each costs a start-up of its own whatever its tests take.
+        runs: usize,
         /// What the run found of its tests, a line each after the coverage line: that they write
         /// in the directory they share, so the mutants run one at a time (decision 37), and that
         /// they depend on their order (decision 40).
@@ -139,13 +142,15 @@ pub enum Step<'a, X: Extension> {
         tests: usize,
     },
     /// One mutant has its first result, the result itself, in the project and among the mutants
-    /// it's of; `cost` is what it was expected to take. Its `mutant-finished` goes out live.
+    /// it's of; `cost` is what it was expected to take, in `runs` test runs. Its
+    /// `mutant-finished` goes out live.
     MutantFinished {
         result: &'a MutantResult,
         found: &'a Crate<X>,
         project: &'a Project<X>,
         worker: usize,
         cost: Duration,
+        runs: usize,
     },
     /// Every mutant of one source file has its result, in the order found, `took` after its first
     /// started.
@@ -328,6 +333,75 @@ fn stuck(workers: &[Option<Running>]) -> Option<Duration> {
 /// A test in the coverage pass is SLOW after a minute: there's nothing to measure it against yet.
 const SLOW_TEST: Duration = Duration::from_secs(60);
 
+/// What the mutants cost, done and all told: each its covering tests' own time, and a start-up
+/// for each of its test runs. A run's start-up is measured from the mutants finished so far, as
+/// what they took beyond their tests' own time, a run each: for an Xcode project it's seconds of
+/// `xcodebuild` around tests of milliseconds, and an estimate by the tests' time alone said days
+/// for a run of an hour.
+#[derive(Clone, Copy, Debug, Default)]
+struct Tally {
+    /// What the mutants' tests should take, all told, and those of the mutants finished.
+    cost: Duration,
+    cost_done: Duration,
+    /// The test runs the mutants take, all told, and those of the mutants finished.
+    runs: usize,
+    runs_done: usize,
+    /// What the finished mutants took beyond their tests' own time, all told, and the runs it's
+    /// of. A timed-out mutant's isn't counted: its time is its limit, not its start-up.
+    start_up: Duration,
+    start_up_runs: usize,
+}
+
+impl Tally {
+    /// A mutant expected to take `cost` in `runs` runs finished, `took` after it started.
+    fn finished(&mut self, cost: Duration, runs: usize, took: Duration, status: Status) {
+        self.cost_done += cost;
+        self.runs_done += runs;
+        if runs > 0 && status != Status::Timeout {
+            self.start_up += took.saturating_sub(cost);
+            self.start_up_runs += runs;
+        }
+    }
+
+    /// One run's start-up, as measured so far.
+    fn start_up(&self) -> Duration {
+        match u32::try_from(self.start_up_runs) {
+            Ok(runs) if runs > 0 => self.start_up / runs,
+            _ => Duration::ZERO,
+        }
+    }
+
+    /// The seconds of `runs` runs' start-up and `cost` of tests.
+    fn seconds(&self, cost: Duration, runs: usize) -> f64 {
+        cost.as_secs_f64() + self.start_up().as_secs_f64() * runs as f64
+    }
+
+    fn done(&self) -> f64 {
+        self.seconds(self.cost_done, self.runs_done)
+    }
+
+    fn total(&self) -> f64 {
+        self.seconds(self.cost, self.runs)
+    }
+
+    /// The share done, from 0 to 1.
+    fn weighted(&self) -> f64 {
+        let total = self.total();
+        if total > 0.0 {
+            (self.done() / total).min(1.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// The time left, after `elapsed`: `elapsed` scaled by the work still to do. None before any
+    /// work is done.
+    fn left(&self, elapsed: Duration) -> Option<Duration> {
+        let done = self.done();
+        (done > 0.0).then(|| elapsed.mul_f64((self.total() - done).max(0.0) / done))
+    }
+}
+
 /// Nothing is SLOW before two seconds: a mutant whose tests take milliseconds would otherwise be
 /// marked for being a little slower than that, and the mark would flash on every line.
 const SLOW_FLOOR: Duration = Duration::from_secs(2);
@@ -338,9 +412,8 @@ struct State<S> {
     counts: Counts,
     /// What each worker is running.
     workers: Vec<Option<Running>>,
-    /// What the mutants should take, all told, and what those finished were expected to.
-    cost: Duration,
-    cost_done: Duration,
+    /// What the mutants should take, all told, and what those finished took.
+    work: Tally,
     /// Lines of the live block on screen now.
     drawn: usize,
     /// When the last progress line was written, for the heartbeat.
@@ -443,8 +516,7 @@ impl<E: Progressing> Progress<E> {
                 since: now,
                 counts: Counts::default(),
                 workers: (0..workers).map(|_| None).collect(),
-                cost: Duration::ZERO,
-                cost_done: Duration::ZERO,
+                work: Tally::default(),
                 drawn: 0,
                 printed: now,
                 frame: 0,
@@ -675,10 +747,12 @@ impl<E: Progressing> Inner<E> {
                 mutants,
                 flaky,
                 cost,
+                runs,
                 notes,
             } => {
                 state.counts.total = mutants;
-                state.cost = cost;
+                state.work.cost = cost;
+                state.work.runs = runs;
                 self.phase_event(state, Some("mutants"));
                 self.enter(state, Phase::Mutants);
                 let line = format!(
@@ -736,6 +810,7 @@ impl<E: Progressing> Inner<E> {
                 project,
                 worker,
                 cost,
+                runs,
             } => {
                 // Live, as the mutant finishes: before the phase it ran in ends (decision 7).
                 if state.events.is_some() {
@@ -749,7 +824,7 @@ impl<E: Progressing> Inner<E> {
                     }
                 }
                 state.counts.add(result.status);
-                state.cost_done += cost;
+                state.work.finished(cost, runs, result.took, result.status);
                 if let Some(slot) = state.workers.get_mut(worker) {
                     *slot = None;
                 }
@@ -892,22 +967,20 @@ impl<E: Progressing> Inner<E> {
     }
 
     /// How far the mutants are by cost, and what's left: once three have finished and ten seconds
-    /// have passed, the time so far, scaled by the cost still to run; and never less than what a
-    /// mutant running past its SLOW mark has left of its limit, as it may well run to it.
+    /// have passed, the time so far, scaled by the cost still to run ([`Tally`]); and never less
+    /// than what a mutant running past its SLOW mark has left of its limit, as it may well run to
+    /// it.
     fn estimate(state: &State<E::Started>) -> (Option<f64>, Option<Duration>) {
-        if state.phase != Phase::Mutants || state.cost.is_zero() {
+        if state.phase != Phase::Mutants || (state.work.cost.is_zero() && state.work.runs == 0) {
             return (None, None);
         }
-        let weighted = state.cost_done.as_secs_f64() / state.cost.as_secs_f64();
+        let work = &state.work;
         let elapsed = state.since.elapsed();
         let ran = state.counts.caught + state.counts.missed + state.counts.timed_out;
-        let scaled = (ran >= 3 && elapsed >= Duration::from_secs(10) && !state.cost_done.is_zero())
-            .then(|| {
-                let left =
-                    (state.cost - state.cost_done).as_secs_f64() / state.cost_done.as_secs_f64();
-                elapsed.mul_f64(left)
-            });
-        (Some(weighted), scaled.max(stuck(&state.workers)))
+        let scaled = (ran >= 3 && elapsed >= Duration::from_secs(10))
+            .then(|| work.left(elapsed))
+            .flatten();
+        (Some(work.weighted()), scaled.max(stuck(&state.workers)))
     }
 
     /// Clears the live block, writes `text` as permanent lines, and draws the block again, in one
@@ -1116,6 +1189,78 @@ mod tests {
         assert_eq!(left(&[running(3, 5, 600)]), None);
         assert_eq!(left(&[running(30, 5, 20)]), Some(0));
         assert_eq!(left(&[None]), None);
+    }
+
+    /// An Xcode project's mutant runs are seconds of `xcodebuild` around tests of milliseconds.
+    /// As in the soak that found it: 1,285 runs on two workers, their tests 1,340 s all told but
+    /// the first 41 mutants' only 5 ms each, each run 3 s. 61.5 s in, what's left is 1,244 runs of
+    /// 3 s and the rest of the tests' time, on two workers, about 2,535 s; by the tests' time
+    /// alone it was about 6,700 minutes. Once all are done, nothing is left.
+    #[test]
+    fn the_time_left_counts_each_runs_start_up() {
+        let mut tally = Tally {
+            cost: Duration::from_secs(1_340),
+            runs: 1_285,
+            ..Tally::default()
+        };
+        let quick = Duration::from_millis(5);
+        for _ in 0..41 {
+            tally.finished(quick, 1, Duration::from_secs(3), Status::Killed);
+        }
+        let elapsed = Duration::from_secs_f64(61.5);
+        let left = tally.left(elapsed).map_or(0, |left| left.as_secs());
+        assert!((2_450..=2_650).contains(&left), "{left}s left");
+        let tests_alone = Tally {
+            start_up: Duration::ZERO,
+            start_up_runs: 0,
+            ..tally
+        };
+        let wild = tests_alone.left(elapsed).map_or(0, |left| left.as_secs());
+        assert!(wild > 6_000 * 60, "{wild}s left by the tests' time alone");
+        for _ in 41..1_284 {
+            tally.finished(
+                Duration::from_secs(1),
+                1,
+                Duration::from_secs(4),
+                Status::Survived,
+            );
+        }
+        let last = tally.cost - tally.cost_done;
+        tally.finished(last, 1, last + Duration::from_secs(3), Status::Killed);
+        assert_eq!(tally.left(elapsed), Some(Duration::ZERO));
+        assert!((tally.weighted() - 1.0).abs() < 1e-9);
+    }
+
+    /// A timed-out mutant's time is its limit, not its runs' start-up: it isn't measured. A
+    /// mutant that runs no test costs nothing, and the estimate waits for work done.
+    #[test]
+    fn a_timeout_is_no_measure_of_start_up() {
+        let mut tally = Tally {
+            cost: Duration::from_secs(100),
+            runs: 100,
+            ..Tally::default()
+        };
+        assert_eq!(tally.left(Duration::from_secs(10)), None);
+        tally.finished(Duration::ZERO, 0, Duration::ZERO, Status::NoCoverage);
+        assert_eq!(tally.left(Duration::from_secs(10)), None);
+        tally.finished(
+            Duration::from_secs(1),
+            1,
+            Duration::from_secs(2),
+            Status::Killed,
+        );
+        tally.finished(
+            Duration::from_secs(1),
+            1,
+            Duration::from_secs(60),
+            Status::Timeout,
+        );
+        assert_eq!(tally.start_up(), Duration::from_secs(1));
+        // Two of 100 runs done, each 1 s of start-up and 1 s of tests: 49 times what's done.
+        assert_eq!(
+            tally.left(Duration::from_secs(10)),
+            Some(Duration::from_secs(490))
+        );
     }
 
     /// A test a hang-up, Ctrl-C or a kill ended stopped with the run; any other crash, and a signal
