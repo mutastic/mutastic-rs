@@ -147,9 +147,10 @@ fn front_door(
     let Some(command) = args.first() else {
         return Ok(None);
     };
+    // `init` reads no build: every edition's notes are the same, so this one answers.
     if matches!(
         command.as_str(),
-        "--help" | "-h" | "help" | "--version" | "-V"
+        "--help" | "-h" | "help" | "--version" | "-V" | "init"
     ) {
         return Ok(None);
     }
@@ -412,6 +413,7 @@ fn dispatch(args: &[String]) -> Result<ExitCode, Failure> {
         "mutants" => command::mutants::mutants::<Rust>(&parsed),
         "next" => command::next::<Rust>(&parsed),
         "baseline" => command::baseline_command::<Rust>(&parsed),
+        "init" => command::init::<Rust>(&parsed),
         // For measuring the schema itself: build with a share of the mutants, and say how it went.
         "build" => build(&parsed),
         "--version" | "-V" => {

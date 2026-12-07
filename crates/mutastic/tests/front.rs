@@ -69,6 +69,10 @@ fn mutastic(dir: &Path, args: &[&str]) -> Command {
         )
         .env("MUTASTIC_HOME", dir.join("home"))
         .env("NO_COLOR", "1");
+    // As a person runs it, not an agent: a harness's variable picks the agent format.
+    for harness in mutastic_core::harness::HARNESSES {
+        command.env_remove(harness);
+    }
     command
 }
 
@@ -916,4 +920,62 @@ fn a_rust_crate_beside_a_swift_package_is_the_persons_to_choose() {
         "{}",
         said(&three)
     );
+}
+
+/// `init --agents` reads no build, so this edition answers it in any project, a Maven one's too,
+/// and never hands it on (decision 76): the notes on stdout and nothing else, written only with
+/// `--write`, and found there after.
+#[test]
+fn init_answers_in_any_project_and_writes_only_when_asked() {
+    let root = scratch("init");
+    let maven = root.join("shop");
+    write(&maven.join("pom.xml"), "<project/>");
+    // It reads no mutastic.yaml either: one that doesn't parse stops nothing.
+    write(&maven.join("mutastic.yaml"), "threshold: [\n");
+    let version = env!("CARGO_PKG_VERSION");
+    let notes = mutastic_core::init::notes(version);
+    let (printed, given) = forwarded(&root, &maven, &["init", "--agents"], 0);
+    assert_eq!(given, None, "the Java edition isn't asked");
+    assert_eq!(printed.status.code(), Some(0), "{}", said(&printed));
+    assert_eq!(text(&printed.stdout), notes);
+    assert_eq!(
+        text(&printed.stderr),
+        "To add them to AGENTS.md: mutastic init --agents --write\n"
+    );
+    assert!(!maven.join("AGENTS.md").exists());
+    let (written, _) = forwarded(&root, &maven, &["init", "--agents", "--write"], 0);
+    assert_eq!(
+        text(&written.stdout),
+        format!("mutastic: wrote mutastic {version}'s agent notes to AGENTS.md\n"),
+        "{}",
+        said(&written)
+    );
+    assert_eq!(
+        std::fs::read_to_string(maven.join("AGENTS.md")).unwrap(),
+        notes
+    );
+    let (again, _) = forwarded(&root, &root, &["init", "--agents", "shop"], 0);
+    assert_eq!(text(&again.stdout), notes);
+    assert_eq!(
+        text(&again.stderr),
+        "shop/AGENTS.md has these notes already\n"
+    );
+    let (unasked, _) = forwarded(&root, &maven, &["init"], 0);
+    assert_eq!(unasked.status.code(), Some(2), "{}", said(&unasked));
+    assert!(text(&unasked.stderr).contains("init needs --agents"));
+}
+
+/// With no arguments, where to start, on stderr, exiting 2 (decision 77): not the whole reference.
+#[test]
+fn no_arguments_say_where_to_start() {
+    let root = scratch("start-here");
+    let output = output_of(&mut mutastic(&root, &[]));
+    assert_eq!(output.status.code(), Some(2), "{}", said(&output));
+    assert!(text(&output.stdout).is_empty());
+    let stderr = text(&output.stderr);
+    assert!(
+        stderr.contains("\nStart here:\n  mutastic run "),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("\nUsage:"), "{stderr}");
 }

@@ -110,6 +110,9 @@ pub struct Report<X: Extension = ()> {
     pub pages: Option<std::path::PathBuf>,
     /// The ignores whose line has changed since: they no longer hold, and their mutants ran.
     pub stale_ignores: Vec<String>,
+    /// What to run next, said after the run (decision 74): none until the command that ran it
+    /// says, and none with `MUTASTIC_HINTS=0`.
+    pub hints: Vec<crate::hints::Hint>,
     /// The change the run was scoped to, with `--since`.
     pub scope: Option<Scope>,
     /// The tests that failed in the coverage pass and passed when run again, then those that

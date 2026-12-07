@@ -2,7 +2,8 @@
 
 When mutastic can't run, it says why on stderr, as `mutastic: ` and one sentence naming what's
 wrong in your words, then where it looked, and last the command to run, with your own values. It
-exits 2, or 3 when the tests fail without any mutant. In `--format=agent` and `--format=jsonl`, the same error is the last line on stdout, as the
+exits 2, or 3 when the tests fail without any mutant. In `--format=agent` and `--format=jsonl` (or under a coding agent's harness, or with
+`MUTASTIC_AGENT=1`), the same error is the last line on stdout, as the
 [`run-failed` event](events.md#when-mutastic-cant-run), with a `code` for its kind: each kind has an
 entry here, under its code. Each output below is a kept copy of a real run, and each command an
 error gives as one to run as it is, is run by the docs test, and gets past the error.

@@ -239,7 +239,7 @@ This is the unsafety fixture, which has one of each:
    ○ src/raw.rs:25 checked() (1 mutant)
    ○ src/plain.rs:6 guarded() (1 mutant)
 
- Next: mutastic verify <id> fixtures/unsafety · mutastic run --only=<id> fixtures/unsafety · mutastic explain <id> fixtures/unsafety
+ hint: mutastic next fixtures/unsafety   (the 6 missed mutants one at a time, the one most worth a test first)
 
      Files  0 clean | 2 with misses
    Mutants  ✓ 5 caught · ✗ 7 missed · ○ 2 not covered (14) · 3 crashed where a crash proves nothing

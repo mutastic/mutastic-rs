@@ -22,15 +22,15 @@
     [2mreproduce [0m mutastic run --only=md6d95190 fixtures/checkout
     [2mor ignore [0m mutastic ignore md6d95190 --reason="<why>" fixtures/checkout
 
-[2m Next: mutastic verify <id> fixtures/checkout · mutastic run --only=<id> fixtures/checkout · mutastic explain <id> fixtures/checkout[0m
+[2m hint: mutastic explain md6d95190 fixtures/checkout   (why no test catches it; then mutastic verify md6d95190 fixtures/checkout once one does)[0m
 
  [2m    Files[0m  [32m[1m0 clean[0m[0m[2m | [0m[1;31m[1m1 with misses[0m[0m
  [2m  Mutants[0m  [32m✓ [1m36 caught[0m[0m[2m · [0m[1;31m✗ [1m1 missed[0m[0m[2m (37)[0m
  [2m Worst at[0m  pay() 1 ✗
  [2m    Build[0m  one build of every mutant, 2 rounds (check and build)
  [2mTest runs[0m  126[2m (148 without coverage selection)[0m
- [2m Start at[0m  09:44:20
- [2m Duration[0m  4.9s [2m(setup 1.2s, build 3.0s, coverage 302ms, mutants 118ms, checking 24ms, reports 9ms)[0m
- [2m    Tests[0m  4 on rustc 1.100.0 · 4 workers
+ [2m Start at[0m  03:46:28
+ [2m Duration[0m  400ms [2m(setup 6ms, build 344ms, coverage 3ms, mutants 25ms, checking 2ms, reports 3ms)[0m
+ [2m    Tests[0m  4 on rustc 1.99.1 · 4 workers
  [2m  Reports[0m  fixtures/checkout/target/mutastic/mutation.json[2m · [0mfixtures/checkout/target/mutastic/mutation.html
  [2m    Score[0m  [32m[1m97.3%[0m[0m  [42;30;1m PASS [0m [32m1 missed, above the threshold of 80.[0m[2m  · not compared with the last run, which used other operators (defaults)[0m

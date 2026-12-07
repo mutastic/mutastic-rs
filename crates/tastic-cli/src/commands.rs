@@ -40,6 +40,10 @@ pub trait Declaring {
     const WORDS: &'static [&'static str];
     /// A few commands to start from, for the tool's `--help`.
     const EXAMPLES: &'static [&'static str];
+    /// What to run first, each with what it's for: the start-here screen the tool shows with no
+    /// arguments, and the top of its `--help`. None leaves both out, and no arguments shows the
+    /// whole `--help`.
+    const START_HERE: &'static [Entry] = &[];
     /// What `commands.md` says under its heading: where it's written from, and the other ways to
     /// run the words it lists.
     const PAGE_HEAD: &'static str;

@@ -323,8 +323,8 @@ $schema=https://docs.mutastic.io/schemas/rules/v1.json` on its first line.
 
 The environment variables mutastic reads, and the option each stands in for, are on
 [Environment and exit codes](commands.md#environment). The order for
-the format is `--format`, then `MUTASTIC_FORMAT`, then `MUTASTIC_AGENT`, then whether stdout is a
-terminal.
+the format is `--format`, then `MUTASTIC_FORMAT`, then `MUTASTIC_AGENT` or a coding agent's harness
+(`CLAUDECODE` and the others it sets), then whether stdout is a terminal.
 
 In a Maven or Gradle project, `MUTASTIC_VERSION`, `MUTASTIC_HOME`, `MUTASTIC_JAVA_ENGINE` and
 `MUTASTIC_JAVA_RELEASES` say which Java edition runs, and where it's kept, and `MUTASTIC_JAVA_HOME`

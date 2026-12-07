@@ -46,7 +46,7 @@ fn arguments_reach_cargo_and_only_typed_ones_are_repeated() {
     )
     .unwrap();
     let typed = ["run", "--", "--features", "gift"];
-    let offered = "mutastic verify <id> . -- --features gift ";
+    let offered = " hint: mutastic next . -- --features gift ";
 
     let plain = mutastic(&dir, "", &["run"]);
     assert!(plain.contains("Score  100.0%"), "{plain}");

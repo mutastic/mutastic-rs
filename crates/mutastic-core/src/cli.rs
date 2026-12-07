@@ -160,6 +160,10 @@ pub struct Parsed<O> {
     pub fail_on_new: bool,
     /// `mutants --estimate`: measure the tests first, and estimate what each set would take.
     pub estimate: bool,
+    /// `init --agents`: the notes for a coding agent's instructions.
+    pub agents: bool,
+    /// `init --write`: `Some("")` for DIR's AGENTS.md, else the file named; `None` to print only.
+    pub write: Option<String>,
     /// What the edition's own options set.
     pub own: O,
 }
@@ -209,6 +213,8 @@ impl<O: Default> Parsed<O> {
             top: 1,
             fail_on_new: false,
             estimate: false,
+            agents: false,
+            write: None,
             own: O::default(),
         }
     }
@@ -242,9 +248,10 @@ pub fn prepare<D: Parsing>(
     args: &[String],
     say: &dyn Fn(&str),
 ) -> Result<Prepared<D::Own>, Failure> {
-    // With nothing to do, the help goes where errors go: stdout holds only results.
+    // With nothing to do, where to start goes where errors go: stdout holds only results
+    // (decision 77).
     let Some(command) = args.first() else {
-        return Ok(Prepared::Usage(help::general::<D>(D::VERSION)));
+        return Ok(Prepared::Usage(help::start_here::<D>(D::VERSION)));
     };
     if let Some(help) = help_asked::<D>(args)? {
         return Ok(Prepared::Help(help));
@@ -273,7 +280,8 @@ pub fn prepare<D: Parsing>(
         Err(_) if command == "gate" && !parsed.hook.is_empty() => return Ok(Prepared::Quiet),
         Err(error) => return Err(error),
     }
-    if D::WORDS.contains(&command.as_str()) && command != "help" {
+    // `init` reads no project, so no mutastic.yaml.
+    if D::WORDS.contains(&command.as_str()) && !matches!(command.as_str(), "help" | "init") {
         configure::<D>(command, &mut parsed)?;
     }
     Ok(Prepared::Ready(Box::new(parsed)))
@@ -319,7 +327,7 @@ fn format_asked(args: &[String]) -> Option<String> {
 pub fn agent_format(args: &[String]) -> bool {
     match format_asked(args).as_deref() {
         Some(format) => format == "agent",
-        None => std::env::var_os("MUTASTIC_AGENT").is_some_and(|v| v == "1"),
+        None => crate::harness::agent_format(&crate::harness::process),
     }
 }
 
@@ -349,7 +357,7 @@ pub fn streams_events(args: &[String]) -> bool {
     // the environment asks for.
     match format_asked(args).as_deref() {
         Some(format) => matches!(format, "agent" | "jsonl"),
-        None => std::env::var_os("MUTASTIC_AGENT").is_some_and(|v| v == "1"),
+        None => crate::harness::agent_format(&crate::harness::process),
     }
 }
 
@@ -515,6 +523,8 @@ fn set<D: Parsing>(parsed: &mut Parsed<D::Own>, name: &str, value: &str) -> Resu
         "prune" => parsed.prune = true,
         "fail-on-new" => parsed.fail_on_new = true,
         "estimate" => parsed.estimate = true,
+        "agents" => parsed.agents = true,
+        "write" => parsed.write = Some(value.to_string()),
         "since" => parsed.since = Some(value.to_string()),
         "help" => parsed.help = true,
         "no-suggestions" => parsed.no_suggestions = true,
@@ -635,6 +645,7 @@ pub fn arguments<D: Parsing>(command: &str, parsed: &Parsed<D::Own>) -> Result<(
         "ignore" if parsed.prune => ("mutastic ignore --prune [DIR]", false, 1),
         "ignore" => (synopsis(command), true, 2),
         "gate" => ("mutastic gate open|check|close [DIR]", false, 2),
+        "init" => (synopsis(command), false, 1),
         _ => return Ok(()),
     };
     if command == "gate" && !parsed.help {
@@ -960,8 +971,9 @@ fn no_gate_action(action: &str) -> Failure {
     }
 }
 
-/// The format a command prints in: `--format`, else `MUTASTIC_FORMAT`, else the agent's with
-/// `MUTASTIC_AGENT=1`, else `full` on a terminal and `concise` elsewhere.
+/// The format a command prints in: `--format`, else `MUTASTIC_FORMAT`, else the agent's when an
+/// agent runs mutastic, as `MUTASTIC_AGENT=1` or its harness's own variable says (decision 75),
+/// else `full` on a terminal and `concise` elsewhere.
 pub fn format<O>(parsed: &Parsed<O>) -> Format {
     parsed
         .format
@@ -971,7 +983,7 @@ pub fn format<O>(parsed: &Parsed<O>) -> Format {
                 .and_then(|name| Format::parse(&name))
         })
         .unwrap_or_else(|| {
-            if std::env::var_os("MUTASTIC_AGENT").is_some_and(|v| v == "1") {
+            if crate::harness::agent_format(&crate::harness::process) {
                 Format::Agent
             } else if std::io::stdout().is_terminal() {
                 Format::Full

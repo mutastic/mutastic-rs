@@ -27,7 +27,7 @@ use crate::engine::Running;
 use crate::failure::{Code, Failure};
 use crate::ignores;
 use crate::parts::ProjectReader;
-use crate::progress::Progressing;
+use crate::progress::{Progressing, Step};
 use crate::project::Project;
 use crate::report::files::Kind;
 use crate::report::{self, Format, Reporting, Style};
@@ -229,8 +229,45 @@ pub fn run<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
             },
         );
     }
-    let mut report = crate::engine::run(&E::default(), &project, &options, &|step| {
-        progress.step(step)
+    let planning = hints_on() && every_mutant::<E>(parsed);
+    let typed = shell_word_with::<E>(&project.given);
+    let mut report = crate::engine::run(&E::default(), &project, &options, &|step| match step {
+        Step::Covered {
+            tests,
+            toolchain,
+            took,
+            mutants,
+            flaky,
+            cost,
+            runs,
+            notes,
+            found,
+            chosen,
+            workers,
+        } if planning => {
+            let mut notes = notes.to_vec();
+            notes.extend(crate::hints::note(
+                &project.workspace,
+                chosen.iter().map(|&mutant| &found.mutants[mutant]),
+                cost / u32::try_from(workers.max(1)).unwrap_or(u32::MAX),
+                &|| scope::<E>(dir),
+                &typed,
+            ));
+            progress.step(Step::Covered {
+                tests,
+                toolchain,
+                took,
+                mutants,
+                flaky,
+                cost,
+                runs,
+                notes: &notes,
+                found,
+                chosen,
+                workers,
+            });
+        }
+        step => progress.step(step),
     })?;
     report.share = share;
     report.at = at;
@@ -459,6 +496,7 @@ pub fn finish<E: Commanding>(
         report.streamed = streamed;
         report.fail_on_new = judged;
     }
+    report.hints = hints::<E>(parsed, &report);
     stdout_text!(
         "{}",
         report::render(
@@ -487,6 +525,111 @@ pub fn finish<E: Commanding>(
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// `mutastic init --agents [DIR]` (decision 76): the notes on stdout and nothing else, or with
+/// `--write`, written into DIR's AGENTS.md or the file named, in place of an older version's.
+pub fn init<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
+    if !parsed.agents {
+        return Err(Code::OptionValue.with(
+            "init needs --agents, the notes for a coding agent's instructions:\n  mutastic init \
+             --agents",
+        ));
+    }
+    let asked = crate::init::Asked {
+        dir: parsed
+            .positional
+            .first()
+            .map_or(".", String::as_str)
+            .to_string(),
+        write: parsed.write.clone(),
+    };
+    if !Path::new(&asked.dir).is_dir() {
+        return Err(Code::NoDirectory.with(format!(
+            "there's no directory {} for the notes",
+            untrusted::value(&asked.dir)
+        )));
+    }
+    let version = <E as Reporting>::VERSION;
+    let notes = crate::init::notes(version);
+    let file = asked.file();
+    let text = read_or_empty(&file)?;
+    if asked.write.is_none() {
+        stdout_text!("{notes}");
+        stderr_text(&crate::init::how_to_write(&asked, &text, &notes));
+        return Ok(ExitCode::SUCCESS);
+    }
+    let (changed, said) = crate::init::written(&file, &text, &notes, version);
+    if let Some(changed) = changed {
+        std::fs::write(&file, changed).map_err(|error| {
+            crate::failure::disk(format!("couldn't write {}: {error}", file.display()))
+        })?;
+    }
+    stdout_line!("{said}");
+    let claude = file.with_file_name(crate::init::CLAUDE);
+    if file
+        .file_name()
+        .is_some_and(|name| name == crate::init::AGENTS)
+        && claude.is_file()
+    {
+        if let Some(said) = crate::init::claude_reads_its_own(&read_or_empty(&claude)?) {
+            stderr_line!("{said}");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// A file's text, or nothing when it isn't there.
+fn read_or_empty(file: &Path) -> Result<String, Failure> {
+    if !file.is_file() {
+        return Ok(String::new());
+    }
+    std::fs::read_to_string(file)
+        .map_err(|error| crate::failure::disk(format!("couldn't read {}: {error}", file.display())))
+}
+
+/// `text`, which ends its own last line, on stderr.
+fn stderr_text(text: &str) {
+    stderr_line!("{}", text.strip_suffix('\n').unwrap_or(text));
+}
+
+/// Whether a run says what to run next (decision 74): unless `MUTASTIC_HINTS=0`.
+fn hints_on() -> bool {
+    crate::hints::on(&crate::harness::process)
+}
+
+/// A run of every mutant: no `--since`, `--only`, `--at`, `--shard` or `--from-shards`, the run
+/// a cheaper scope is offered after.
+pub fn every_mutant<E: Commanding>(parsed: &Parsed<E>) -> bool {
+    parsed.since.is_none()
+        && !partial(parsed)
+        && parsed.shard.is_none()
+        && parsed.from_shards.is_none()
+}
+
+/// `fixtures/pricing`, quoted for a shell, with the build tool's arguments: the directory as a
+/// command offered names it.
+fn shell_word_with<E: Commanding>(given: &str) -> String {
+    format!("{}{}", untrusted::shell_word(given), E::build_args())
+}
+
+/// The cheaper scope for a run in `dir`, as `--since` would read it there: none when git can't say.
+fn scope<E: Commanding>(dir: &str) -> Option<crate::hints::Scope> {
+    crate::hints::Scope::of(Path::new(dir), &|dir, since| E::changed_since(dir, since))
+}
+
+/// What to run next after `report` (decision 74): none with `MUTASTIC_HINTS=0`.
+pub fn hints<E: Commanding>(parsed: &Parsed<E>, report: &Report<E>) -> Vec<crate::hints::Hint> {
+    if !hints_on() {
+        return Vec::new();
+    }
+    let asked = crate::hints::Asked {
+        since: parsed.since.as_deref(),
+        every_mutant: every_mutant::<E>(parsed),
+        words: style(parsed, false).words,
+    };
+    let dir = parsed.positional.first().map_or(".", String::as_str);
+    crate::hints::after(asked, report, &|| scope::<E>(dir))
 }
 
 /// On GitHub Actions, an annotation on each of the first misses, on stderr so a format's own output

@@ -202,7 +202,7 @@ slower.
 
 A run of mutants asked for by id (`--only`) is judged on each one, as `verify` judges it, not on a
 score: it passes when each is caught, skipped, or crashed where a crash proves nothing, whatever
-the threshold. Its summary has no Score row and no `Next:`, and ends on each mutant's fate, such as
+the threshold. Its summary has no Score row, and ends on each mutant's fate, such as
 `[MISSED] mb2f8ae57 is still missed · done when mutastic verify mb2f8ae57 fixtures/pricing passes`;
 in `--format=jsonl`, `run-finished` has `passed` judged the same way, and `only`, the first mutant
 it ran.

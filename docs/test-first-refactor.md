@@ -100,7 +100,7 @@ mutastic run fixtures/pricing --since=HEAD
     reproduce  mutastic run --only=m0d64ba6c fixtures/pricing
     or ignore  mutastic ignore m0d64ba6c --reason="<why>" fixtures/pricing
 
- Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
+ hint: mutastic explain m0d64ba6c fixtures/pricing   (why no test catches it; then mutastic verify m0d64ba6c fixtures/pricing once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 3 caught · ✗ 1 missed (4)
@@ -224,7 +224,7 @@ mutastic run fixtures/pricing --since=HEAD
     reproduce  mutastic run --only=m97fbc9b1 fixtures/pricing
     or ignore  mutastic ignore m97fbc9b1 --reason="<why>" fixtures/pricing
 
- Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
+ hint: mutastic explain m97fbc9b1 fixtures/pricing   (why no test catches it; then mutastic verify m97fbc9b1 fixtures/pricing once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 3 caught · ✗ 1 missed (4)

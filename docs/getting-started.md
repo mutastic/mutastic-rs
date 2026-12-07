@@ -67,7 +67,7 @@ against the tests that reach it. One mutant gets past them:
     reproduce  mutastic run --only=mb2f8ae57 fixtures/pricing
     or ignore  mutastic ignore mb2f8ae57 --reason="<why>" fixtures/pricing
 
- Next: mutastic verify <id> fixtures/pricing · mutastic run --only=<id> fixtures/pricing · mutastic explain <id> fixtures/pricing
+ hint: mutastic explain mb2f8ae57 fixtures/pricing   (why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does)
 
      Files  0 clean | 1 with misses
    Mutants  ✓ 10 caught · ✗ 1 missed (11)

@@ -60,7 +60,8 @@ for the conventions the code is held to, [AGENTS.md](AGENTS.md).
 7. **The report.** `report` prints the result in one of four formats: `full` cards for people,
    `concise` lines, `agent` text for coding agents, and `jsonl`, the `mutastic.events/v1` stream.
    `words` writes what a card says about a mutant: the gap, the change and the fix, in the Java
-   edition's words.
+   edition's words. After a run, `hints` says what to run next, with the run's own values: a
+   `hint:` line in each format, and `run-finished`'s `hints`.
 
 `cli` is the `mutastic` command, and `cargo mutastic` runs the same `cli::main`. `run`, `verify`,
 `explain` and `next` share the first three steps, and `mutants` stops after the second. `next` runs
@@ -142,7 +143,9 @@ edition to depend on: errors and their codes (`failure`), the command line writt
 (`command_line`), mutant ids (`id`), the project's ignores and proposals (`ignores`), the lines a
 change touched (`since`), a mutant's fate (`status`), the run records and their comparison
 (`record`, `records`), the tests watched since a run named them likely flaky (`watch`), the
-baseline's file (`baseline`), and amounts and times as mutastic writes them (`amounts`, `slept`). It
+baseline's file (`baseline`), what to run next after a run (`hints`), whether a coding agent's
+harness runs mutastic (`harness`), `init --agents`'s notes (`init`), and amounts and times as
+mutastic writes them (`amounts`, `slept`). It
 knows no Cargo, rustc or Rust parser: where an edition's own words go in, the edition gives them,
 as `since::changed_since_in` takes the source files' pathspecs and `id::of` the edition's name,
 each one of the words an `edition::Edition` names (`NAME`, `ISSUES`, `TOOLS`, `SOURCES`), which

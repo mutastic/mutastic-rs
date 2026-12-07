@@ -54,6 +54,7 @@ pub const COMMANDS: &[Command] = &[
         examples: &[
             "mutastic run",
             "mutastic run fixtures/pricing --threshold=70",
+            "mutastic run --since=HEAD",
             "mutastic run --since=main",
             "mutastic run fixtures/pricing --at=src/lib.rs:26-29",
             "mutastic run --fail-on-new",
@@ -138,6 +139,7 @@ pub const COMMANDS: &[Command] = &[
         takes_id: false,
         examples: &[
             "mutastic next",
+            "mutastic next --since=origin/main",
             "mutastic next --top=5",
             "mutastic next --format=agent",
         ],
@@ -218,6 +220,27 @@ pub const COMMANDS: &[Command] = &[
             "mutastic mutants fixtures/pricing --at=src/lib.rs:26",
         ],
     },
+    Command {
+        name: "init",
+        page: "init",
+        synopsis: "mutastic init --agents [DIR]",
+        summary: "Print notes for a coding agent's AGENTS.md or CLAUDE.md, and write them with \
+                  --write",
+        detail: "The notes say how to check only the lines changed, close a miss, look into one \
+                 and set up CI, for the instructions an agent always loads: AGENTS.md, which most \
+                 agents read, or CLAUDE.md, Claude Code's. They're printed on stdout and nothing \
+                 else, so >> AGENTS.md works. --write puts them in DIR's AGENTS.md, or \
+                 --write=FILE in that file, in place of an older version's where there is one, \
+                 else at its end. Their first line names the version that wrote them, so a later \
+                 init tells a stale copy.",
+        exits: "0 once the notes are printed, written, or found there already.",
+        takes_id: false,
+        examples: &[
+            "mutastic init --agents",
+            "mutastic init --agents --write",
+            "mutastic init --agents --write=CLAUDE.md",
+        ],
+    },
 ];
 
 pub const OPTIONS: &[CliOption] = &[
@@ -252,9 +275,9 @@ pub const OPTIONS: &[CliOption] = &[
         kind: Kind::OptionalValue,
         group: "Running",
         choices: &[],
-        help: "Mutate only the lines changed since the merge-base of HEAD and REF, uncommitted \
-               and new files included; the default branch without one. With no mutant on those \
-               lines, nothing is built or run",
+        help: "The fast way while you work: mutate only the lines changed since the merge-base \
+               of HEAD and REF, uncommitted and new files included; the default branch without \
+               one. With no mutant on those lines, nothing is built or run",
         commands: &["run", "next"],
         environment: "",
         example: "--since=main",
@@ -606,6 +629,29 @@ pub const OPTIONS: &[CliOption] = &[
         example: "mutastic gate check --hook=claude --tries=5",
     },
     CliOption {
+        name: "agents",
+        value: "",
+        kind: Kind::Flag,
+        group: "Init",
+        choices: &[],
+        help: "Notes for a coding agent's always-loaded instructions, AGENTS.md or CLAUDE.md",
+        commands: &["init"],
+        environment: "",
+        example: "mutastic init --agents",
+    },
+    CliOption {
+        name: "write",
+        value: "FILE",
+        kind: Kind::OptionalValue,
+        group: "Init",
+        choices: &[],
+        help: "Write the notes into DIR's AGENTS.md, or FILE, in place of an older version's; \
+               without it they're only printed",
+        commands: &["init"],
+        environment: "",
+        example: "mutastic init --agents --write=CLAUDE.md",
+    },
+    CliOption {
         name: "edition",
         value: "EDITION",
         kind: Kind::Value,
@@ -629,9 +675,12 @@ pub const ENVIRONMENT: &[Entry] = &[
     },
     Entry {
         name: "MUTASTIC_AGENT=1",
-        meaning: "The agent format, for coding agents",
-        detail: "Coding agents set it, so mutastic answers in the format they read best, with \
-                 progress as lines. `MUTASTIC_FORMAT` still wins.",
+        meaning: "The agent format, for coding agents; 0 for neither it nor an agent's progress",
+        detail: "A coding agent's harness is seen by its own variable (`CLAUDECODE` and the \
+                 rest), so mutastic answers in the format agents read best, with progress as \
+                 lines; 1 says so anywhere else. 0 says no agent runs it, where a harness's \
+                 variable is set but a person reads the output. `--format` and `MUTASTIC_FORMAT` \
+                 still win.",
     },
     Entry {
         name: "MUTASTIC_VOCABULARY",
@@ -716,6 +765,16 @@ pub const ENVIRONMENT: &[Entry] = &[
                  above 0 is refused.",
     },
     Entry {
+        name: "MUTASTIC_HINTS=0",
+        meaning: "No hints of what to run next",
+        detail: "After a run, the `hint:` lines of the summary and the agent format, and \
+                 `run-finished`'s `hints`, say what to run next, with every value filled in, only \
+                 where it applies: `explain` for one miss, `next` for several, and after a run of \
+                 every mutant that took two minutes or more, the `--since` that checks only your \
+                 branch's or your uncommitted changes, which a progress note names before a long \
+                 run too. 0 leaves them all out.",
+    },
+    Entry {
         name: "CI",
         meaning: "Progress as lines, not redrawn in place",
         detail: "Set to anything but `false` or `0`; as are `TF_BUILD`, `GITHUB_ACTIONS`, \
@@ -724,11 +783,12 @@ pub const ENVIRONMENT: &[Entry] = &[
     },
     Entry {
         name: "CLAUDECODE",
-        meaning: "Progress as lines, for a coding agent",
-        detail: "As are `CLAUDE_CODE`, `GEMINI_CLI`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`, \
-                 `OPENCODE`, `COPILOT_AGENT`, `COPILOT_CLI`, `CURSOR_AGENT`, `REPL_ID`, \
-                 `JUNIE_DATA`, `GOOSE_PROVIDER` and `AUGMENT_AGENT`, which coding agents set. \
-                 Only progress changes: the format is still `--format`'s.",
+        meaning: "The agent format and progress as lines, for a coding agent",
+        detail: "As are `CLAUDE_CODE`, `AI_AGENT`, `GEMINI_CLI`, `CODEX_SANDBOX`, \
+                 `CODEX_THREAD_ID`, `OPENCODE`, `CURSOR_AGENT`, `COPILOT_AGENT`, `COPILOT_CLI`, \
+                 `AUGMENT_AGENT` and `JUNIE_DATA`, which coding agents' harnesses set, unless \
+                 `MUTASTIC_AGENT=0`; `--format` and `MUTASTIC_FORMAT` still win. `REPL_ID` and \
+                 `GOOSE_PROVIDER`, which can be set where a person types, change only progress.",
     },
     Entry {
         name: "CARGO",
@@ -862,6 +922,7 @@ impl Declaring for Rust {
     const PAGE_HEAD: &'static str = PAGE_HEAD;
     const WORDS: &'static [&'static str] = WORDS;
     const EXAMPLES: &'static [&'static str] = EXAMPLES;
+    const START_HERE: &'static [Entry] = mutastic_core::cli::help::START_HERE;
 
     fn value_meant(name: &str, value: &str) -> String {
         mutastic_core::commands::value_meant(name, value)
@@ -870,7 +931,7 @@ impl Declaring for Rust {
 
 /// The commands, as typed after `mutastic`.
 pub const WORDS: &[&str] = &[
-    "run", "verify", "explain", "ignore", "gate", "mutants", "next", "baseline", "help",
+    "run", "verify", "explain", "ignore", "gate", "mutants", "next", "baseline", "init", "help",
 ];
 
 /// A few commands to start from, for `mutastic --help`.

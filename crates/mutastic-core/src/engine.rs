@@ -642,6 +642,9 @@ fn run_from<E: Running>(
         cost: costs.iter().map(|cost| cost.expected).sum(),
         runs: costs.iter().map(|cost| cost.runs).sum(),
         notes: &notes,
+        found: &found,
+        chosen: &order,
+        workers,
     });
 
     let mutants_started = Instant::now();
@@ -793,6 +796,7 @@ fn run_from<E: Running>(
         written: Vec::new(),
         pages: None,
         stale_ignores,
+        hints: Vec::new(),
         scope,
         flaky,
         revised,
@@ -976,6 +980,9 @@ fn estimate_from<E: Running>(
         runs: costs.iter().map(|cost| cost.runs).sum(),
         // The estimate runs no mutants, so there's none to run one at a time.
         notes: &[],
+        found: &found,
+        chosen: &[],
+        workers: options.workers,
     });
     Ok(sites)
 }
@@ -1062,6 +1069,7 @@ fn nothing_to_run<E: Running>(
         written: Vec::new(),
         pages: None,
         stale_ignores: unbuilt.stale_ignores,
+        hints: Vec::new(),
         scope: unbuilt.scope,
         flaky: Vec::new(),
         revised: BTreeMap::new(),

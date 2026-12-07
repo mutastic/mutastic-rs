@@ -1036,7 +1036,7 @@ pub fn render<E: Reporting>(report: &Report<E>, format: Format, style: Style) ->
         Format::Full | Format::Brief | Format::Concise | Format::Grouped => {
             human(report, style, format)
         }
-        Format::Agent => agent(report, style),
+        Format::Agent => crate::hints::placed(&agent(report, style), &report.hints),
         Format::Jsonl => jsonl(report),
     }
 }
@@ -2088,18 +2088,14 @@ fn not_covered<E: Reporting>(out: &mut String, view: &View<E>, or_only_flaky: &s
 fn summary<E: Reporting>(out: &mut String, report: &Report<E>, style: Style) {
     let rows = rows(report, style);
     out.push('\n');
-    // What to do next sits under the misses it's about, and the score, with its verdict, is the
-    // last line: the one the cursor lands under. A run of mutants asked for by id ends on each
-    // one's fate instead, as its verdict.
-    if report.count(Status::Survived) > 0 && !report.only {
-        let dir = format!("{}{}", shell_word(&report.project.given), E::build_args());
-        let _ = writeln!(
-            out,
-            "{}\n",
-            style.dim(&format!(
-                " Next: mutastic verify <id> {dir} · mutastic run --only=<id> {dir} · mutastic explain <id> {dir}"
-            ))
-        );
+    // What to run next sits under the misses it's about (decision 74), and the score, with its
+    // verdict, is the last line: the one the cursor lands under. A run of mutants asked for by id
+    // ends on each one's fate instead, as its verdict.
+    if !report.hints.is_empty() {
+        for hint in &report.hints {
+            let _ = writeln!(out, "{}", style.dim(&hint.human_line()));
+        }
+        out.push('\n');
     }
     write_rows(out, &rows, style);
     if report.only {
@@ -3365,6 +3361,11 @@ fn jsonl<E: Reporting>(report: &Report<E>) -> String {
         finished["aridAudit"] = audit.event();
     }
     finished["staleIgnores"] = json!(report.stale_ignores);
+    finished["hints"] = json!(report
+        .hints
+        .iter()
+        .map(crate::hints::Hint::json)
+        .collect::<Vec<_>>());
     finished["build"] = json!({
         "rounds": report.rounds,
         "unviable": report
