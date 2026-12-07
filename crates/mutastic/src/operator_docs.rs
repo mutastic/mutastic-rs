@@ -64,9 +64,10 @@ pub fn url(operator: &str) -> Option<String> {
 }
 
 /// Each family's page, as the binary was built with it: `docs/operators/<family>.md`, from the
-/// crate's own copy, as a published crate can't reach the docs (`tests/operator_pages.rs`).
-fn page(family: &str) -> Option<&'static str> {
-    Some(match family {
+/// crate's own copy, as a published crate can't reach the docs (`tests/operator_pages.rs`); none
+/// for a family there isn't, which has no section to read.
+fn page(family: &str) -> &'static str {
+    match family {
         "conditions" => include_str!("../operators/conditions.md"),
         "arithmetic" => include_str!("../operators/arithmetic.md"),
         "returns" => include_str!("../operators/returns.md"),
@@ -76,8 +77,8 @@ fn page(family: &str) -> Option<&'static str> {
         "iterators" => include_str!("../operators/iterators.md"),
         "options" => include_str!("../operators/options.md"),
         "control" => include_str!("../operators/control.md"),
-        _ => return None,
-    })
+        _ => "",
+    }
 }
 
 /// What one of mutastic's own operators changes and when a test misses it, as its section in the
@@ -85,7 +86,7 @@ fn page(family: &str) -> Option<&'static str> {
 /// the other way round. … never notice." `explain`, SARIF's rules and the docs say the same.
 /// `None` for a rules file's operator, whose explanation is its own.
 pub fn explanation(operator: &str) -> Option<String> {
-    operator_page::explanation(page(family(operator)?)?, operator)
+    operator_page::explanation(page(family(operator)?), operator)
 }
 
 #[cfg(test)]
