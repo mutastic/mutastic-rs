@@ -58,7 +58,9 @@ A suggestion is written only where mutastic can be sure it compiles and means wh
 Generic functions, trait methods, `impl Trait` and `dyn` parameters, `async` and `unsafe`
 functions, and code near unsafe code get none: a guess would be worse than nothing. Nor does a
 function that answers the same call two ways, because it reads the clock, a random number or state
-another call changed. Each call is made twice, and any difference means no suggestion.
+another call changed. Each call is made twice, and any difference means no suggestion; the input
+a suggestion is for is called again, seven times a millisecond apart, as the code is and with the
+mutant in, and the suggestion is kept only when every answer is the same as before.
 
 ## Code no test reaches
 

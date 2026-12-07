@@ -160,7 +160,40 @@ pub fn find(
     stopped: &str,
     run: impl Fn(&Path, &Path, Option<u32>) -> bool,
 ) -> Option<Suggestion> {
-    let input = dir.join(format!("{ordinal}.in"));
+    let found = probed(
+        dir,
+        &format!("{ordinal}"),
+        ordinal,
+        candidates,
+        stopped,
+        &run,
+    )?;
+    // Again, on the input found alone, as its probe's first: called again a millisecond apart, a
+    // clock's answer shows. Two calls in a row read one tick, so an answer that's mostly the same
+    // passed for a fixed one, and the card asserted the odd one (#312). Kept only when both runs
+    // say the same again.
+    let again = probed(
+        dir,
+        &format!("{ordinal}.again"),
+        ordinal,
+        std::slice::from_ref(&found.values),
+        stopped,
+        &run,
+    )?;
+    (again.today == found.today && again.mutated == found.mutated).then_some(found)
+}
+
+/// One probe of `candidates`, as the code is and with mutant `ordinal` in, its files named from
+/// `name`: the first input where they differ, or none.
+fn probed(
+    dir: &Path,
+    name: &str,
+    ordinal: u32,
+    candidates: &[Vec<i128>],
+    stopped: &str,
+    run: &impl Fn(&Path, &Path, Option<u32>) -> bool,
+) -> Option<Suggestion> {
+    let input = dir.join(format!("{name}.in"));
     let lines: Vec<String> = candidates
         .iter()
         .map(|values| {
@@ -172,7 +205,7 @@ pub fn find(
         })
         .collect();
     std::fs::write(&input, lines.join("\n") + "\n").ok()?;
-    let today_at = dir.join(format!("{ordinal}.today"));
+    let today_at = dir.join(format!("{name}.today"));
     run(&input, &today_at, None);
     let today = answers(&today_at);
     // A call that answered twice differently: the code can't be pinned by an assertion, and any
@@ -180,7 +213,7 @@ pub fn find(
     if today.iter().any(|line| line == "x") {
         return None;
     }
-    let mutated_at = dir.join(format!("{ordinal}.mutant"));
+    let mutated_at = dir.join(format!("{name}.mutant"));
     let timed_out = run(&input, &mutated_at, Some(ordinal));
     first_difference(
         candidates,
@@ -323,5 +356,66 @@ mod tests {
             first_difference(&candidates, &today, &failed, false, "traps").map(|s| s.mutated),
             Some("traps".into())
         );
+    }
+
+    /// A probe that answers each line it's given with what `today` and `mutant` say on their
+    /// n-th run: a clock, as a count, so the test can't itself be flaky.
+    fn probe(
+        today: &'static [&'static str],
+        mutant: &'static [&'static str],
+    ) -> impl Fn(&Path, &Path, Option<u32>) -> bool {
+        let runs = std::cell::Cell::new((0, 0));
+        move |input, output, active| {
+            let (todays, mutants) = runs.get();
+            let answer = match active {
+                None => today[todays.min(today.len() - 1)],
+                Some(_) => mutant[mutants.min(mutant.len() - 1)],
+            };
+            runs.set(match active {
+                None => (todays + 1, mutants),
+                Some(_) => (todays, mutants + 1),
+            });
+            let lines = std::fs::read_to_string(input).unwrap().lines().count();
+            std::fs::write(output, format!("{answer}\n").repeat(lines)).unwrap();
+            false
+        }
+    }
+
+    fn found_by(name: &str, run: impl Fn(&Path, &Path, Option<u32>) -> bool) -> Option<Suggestion> {
+        let dir = std::env::temp_dir()
+            .join(format!("mutastic-suggest-{}", std::process::id()))
+            .join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        let found = find(&dir, 7, &[vec![5], vec![6]], "panics", run);
+        std::fs::remove_dir_all(&dir).ok();
+        found
+    }
+
+    /// A suggestion is kept only when its input answers the same again, as the code is and with
+    /// the mutant in: an answer the clock gave once is no value to assert (#312).
+    #[test]
+    fn a_suggestion_is_kept_only_when_its_answers_repeat() {
+        let steady = found_by("steady", probe(&["r 8"], &["r 5"])).unwrap();
+        assert_eq!(
+            (
+                steady.values,
+                steady.today.as_str(),
+                steady.mutated.as_str()
+            ),
+            (vec![5], "8", "5")
+        );
+        assert_eq!(found_by("clock", probe(&["r 8", "r 5"], &["r 5"])), None);
+        assert_eq!(found_by("drifts", probe(&["r 8", "r 7"], &["r 5"])), None);
+        assert_eq!(
+            found_by("same", probe(&["r 5"], &["r 5"])),
+            None,
+            "no difference"
+        );
+        assert_eq!(found_by("mutant", probe(&["r 8"], &["r 5", "r 9"])), None);
+        // A failed call is the same answer each time it fails.
+        let failing = found_by("failing", probe(&["r 8"], &["p"])).unwrap();
+        assert_eq!(failing.mutated, "panics");
+        // Varying the second time, said as such: still none.
+        assert_eq!(found_by("varies", probe(&["r 8", "x"], &["r 5"])), None);
     }
 }
