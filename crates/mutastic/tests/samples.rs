@@ -6120,7 +6120,8 @@ fn a_cfg_the_build_doesnt_have_is_quoted_inside_the_fence() {
 /// A package with a name from crates.io that its own dev-dependency pulls from there, as itoa's
 /// and serde_json's do: `-p itoa` is ambiguous to Cargo, which then builds nothing. mutastic names
 /// the package by its spec, `path+file://…#itoa@0.1.0`, so the run goes through, and so does the
-/// command it shows for a test to run alone.
+/// command it shows for a test to run alone. The copy's directory is whichever slot was free,
+/// `samples-namesake` or `samples-namesake-1`, so the spec may name either.
 #[test]
 fn a_package_named_as_its_dependency_is_still_built() {
     let dir = copy_of("namesake", "namesake");
@@ -6142,7 +6143,7 @@ fn a_package_named_as_its_dependency_is_still_built() {
     let (code, red) = mutastic_in(&dir, &["run", "."]);
     assert_eq!(code, 3, "{red}");
     let spec = regex::Regex::new(
-        r"cargo test -p (?<quote>\x22?)path\+file://[^ ]*namesake#itoa@0\.1\.0(?<again>\x22?) --lib -- --exact tests::as_many_digits_as_itoa_writes",
+        r"cargo test -p (?<quote>\x22?)path\+file://[^ ]*namesake(?<slot>-\d+)?#itoa@0\.1\.0(?<again>\x22?) --lib -- --exact tests::as_many_digits_as_itoa_writes",
     )
     .unwrap();
     assert!(spec.is_match(&red), "{red}");
