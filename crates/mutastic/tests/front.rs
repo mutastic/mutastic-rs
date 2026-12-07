@@ -312,10 +312,15 @@ impl Releases {
 
     /// Publishes `version`, its SHA256SUMS saying `sum` for it, or its own checksum.
     fn publish(&self, version: &str, sum: Option<&str>) {
+        self.publish_engine(version, sum, ENGINE);
+    }
+
+    /// Publishes `version` with `engine` as its command.
+    fn publish_engine(&self, version: &str, sum: Option<&str>, engine: &str) {
         let stage = self.root.join("stage");
         executable(
             &stage.join(format!("mutastic-{version}/bin/mutastic")),
-            ENGINE,
+            engine,
         );
         let at = self.root.join(format!("download/v{version}"));
         std::fs::create_dir_all(&at).unwrap();
@@ -828,6 +833,98 @@ fn the_swift_edition_is_fetched_once_checked_and_kept() {
         "{}",
         said(&missing)
     );
+}
+
+/// An edition that can't start, as the loader says of one built for a newer C library than this
+/// machine's: it exits 1 whatever it's asked.
+const CANT_START: &str = "#!/bin/sh\n\
+    echo \"$0: /lib/libc.so.6: version 'GLIBC_2.39' not found\" >&2\n\
+    exit 1\n";
+
+/// An edition that can't start ends the run with 2, saying why, not with 1, which a pipeline reads
+/// as a score below the threshold; one that starts and scores below it still ends with 1.
+#[cfg(unix)]
+#[test]
+fn a_swift_edition_that_cant_start_exits_2_and_says_why() {
+    let root = scratch("swift-cant-start");
+    let package = root.join("shop");
+    write(
+        &package.join("Package.swift"),
+        "// swift-tools-version:6.0\n",
+    );
+    let broken = root.join("broken/mutastic-swift");
+    executable(&broken, CANT_START);
+    let output = busy_again(|| {
+        output_of(
+            mutastic(&package, &["run", "--threshold=70"]).env("MUTASTIC_SWIFT_ENGINE", &broken),
+        )
+    });
+    assert_eq!(output.status.code(), Some(2), "{}", said(&output));
+    assert_eq!(
+        text(&output.stderr),
+        format!(
+            "mutastic: the Swift edition at {0} couldn't start: {0}: /lib/libc.so.6: version \
+             'GLIBC_2.39' not found\n",
+            broken.display()
+        )
+    );
+
+    let engine = root.join("engine/mutastic-swift");
+    executable(&engine, ENGINE);
+    let record = package.join("record");
+    let low = busy_again(|| {
+        output_of(
+            mutastic(&package, &["run", "--threshold=70"])
+                .env("MUTASTIC_SWIFT_ENGINE", &engine)
+                .env("RECORD", &record)
+                .env("FAKE_EXIT", "1"),
+        )
+    });
+    assert_eq!(low.status.code(), Some(1), "{}", said(&low));
+    assert_eq!(recorded(&record).unwrap(), ["run", "--threshold=70"]);
+}
+
+/// A Java edition fetched is run once before it's trusted: one that can't start ends the run with 2,
+/// saying why, and isn't kept, so the next run fetches it again rather than run it.
+#[test]
+fn a_java_edition_fetched_that_cant_start_exits_2_and_isnt_kept() {
+    let root = scratch("java-cant-start");
+    let shop = root.join("shop");
+    write(&shop.join("pom.xml"), "<project/>");
+    let releases = Releases::new(&root, 25);
+    let version = format!(
+        "{}.{}.9",
+        env!("CARGO_PKG_VERSION_MAJOR"),
+        env!("CARGO_PKG_VERSION_MINOR")
+    );
+    releases.publish_engine(&version, None, CANT_START);
+    let (output, recorded) = releases.run(&shop, &["run"], &version);
+    assert_eq!(output.status.code(), Some(2), "{}", said(&output));
+    let launcher = shop.join(format!("home/mutastic-{version}/bin/mutastic"));
+    assert!(
+        text(&output.stderr).ends_with(&format!(
+            "mutastic: the Java edition at {0} couldn't start: {0}: /lib/libc.so.6: version \
+             'GLIBC_2.39' not found\n",
+            launcher.display()
+        )),
+        "{}",
+        said(&output)
+    );
+    assert_eq!(recorded, None);
+    assert!(!shop.join(format!("home/mutastic-{version}")).exists());
+
+    releases.publish(&version, None);
+    let record = shop.join("record");
+    let low = mutastic(&shop, &["run"])
+        .env("MUTASTIC_VERSION", &version)
+        .env("MUTASTIC_JAVA_RELEASES", &releases.url)
+        .env("JAVA_HOME", &releases.jdk)
+        .env("RECORD", &record)
+        .env("FAKE_EXIT", "1")
+        .output()
+        .unwrap();
+    assert_eq!(low.status.code(), Some(1), "{}", said(&low));
+    assert!(launcher.is_file());
 }
 
 /// A release with no SHA256SUMS isn't fetched, for either edition: what's kept and run would be

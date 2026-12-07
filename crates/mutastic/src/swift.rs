@@ -61,10 +61,17 @@ pub fn present() -> bool {
     std::env::var_os(ENGINE).is_some_and(|given| !given.is_empty()) || installed().is_some()
 }
 
-/// The Swift edition's command: the one `MUTASTIC_SWIFT_ENGINE` names, or else one installed.
-/// Without either, the one fetched, or the refusal that says none could be, for the project `route`
-/// found.
+/// The Swift edition's command, once it's started: the one `MUTASTIC_SWIFT_ENGINE` names, or else
+/// one installed. Without either, the one fetched, or the refusal that says none could be, for the
+/// project `route` found. It's a native command, which a machine with an older C library than it
+/// was built for can't start, so it's run once with `--version` every time; that costs little.
 pub fn engine(route: &Route) -> Result<PathBuf, Failure> {
+    let command = found(route)?;
+    crate::java::starts(&command, &SHELF, None).map_err(|why| Code::SwiftEdition.with(why))?;
+    Ok(command)
+}
+
+fn found(route: &Route) -> Result<PathBuf, Failure> {
     let Some(given) = std::env::var_os(ENGINE).filter(|given| !given.is_empty()) else {
         if let Some(installed) = installed() {
             return Ok(installed);
