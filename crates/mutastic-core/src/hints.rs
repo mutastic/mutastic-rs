@@ -119,14 +119,12 @@ pub fn placed_at(placement: Placement, agent: &str, hints: &[Hint]) -> String {
         .iter()
         .map(|hint| format!("{}\n", hint.agent_line()))
         .collect();
-    let opens = untrusted::opening("");
-    let marker = opens.trim_end_matches('>');
+    // A fence opens at the start of a line: found after a line's end, with one put before the
+    // first line, where the same index is that line's start in `agent`.
+    let opens = format!("\n{}", untrusted::opening("").trim_end_matches('>'));
     let fence = match placement {
         Placement::AfterFence => None,
-        Placement::BeforeFence => agent
-            .match_indices(marker)
-            .map(|(at, _)| at)
-            .find(|&at| at == 0 || agent[..at].ends_with('\n')),
+        Placement::BeforeFence => format!("\n{agent}").find(&opens),
     };
     match fence {
         Some(at) => format!("{}{lines}{}", &agent[..at], &agent[at..]),
@@ -271,9 +269,18 @@ impl Scope {
         dir: &Path,
         changed: &dyn Fn(&Path, &str) -> Result<ChangedLines, Failure>,
     ) -> Option<Scope> {
-        let base = remote_default(dir);
+        Scope::asking(&|args| crate::since::git(dir, args), dir, changed)
+    }
+
+    /// [`Scope::of`], asking `git` (what git prints, or `None` when it fails) in `dir`.
+    pub fn asking(
+        git: Git,
+        dir: &Path,
+        changed: &dyn Fn(&Path, &str) -> Result<ChangedLines, Failure>,
+    ) -> Option<Scope> {
+        let base = remote_default(git);
         let branch = match &base {
-            Some(base) => ahead_of(dir, base)?,
+            Some(base) => ahead_of(git, base)?,
             None => false,
         };
         let reference = match base {
@@ -382,27 +389,34 @@ pub fn note<'m>(
     Some(counted.note(expected, dir))
 }
 
-/// The remote's default branch, as git names it: where `origin/HEAD` points, `origin/main` say;
-/// else `origin/main`, else `origin/master`, whichever git knows. None when it knows none.
-pub fn remote_default(dir: &Path) -> Option<String> {
-    let pointed = crate::since::git(dir, &["rev-parse", "--abbrev-ref", "origin/HEAD"])
-        .map(|name| name.trim().to_string())
-        .filter(|name| !name.is_empty() && name != "origin/HEAD");
+/// git in a directory: what it prints for the arguments, or `None` when it fails or isn't there.
+pub type Git<'a> = &'a dyn Fn(&[&str]) -> Option<String>;
+
+/// The remote's default branch, as git names it: the branch `origin/HEAD` points at, `origin/main`
+/// say; else `origin/main`, else `origin/master`, whichever git knows. None when it knows none.
+/// `symbolic-ref` rather than `rev-parse --abbrev-ref`, which names an `origin/HEAD` that's a
+/// commit, not a branch, `origin`.
+pub fn remote_default(git: Git) -> Option<String> {
+    let pointed = git(&[
+        "symbolic-ref",
+        "--quiet",
+        "--short",
+        "refs/remotes/origin/HEAD",
+    ])
+    .map(|name| name.trim().to_string());
     pointed.or_else(|| {
         ["origin/main", "origin/master"]
             .into_iter()
-            .find(|candidate| {
-                crate::since::git(dir, &["rev-parse", "--verify", "--quiet", candidate]).is_some()
-            })
+            .find(|candidate| git(&["rev-parse", "--verify", "--quiet", candidate]).is_some())
             .map(str::to_string)
     })
 }
 
 /// Whether `HEAD` has commits since its merge-base with `base`: a branch with work of its own.
-/// None when git can't say.
-pub fn ahead_of(dir: &Path, base: &str) -> Option<bool> {
-    let head = crate::since::git(dir, &["rev-parse", "--verify", "--quiet", "HEAD"])?;
-    let merge_base = crate::since::git(dir, &["merge-base", base, "HEAD"])?;
+/// None when git can't say: no commit yet, or no history in common.
+pub fn ahead_of(git: Git, base: &str) -> Option<bool> {
+    let head = git(&["rev-parse", "--verify", "--quiet", "HEAD"])?;
+    let merge_base = git(&["merge-base", base, "HEAD"])?;
     Some(head.trim() != merge_base.trim())
 }
 
@@ -696,107 +710,154 @@ mod tests {
         );
     }
 
-    /// A repository at `dir` with one commit, `git` run there.
-    fn repository(dir: &Path) -> impl Fn(&[&str]) + '_ {
-        let git = move |args: &[&str]| {
+    /// A directory of the test's own, empty, under the system's temporary one.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir()
+            .join(format!("mutastic-hints-{}", std::process::id()))
+            .join(name);
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// git in `dir`, as the scope asks it.
+    fn git_in(dir: &Path) -> impl Fn(&[&str]) -> Option<String> + '_ {
+        move |args: &[&str]| crate::since::git(dir, args)
+    }
+
+    /// git in `dir`, asserting each command works: what a test sets up with.
+    fn set_up(dir: &Path) -> impl Fn(&[&str]) + '_ {
+        move |args: &[&str]| {
+            let author = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            let line: Vec<&str> = author.iter().chain(args).copied().collect();
             assert!(
-                crate::since::git(dir, args).is_some(),
+                crate::since::git(dir, &line).is_some(),
                 "git {args:?} in {}",
                 dir.display()
             );
-        };
-        std::fs::create_dir_all(dir.join("src")).unwrap();
-        git(&["init", "-q", "-b", "main"]);
-        std::fs::write(dir.join("src/lib.rs"), "fn a() {}\n").unwrap();
-        git(&["add", "-A"]);
-        git(&[
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-qm",
-            "start",
-        ]);
-        git
+        }
+    }
+
+    /// A repository in a new directory `name`, its first commit made, or none with `commit` false.
+    fn repository(name: &str, commit: bool) -> PathBuf {
+        let dir = scratch(name);
+        {
+            let git = set_up(&dir);
+            git(&["init", "-q", "-b", "main"]);
+            std::fs::write(dir.join("lib.rs"), "fn a() {}\n").unwrap();
+            if commit {
+                git(&["add", "-A"]);
+                git(&["commit", "-qm", "start"]);
+            }
+        }
+        dir
+    }
+
+    /// The lines `--since` would read: none here, as the scope is what's tested.
+    fn no_lines(_: &Path, since: &str) -> Result<ChangedLines, Failure> {
+        Ok(ChangedLines {
+            since: since.to_string(),
+            lines: BTreeMap::new(),
+        })
+    }
+
+    fn scope_in(dir: &Path) -> Option<(String, bool)> {
+        Scope::of(dir, &no_lines).map(|scope| (scope.reference, scope.branch))
     }
 
     #[test]
-    fn the_scope_is_the_branchs_or_the_uncommitted_changes_as_git_says() {
-        let root =
-            std::env::temp_dir().join(format!("mutastic-hints-scope-{}", std::process::id()));
-        std::fs::remove_dir_all(&root).ok();
-        let dir = root.join("project");
-        let git = repository(&dir);
-        let lines = |_: &Path, since: &str| {
-            Ok(ChangedLines {
-                since: since.to_string(),
-                lines: BTreeMap::new(),
-            })
-        };
-        // No remote: the uncommitted changes.
-        let scope = Scope::of(&dir, &lines).unwrap();
-        assert_eq!((scope.reference.as_str(), scope.branch), ("HEAD", false));
+    fn with_no_remote_the_scope_is_the_uncommitted_changes() {
+        let dir = repository("no-remote", true);
+        assert_eq!(remote_default(&git_in(&dir)), None);
+        assert_eq!(scope_in(&dir), Some(("HEAD".to_string(), false)));
+        let scope = Scope::of(&dir, &no_lines).unwrap();
         assert_eq!(scope.changes(), "your uncommitted changes");
-        // A remote's main at HEAD: still the uncommitted ones.
-        git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
-        assert_eq!(remote_default(&dir).as_deref(), Some("origin/main"));
-        assert_eq!(ahead_of(&dir, "origin/main"), Some(false));
-        assert!(!Scope::of(&dir, &lines).unwrap().branch);
-        // A commit past it: the branch's.
-        std::fs::write(dir.join("src/lib.rs"), "fn b() {}\n").unwrap();
-        git(&[
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-qam",
-            "more",
-        ]);
-        let scope = Scope::of(&dir, &lines).unwrap();
+    }
+
+    #[test]
+    fn on_the_default_branch_the_scope_is_the_uncommitted_changes() {
+        let dir = repository("on-main", true);
+        set_up(&dir)(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        // No origin/HEAD: origin/main, which git knows.
         assert_eq!(
-            (scope.reference.as_str(), scope.branch),
-            ("origin/main", true)
+            remote_default(&git_in(&dir)).as_deref(),
+            Some("origin/main")
         );
-        assert_eq!(scope.changes(), "this branch's changes");
-        // origin/HEAD names the default branch where it's set.
-        git(&["update-ref", "refs/remotes/origin/trunk", "HEAD~1"]);
+        assert_eq!(ahead_of(&git_in(&dir), "origin/main"), Some(false));
+        assert_eq!(scope_in(&dir), Some(("HEAD".to_string(), false)));
+    }
+
+    #[test]
+    fn with_commits_past_the_default_branch_the_scope_is_the_branchs() {
+        let dir = repository("branch", true);
+        let git = set_up(&dir);
+        git(&["update-ref", "refs/remotes/origin/master", "HEAD"]);
+        std::fs::write(dir.join("lib.rs"), "fn b() {}\n").unwrap();
+        git(&["commit", "-qam", "more"]);
+        assert_eq!(
+            remote_default(&git_in(&dir)).as_deref(),
+            Some("origin/master")
+        );
+        assert_eq!(scope_in(&dir), Some(("origin/master".to_string(), true)));
+        assert_eq!(
+            Scope::of(&dir, &no_lines).unwrap().changes(),
+            "this branch's changes"
+        );
+        // A detached HEAD on that commit is the same branch's work.
+        git(&["checkout", "-q", "--detach"]);
+        assert_eq!(scope_in(&dir), Some(("origin/master".to_string(), true)));
+        // origin/HEAD names the default branch where it points at one.
+        git(&["update-ref", "refs/remotes/origin/trunk", "HEAD"]);
         git(&[
             "symbolic-ref",
             "refs/remotes/origin/HEAD",
             "refs/remotes/origin/trunk",
         ]);
-        assert_eq!(remote_default(&dir).as_deref(), Some("origin/trunk"));
+        assert_eq!(
+            remote_default(&git_in(&dir)).as_deref(),
+            Some("origin/trunk")
+        );
+        assert_eq!(scope_in(&dir), Some(("HEAD".to_string(), false)));
+        // An origin/HEAD that's a commit, not a branch, names none.
         git(&["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"]);
-        // What git can't read is no scope: never a guess. A default branch with no history in
-        // common has no merge-base.
-        assert_eq!(ahead_of(&dir, "origin/nowhere"), None);
-        let empty_tree =
-            crate::since::git(&dir, &["hash-object", "-t", "tree", "/dev/null"]).unwrap();
-        let unrelated = crate::since::git(
-            &dir,
-            &[
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "commit-tree",
-                empty_tree.trim(),
-                "-m",
-                "apart",
-            ],
-        )
-        .unwrap();
-        git(&["update-ref", "refs/remotes/origin/main", unrelated.trim()]);
-        assert_eq!(remote_default(&dir).as_deref(), Some("origin/main"));
-        assert!(Scope::of(&dir, &lines).is_none());
-        let failing = |_: &Path, _: &str| Err(crate::failure::Code::Git.with("no"));
+        git(&["update-ref", "refs/remotes/origin/HEAD", "HEAD"]);
+        assert_eq!(
+            remote_default(&git_in(&dir)).as_deref(),
+            Some("origin/master")
+        );
+    }
+
+    /// Nothing is said when git can't say: never a guess.
+    #[test]
+    fn where_git_cant_say_there_is_no_scope() {
+        // No history in common with the default branch: no merge-base.
+        let apart = repository("apart", true);
+        let git = set_up(&apart);
+        git(&["checkout", "-q", "--orphan", "other"]);
+        std::fs::write(apart.join("other.rs"), "fn c() {}\n").unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "apart"]);
+        git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        assert_eq!(ahead_of(&git_in(&apart), "origin/main"), None);
+        assert_eq!(scope_in(&apart), None);
+        // No commit yet: no HEAD to be ahead.
+        let unborn = repository("unborn", false);
+        assert_eq!(ahead_of(&git_in(&unborn), "main"), None);
+        // An unreadable repository.
+        let broken = scratch("broken");
+        std::fs::write(broken.join(".git"), "gitdir: /nowhere/at/all\n").unwrap();
+        assert_eq!(remote_default(&git_in(&broken)), None);
+        assert_eq!(ahead_of(&git_in(&broken), "origin/main"), None);
+        // git missing from the PATH fails every command.
+        let missing = |_: &[&str]| None;
+        assert_eq!(remote_default(&missing), None);
+        assert_eq!(ahead_of(&missing, "origin/main"), None);
+        let failing =
+            |_: &Path, _: &str| Err(crate::failure::Code::Git.with("git isn't installed"));
+        assert!(Scope::asking(&missing, &broken, &failing).is_none());
+        // The lines can't be read: no scope either.
+        let dir = repository("unread", true);
         assert!(Scope::of(&dir, &failing).is_none());
-        let elsewhere = root.join("not-a-repository");
-        std::fs::create_dir_all(&elsewhere).unwrap();
-        assert_eq!(remote_default(&elsewhere), None);
-        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

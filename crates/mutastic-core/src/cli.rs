@@ -280,11 +280,16 @@ pub fn prepare<D: Parsing>(
         Err(_) if command == "gate" && !parsed.hook.is_empty() => return Ok(Prepared::Quiet),
         Err(error) => return Err(error),
     }
-    // `init` reads no project, so no mutastic.yaml.
-    if D::WORDS.contains(&command.as_str()) && !matches!(command.as_str(), "help" | "init") {
+    if reads_configuration::<D>(command) {
         configure::<D>(command, &mut parsed)?;
     }
     Ok(Prepared::Ready(Box::new(parsed)))
+}
+
+/// Whether `command` reads `mutastic.yaml`: each the edition declares but `help`, and `init`,
+/// which reads no project.
+fn reads_configuration<D: Declaring>(command: &str) -> bool {
+    D::WORDS.contains(&command) && !matches!(command, "help" | "init")
 }
 
 /// The line with each value given after a space joined to its option, `--format agent` as
@@ -1058,6 +1063,29 @@ mod tests {
         examples: &["mutastic run"],
     };
 
+    const INIT: Command = Command {
+        name: "init",
+        page: "init",
+        synopsis: "mutastic init --agents [DIR]",
+        summary: "Prints the agents' notes",
+        detail: "For AGENTS.md.",
+        exits: "0 once they're printed.",
+        takes_id: false,
+        examples: &["mutastic init --agents"],
+    };
+
+    const AGENTS: CliOption = CliOption {
+        name: "agents",
+        value: "",
+        kind: Takes::Flag,
+        group: "Init",
+        choices: &[],
+        help: "The agents' notes",
+        commands: &["init"],
+        environment: "",
+        example: "mutastic init --agents",
+    };
+
     const THRESHOLD: CliOption = CliOption {
         name: "threshold",
         value: "N",
@@ -1082,19 +1110,24 @@ mod tests {
         example: "--loud",
     };
 
+    thread_local! {
+        /// How many times this test's thread read `mutastic.yaml` for a command.
+        static CONFIGURED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
     impl Declaring for Plain {
         const TOOL: &'static str = "mutastic";
         const TAGLINE: &'static str = crate::commands::TAGLINE;
         const SCHEMA: &'static str = crate::commands::SCHEMA;
         const DOCS: &'static str = "https://example.com/docs/";
         const EXAMPLE_ID: &'static str = "m00000001";
-        const COMMANDS: &'static [Command] = &[RUN];
-        const OPTIONS: &'static [CliOption] = &[THRESHOLD, LOUD];
+        const COMMANDS: &'static [Command] = &[RUN, INIT];
+        const OPTIONS: &'static [CliOption] = &[THRESHOLD, LOUD, AGENTS];
         const ENVIRONMENT: &'static [Entry] = &[];
         const EXIT_CODES: &'static [Entry] = &[];
         const RUNNERS: &'static [(&'static str, &'static str)] = &[];
         const PAGE_HEAD: &'static str = "";
-        const WORDS: &'static [&'static str] = &["run", "help"];
+        const WORDS: &'static [&'static str] = &["run", "init", "help"];
         const EXAMPLES: &'static [&'static str] = &["mutastic run"];
     }
 
@@ -1152,7 +1185,9 @@ mod tests {
             })
         }
 
+        /// Counted, so a test sees which commands read `mutastic.yaml`.
         fn configured(_: &Configuration) -> Result<(), Failure> {
+            CONFIGURED.with(|count| count.set(count.get() + 1));
             Ok(())
         }
 
@@ -1171,6 +1206,27 @@ mod tests {
             notes.borrow_mut().push(note.to_string())
         });
         (prepared, notes.into_inner())
+    }
+
+    /// `mutastic.yaml` is read for each command the edition declares but `help` and `init`, which
+    /// reads no project, so a file that doesn't parse stops neither.
+    #[test]
+    fn init_and_help_read_no_configuration() {
+        assert!(reads_configuration::<Plain>("run"));
+        assert!(!reads_configuration::<Plain>("init"));
+        assert!(!reads_configuration::<Plain>("help"));
+        assert!(
+            !reads_configuration::<Plain>("build"),
+            "not the edition's word"
+        );
+        let read = |line: &str| {
+            let before = CONFIGURED.with(std::cell::Cell::get);
+            let (prepared, _) = prepared(line);
+            assert!(matches!(prepared, Ok(Prepared::Ready(_))), "{line}");
+            CONFIGURED.with(std::cell::Cell::get) - before
+        };
+        assert_eq!(read("run ."), 1);
+        assert_eq!(read("init --agents ."), 0);
     }
 
     #[test]
