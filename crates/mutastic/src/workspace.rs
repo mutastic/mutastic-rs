@@ -487,6 +487,15 @@ pub fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    /// The package at `dir`, with its copy under `root`'s own `target`. A `CARGO_TARGET_DIR` the
+    /// tests run under would put every test's copy in one directory, where one test's sync removes
+    /// the files of another's; a run of mutastic takes the target's lock first, which these don't.
+    fn read_alone(dir: &Path, root: &Path) -> Project {
+        let mut project = read(&dir.display().to_string()).unwrap();
+        project.target = root.join("target");
+        project
+    }
+
     /// The directory in a package's spec, as the `url` crate Cargo uses writes it: what a URL's
     /// path can't hold percent-encoded, and a Windows path from its drive.
     #[test]
@@ -532,7 +541,7 @@ mod tests {
         write("fixtures/nested/part/Cargo.toml", &package("part"));
         write("fixtures/nested/part/src/lib.rs", "");
 
-        let project = read(&root.join("app").display().to_string()).unwrap();
+        let project = read_alone(&root.join("app"), &root);
         sync(&project, &Overrides::new()).unwrap();
         let metadata = |dir: PathBuf| {
             Command::new(cargo())
@@ -608,7 +617,7 @@ mod tests {
         write("src/prices.rs", "");
         write("src/gone/mod.rs", "");
 
-        let project = read(&root.display().to_string()).unwrap();
+        let project = read_alone(&root, &root);
         sync(&project, &Overrides::new()).unwrap();
         let copy = project.copy_dir();
         std::fs::write(copy.join("Cargo.lock"), "# written by Cargo\n").unwrap();
