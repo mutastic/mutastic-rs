@@ -333,6 +333,13 @@ refuses: …`. sccache still caches your dependencies. `MUTASTIC_INCREMENTAL` se
 0 builds the same way without the note, and 1 builds incrementally, which sccache accepts only with
 its own `SCCACHE_ALLOW_INCREMENTAL` set.
 
+## Coverage tools in the same shell
+
+In a shell `cargo llvm-cov show-env` set up, mutastic's build and test runs leave the coverage
+instrumentation out: cargo-llvm-cov's wrapper (your own wrapper, if it ran one, is used instead),
+`-C instrument-coverage` in rustflags, and `LLVM_PROFILE_FILE`. mutastic records what each test
+reaches itself, so nothing is lost, and no profile of a mutated binary lands beside yours.
+
 ## A test fails before any mutant
 
 mutastic runs every test once, alone, before any mutant, and every test has to pass. One that

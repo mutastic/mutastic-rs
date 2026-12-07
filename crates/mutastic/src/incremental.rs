@@ -7,11 +7,6 @@
 //! its fork, leaves an incremental compile uncached instead, and other wrappers don't look at it.
 //! The `RUSTC_WORKSPACE_WRAPPER` is never the user's: mutastic is it, in place of theirs.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the user's MUTASTIC_INCREMENTAL, and the wrapper Cargo runs, are in the environment"
-)]
-
 use std::path::{Path, PathBuf};
 
 use crate::workspace::Project;
@@ -44,9 +39,10 @@ impl Incremental {
     }
 }
 
-/// The choice for the build of `project`'s copy, which Cargo runs in the copy's directory.
+/// The choice for the build of `project`'s copy, which Cargo runs in the copy's directory, with
+/// the environment it has: under `cargo llvm-cov show-env`, the user's own wrapper.
 pub fn of(project: &Project) -> Incremental {
-    decide(&|name| std::env::var(name).ok(), &project.copy_dir())
+    decide(&crate::instrumented::var, &project.copy_dir())
 }
 
 /// The choice for a build Cargo runs in `dir`, with the environment `var` reads.

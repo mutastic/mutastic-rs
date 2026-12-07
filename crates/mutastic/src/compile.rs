@@ -316,7 +316,8 @@ impl Located {
 /// build directory and profile, so its dependencies aren't checked again. `None` when Cargo
 /// couldn't say: it didn't run, or failed without a compiler's error.
 fn own_errors(project: &Project) -> Option<Vec<Located>> {
-    let output = Command::new(workspace::cargo())
+    let mut command = Command::new(workspace::cargo());
+    command
         .args([
             "check",
             "--tests",
@@ -327,7 +328,9 @@ fn own_errors(project: &Project) -> Option<Vec<Located>> {
         .arg(project.spec_at(&project.workspace))
         .args(crate::build_args::words())
         .args(profile_args())
-        .current_dir(project.workspace.join(&project.package_dir))
+        .current_dir(project.workspace.join(&project.package_dir));
+    crate::instrumented::leave_out(&mut command);
+    let output = command
         .env("CARGO_TARGET_DIR", project.build_dir())
         .env("CARGO_TERM_COLOR", "never")
         .env_remove("RUSTC_WORKSPACE_WRAPPER")
@@ -434,6 +437,7 @@ pub fn environment(command: &mut Command, project: &Project) {
         .map(PathBuf::from)
         .or_else(|| std::env::current_exe().ok())
         .unwrap_or_else(|| PathBuf::from("mutastic"));
+    crate::instrumented::leave_out(command);
     command
         .env("CARGO_TARGET_DIR", project.build_dir())
         .env("RUSTC_WORKSPACE_WRAPPER", wrapper)

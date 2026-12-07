@@ -377,9 +377,10 @@ fn print_cfg() -> Option<String> {
     if let Ok(target) = std::env::var("CARGO_BUILD_TARGET") {
         command.args(["--target", &target]);
     }
-    if let Ok(encoded) = std::env::var("CARGO_ENCODED_RUSTFLAGS") {
+    // The flags mutastic's build has: without the user's coverage instrumentation.
+    if let Some(encoded) = crate::instrumented::var("CARGO_ENCODED_RUSTFLAGS") {
         command.args(encoded.split('\x1f').filter(|flag| !flag.is_empty()));
-    } else if let Ok(flags) = std::env::var("RUSTFLAGS") {
+    } else if let Some(flags) = crate::instrumented::var("RUSTFLAGS") {
         command.args(flags.split_whitespace());
     }
     let output = command.output().ok()?;

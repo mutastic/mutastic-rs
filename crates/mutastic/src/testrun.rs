@@ -114,7 +114,9 @@ pub fn names_of(binaries: &[Binary], cwd: &Path) -> Result<Names, String> {
 
 /// The tests one binary lists, by libtest's name, with `extra` arguments (`--ignored`).
 fn listed(binary: &Binary, cwd: &Path, extra: &[&str]) -> Result<Vec<String>, String> {
-    let output = Command::new(&binary.path)
+    let mut command = Command::new(&binary.path);
+    crate::instrumented::leave_out(&mut command);
+    let output = command
         .args(["--list", "--format=terse"])
         .args(extra)
         .current_dir(cwd)
@@ -148,7 +150,9 @@ pub fn is_probe(name: &str) -> bool {
 pub fn probes(binaries: &[Binary], cwd: &Path) -> std::collections::BTreeMap<String, usize> {
     let mut found = std::collections::BTreeMap::new();
     for (index, binary) in binaries.iter().enumerate() {
-        let Ok(output) = Command::new(&binary.path)
+        let mut command = Command::new(&binary.path);
+        crate::instrumented::leave_out(&mut command);
+        let Ok(output) = command
             .args(["--list", "--format=terse"])
             .current_dir(cwd)
             .output()
@@ -193,6 +197,7 @@ fn run_watched(
     let started = Instant::now();
     let temp = RunTemp::create();
     let mut command = Command::new(&binary.path);
+    crate::instrumented::leave_out(&mut command);
     command
         .arg("--exact")
         .args(names)
