@@ -10,9 +10,15 @@ use mutastic_core::words::inputs_seen;
 
 use crate::sites::{Change, Mutant};
 
-/// The advice for `mutant`, in function `name`, given the inputs its tests passed.
-pub fn advise(mutant: &Mutant, name: &str, seen: &BTreeMap<String, Vec<i128>>) -> Advice {
-    mutastic_core::words::advise::<Rust>(mutant, name, seen)
+/// The advice for `mutant`, in function `name`, given the inputs its tests passed and the
+/// function's parameters that are its inputs.
+pub fn advise(
+    mutant: &Mutant,
+    name: &str,
+    seen: &BTreeMap<String, Vec<i128>>,
+    inputs: &[String],
+) -> Advice {
+    mutastic_core::words::advise::<Rust>(mutant, name, seen, inputs)
 }
 
 /// The Rust edition's words.

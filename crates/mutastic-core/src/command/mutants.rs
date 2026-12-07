@@ -46,8 +46,13 @@ pub fn mutants<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
             mutant.column,
             mutant.operator,
             untrusted::escape(&crate::words::plain(
-                &crate::words::advise::<E::Idioms>(mutant, &function.name, &Default::default())
-                    .change
+                &crate::words::advise::<E::Idioms>(
+                    mutant,
+                    &function.name,
+                    &Default::default(),
+                    &[],
+                )
+                .change
             )),
             untrusted::value(&function.path),
             mutant

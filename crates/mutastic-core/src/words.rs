@@ -36,15 +36,17 @@ pub struct Advice {
     pub help: String,
 }
 
-/// The advice for `mutant`, in function `name`, given the inputs its tests passed: the edition's
-/// own words where its language has a shape of its own, else every edition's.
+/// The advice for `mutant`, in function `name`, given the inputs its tests passed and the names of
+/// the function's parameters that are its inputs (decision 78): the edition's own words where its
+/// language has a shape of its own, else every edition's.
 pub fn advise<I: Idioms>(
     mutant: &Mutant,
     name: &str,
     seen: &BTreeMap<String, Vec<i128>>,
+    inputs: &[String],
 ) -> Advice {
-    let mut advice =
-        I::advise(mutant, name, seen).unwrap_or_else(|| advise_change::<I>(mutant, name, seen));
+    let mut advice = I::advise(mutant, name, seen)
+        .unwrap_or_else(|| advise_change::<I>(mutant, name, seen, inputs));
     if let Some(near) = mutant.near_unsafe {
         advice.notes.push(I::near_unsafe(near));
     }
@@ -63,10 +65,13 @@ fn advise_change<I: Idioms>(
     mutant: &Mutant,
     name: &str,
     seen: &BTreeMap<String, Vec<i128>>,
+    inputs: &[String],
 ) -> Advice {
     let method = format!("`{name}()`");
     match &mutant.change {
-        Change::Boundary { before, after } => boundary::<I>(&method, mutant, before, after, seen),
+        Change::Boundary { before, after } => {
+            boundary::<I>(&method, mutant, (before, after), seen, inputs)
+        }
         Change::Always { condition, truth } => {
             let other = !truth;
             Advice {
@@ -224,9 +229,9 @@ fn advise_change<I: Idioms>(
 fn boundary<I: Idioms>(
     method: &str,
     mutant: &Mutant,
-    before: &str,
-    after: &str,
+    (before, after): (&str, &str),
     seen: &BTreeMap<String, Vec<i128>>,
+    inputs: &[String],
 ) -> Advice {
     if before.starts_with("..") {
         return range_end(method, mutant, before, after, seen);
@@ -250,8 +255,12 @@ fn boundary<I: Idioms>(
         })
         .unwrap_or_else(|| inputs_seen(seen));
     let help = match &comparison {
-        Some(found) => format!(
+        Some(found) if is_input(&found.name, inputs) && is_constant::<I>(&found.value) => format!(
             "test {method} with `{} = {}` and assert the result",
+            found.name, found.value
+        ),
+        Some(found) => format!(
+            "add a test of {method} where `{}` equals `{}`, and assert the result",
             found.name, found.value
         ),
         None => format!(
@@ -416,6 +425,36 @@ fn is_number<I: Idioms>(text: &str) -> bool {
     number::<I>(text).is_some()
 }
 
+/// Whether `side` is one of the function's inputs (decision 78): a parameter `inputs` names, or a
+/// field reached from one by `.` alone, `order.total` or `pair.0`. A receiver's field isn't one.
+fn is_input(side: &str, inputs: &[String]) -> bool {
+    let mut parts = side.split('.');
+    let root = parts.next().unwrap_or_default();
+    inputs.iter().any(|input| input == root)
+        && parts
+            .all(|part| !part.is_empty() && part.chars().all(|c| c == '_' || c.is_alphanumeric()))
+}
+
+/// Whether `value` is a constant (decision 78): a number, `100`, `0.15` or `-1`, a character,
+/// `'a'`, or a name whose last part is in capitals, `FREE_FROM`, `Pricing::FREE_FROM`, `u32::MAX`.
+fn is_constant<I: Idioms>(value: &str) -> bool {
+    let unsigned = value.strip_prefix('-').unwrap_or(value);
+    if unsigned.starts_with(|c: char| c.is_ascii_digit()) {
+        let digits = unsigned
+            .trim_end_matches(char::is_alphabetic)
+            .replace('_', "");
+        return is_number::<I>(unsigned) || digits.parse::<f64>().is_ok();
+    }
+    if value.len() >= 3 && value.starts_with('\'') && value.ends_with('\'') {
+        return true;
+    }
+    let last = value.rsplit(['.', ':']).next().unwrap_or_default();
+    last.chars().any(|c| c.is_ascii_uppercase())
+        && last
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
 /// Code without its backticks, for people at a terminal.
 pub fn plain(text: &str) -> String {
     text.replace('`', "")
@@ -473,9 +512,63 @@ mod tests {
         }
     }
 
+    /// A boundary's fix in `f(order, limit)` comparing `left` with `right`.
+    fn boundary_fix(left: &str, right: &str) -> String {
+        let mut mutant = without_operands(Change::Boundary {
+            before: ">".to_string(),
+            after: ">=".to_string(),
+        });
+        mutant.operands = vec![left.to_string(), right.to_string()];
+        let inputs = ["order".to_string(), "limit".to_string()];
+        advise::<Suffixed>(&mutant, "f", &BTreeMap::new(), &inputs).help
+    }
+
+    /// Decision 78: `with `x = v`` only for an input and a constant, else the comparison.
+    #[test]
+    fn a_boundary_fix_names_an_input_only_where_the_side_is_one() {
+        let named = |side: &str, value: &str| {
+            format!("test `f()` with `{side} = {value}` and assert the result")
+        };
+        let compared = |side: &str, value: &str| {
+            format!("add a test of `f()` where `{side}` equals `{value}`, and assert the result")
+        };
+        // A parameter, or a field reached from one, against a constant.
+        assert_eq!(boundary_fix("limit", "100"), named("limit", "100"));
+        assert_eq!(boundary_fix("100u32", "limit"), named("limit", "100u32"));
+        assert_eq!(
+            boundary_fix("order.total", "-1"),
+            named("order.total", "-1")
+        );
+        assert_eq!(boundary_fix("order.0", "0.15"), named("order.0", "0.15"));
+        assert_eq!(
+            boundary_fix("limit", "FREE_FROM"),
+            named("limit", "FREE_FROM")
+        );
+        assert_eq!(
+            boundary_fix("limit", "u32::MAX"),
+            named("limit", "u32::MAX")
+        );
+        assert_eq!(boundary_fix("limit", "'a'"), named("limit", "'a'"));
+        // A local, the receiver's field, an expression, or two variables: the comparison.
+        assert_eq!(boundary_fix("best", "0"), compared("best", "0"));
+        assert_eq!(boundary_fix("self.limit", "0"), compared("self.limit", "0"));
+        assert_eq!(
+            boundary_fix("order.total()", "0"),
+            compared("order.total()", "0")
+        );
+        assert_eq!(boundary_fix("limit + 1", "10"), compared("limit + 1", "10"));
+        assert_eq!(boundary_fix("orders.len", "2"), compared("orders.len", "2"));
+        assert_eq!(
+            boundary_fix("order.total", "limit"),
+            compared("order.total", "limit")
+        );
+        assert_eq!(boundary_fix("limit", "best"), compared("limit", "best"));
+    }
+
     #[test]
     fn a_card_without_operands_names_the_operator() {
-        let advice = |change| advise::<Suffixed>(&without_operands(change), "f", &BTreeMap::new());
+        let advice =
+            |change| advise::<Suffixed>(&without_operands(change), "f", &BTreeMap::new(), &[]);
         let (before, after) = (">=".to_string(), "<".to_string());
         let reversed = advice(Change::Reversed {
             before: before.clone(),
