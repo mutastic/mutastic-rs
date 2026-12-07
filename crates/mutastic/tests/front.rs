@@ -590,10 +590,13 @@ fn the_installer_runs_in_a_bare_container() {
         .unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert_eq!(text(&output.stderr), "");
-    assert!(text(&output.stdout).contains(&format!(
-        "  export PATH=\"{}:$PATH\"   (in your shell's startup file)\n",
-        bin.display()
-    )));
+    // The line for any shell where sh is dash; macOS's sh is bash, which sets SHELL itself from
+    // the person's account, so there it's that shell's.
+    assert!(
+        text(&output.stdout).contains(&format!("export PATH=\"{}:$PATH\"", bin.display())),
+        "{}",
+        text(&output.stdout)
+    );
     let ran = Command::new(bin.join("mutastic")).output().unwrap();
     assert_eq!(text(&ran.stdout), "native 9.9.9\n");
 
