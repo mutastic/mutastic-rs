@@ -605,7 +605,7 @@ fn run_from<E: Running>(
     // if it fails alone with the mutant too (decision 40).
     let ordering = |done, total| progress(Progress::Ordering { done, total });
     let suspects = crate::order::suspects(
-        edition,
+        (edition, E::ONE_AT_A_TIME),
         &built.artifacts,
         &cwd,
         (&tests, &reach),

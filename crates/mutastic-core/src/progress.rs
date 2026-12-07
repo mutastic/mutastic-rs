@@ -1177,6 +1177,182 @@ impl<E: Progressing> Inner<E> {
 mod tests {
     use super::*;
 
+    use std::borrow::Cow;
+
+    use crate::report::Plain;
+
+    /// No terminal: nothing held, no keys, no signals.
+    pub(crate) struct NoTerminal;
+
+    impl Terminal for NoTerminal {
+        type Guard = ();
+        type Keys = ();
+        const TAB_CLEARED: &'static str = "";
+
+        fn guard() {}
+        fn keys() {}
+        fn listening((): &()) -> bool {
+            false
+        }
+        fn tab_progress(_: impl Fn(&str) -> Option<String>) -> bool {
+            false
+        }
+        fn tab_shown(_: bool) {}
+        fn listen_for_signals() {}
+        fn stopping() -> bool {
+            false
+        }
+        fn asked() -> bool {
+            false
+        }
+        fn width() -> Option<usize> {
+            None
+        }
+    }
+
+    impl Progressing for Plain {
+        const BUILDER: Builder = Builder {
+            project: Cow::Borrowed("the project"),
+            command: Cow::Borrowed("make"),
+            unit: Cow::Borrowed("unit"),
+            steps: &["build"],
+        };
+        const COMPILER: &'static str = "cc";
+        type Started = ();
+        type Terminal = NoTerminal;
+
+        fn started(_: &Value, (): &()) -> Map<String, Value> {
+            Map::new()
+        }
+    }
+
+    /// Once the coverage pass's tests have all run, the check for tests that depend on their order
+    /// takes the coverage phase on: the binaries it's run, in the line, a heartbeat and what's
+    /// running, with the pass's last workers no longer shown as at work; its progress events still
+    /// count the tests.
+    #[test]
+    fn the_order_check_says_what_it_runs() {
+        let progress = Progress::<Plain>::start(Shown::None, Style::default(), (false, 2), None);
+        progress.step(Step::Built {
+            mutants: 5,
+            took: Duration::from_secs(1),
+            rounds: &["build"],
+            withdrawn: 0,
+            profile: &Value::Null,
+            properties: None,
+        });
+        {
+            let mut state = progress.inner.lock().unwrap();
+            assert_eq!(
+                state.phase,
+                Phase::Coverage {
+                    done: 0,
+                    total: 0,
+                    order: None,
+                }
+            );
+            // Before the tests are listed, an event has nothing to count.
+            state.event_phase = Some(("coverage", Instant::now()));
+            let listing = Inner::<Plain>::progress_event(&state).unwrap();
+            assert!(listing.get("done").is_none(), "{listing}");
+        }
+        progress.step(Step::TestStarted {
+            worker: 0,
+            name: "a::slow_test",
+        });
+        progress.step(Step::Tested {
+            done: 302,
+            total: 302,
+        });
+        progress.step(Step::Ordering { done: 1, total: 3 });
+        let mut state = progress.inner.lock().unwrap();
+        assert_eq!(
+            state.phase,
+            Phase::Coverage {
+                done: 302,
+                total: 302,
+                order: Some((1, 3)),
+            }
+        );
+        assert!(state.workers.iter().all(Option::is_none));
+        state.event_phase = Some(("coverage", Instant::now()));
+        let event = Inner::<Plain>::progress_event(&state).unwrap();
+        assert_eq!(
+            (&event["done"], &event["total"]),
+            (&302.into(), &302.into())
+        );
+        let counts = Counts::default();
+        let workers = [Some(frames::Worker {
+            doing: "a::slow_test".to_owned(),
+            elapsed: Duration::from_secs(70),
+            slow: true,
+        })];
+        let view = View {
+            phase: &state.phase,
+            counts: &counts,
+            elapsed: Duration::from_secs(95),
+            weighted: None,
+            left: None,
+            workers: &workers,
+            keys: false,
+            builder: &Plain::BUILDER,
+        };
+        let style = Style::default();
+        assert_eq!(
+            frames::live(&view, 160, 0, style),
+            ["⠋ coverage  302 tests · running each test binary's tests in order, 1/3 · 1m35s"]
+        );
+        assert_eq!(
+            frames::heartbeat_line(&view).unwrap(),
+            "coverage  [302/302 tests] · running each test binary's tests in order, 1/3 · 1m35s"
+        );
+        assert_eq!(
+            frames::dump(&view, &[], style),
+            ["running   running each test binary's tests in order at 1m35s, 1/3"]
+        );
+        // While the pass's tests run, their workers are shown; once the check runs, they're not.
+        let testing = Phase::Coverage {
+            done: 301,
+            total: 302,
+            order: None,
+        };
+        let shown = frames::live(
+            &View {
+                phase: &testing,
+                ..view
+            },
+            160,
+            0,
+            style,
+        );
+        assert_eq!(shown.len(), 2, "{shown:?}");
+        assert!(shown[1].ends_with("a::slow_test"), "{shown:?}");
+        // With no workers, no block under the line, not even the key's hint.
+        let alone = frames::live(
+            &View {
+                phase: &testing,
+                workers: &[],
+                keys: true,
+                ..view
+            },
+            160,
+            0,
+            style,
+        );
+        assert_eq!(alone.len(), 1, "{alone:?}");
+        drop(state);
+        progress.finished();
+    }
+
+    /// Before the coverage pass, there's no phase for the check to join: it changes nothing.
+    #[test]
+    fn the_order_check_outside_the_coverage_pass_changes_nothing() {
+        let progress = Progress::<Plain>::start(Shown::None, Style::default(), (false, 1), None);
+        progress.step(Step::Ordering { done: 0, total: 2 });
+        assert_eq!(progress.inner.lock().unwrap().phase, Phase::Reading);
+        progress.finished();
+    }
+
     /// The time left counts what a mutant running past its SLOW mark has left of its limit: one
     /// that loops until it's timed out holds its worker that long.
     #[test]

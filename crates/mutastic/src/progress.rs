@@ -126,33 +126,6 @@ mod frames {
     use crate::report::Style;
     use crate::rust_edition::Rust;
 
-    /// Once the coverage pass's tests have all run, the check for tests that depend on their order
-    /// says so, and how many test binaries it's run, in the live line, a heartbeat and what's
-    /// running; the coverage pass's last workers aren't shown as if still at work.
-    #[test]
-    fn the_order_check_says_what_it_runs() {
-        let (counts, workers) = (counts(), working());
-        let phase = Phase::Coverage {
-            done: 302,
-            total: 302,
-            order: Some((1, 3)),
-        };
-        let view = view(&phase, &counts, &workers, 95);
-        let style = Style::default();
-        assert_eq!(
-            live(&view, 160, 0, style),
-            ["⠋ coverage  302 tests · running each test binary's tests in order, 1/3 · 1m35s"]
-        );
-        assert_eq!(
-            heartbeat_line(&view).unwrap(),
-            "coverage  [302/302 tests] · running each test binary's tests in order, 1/3 · 1m35s"
-        );
-        assert_eq!(
-            dump(&view, &[], style),
-            ["running   running each test binary's tests in order at 1m35s, 1/3"]
-        );
-    }
-
     fn counts() -> Counts {
         Counts {
             done: 2871,
