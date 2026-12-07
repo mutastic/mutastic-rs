@@ -184,21 +184,6 @@ mod tests {
     }
 
     #[test]
-    fn a_key_waiting_is_read() {
-        assert_eq!(key_from(&Fake(Some(u16::from(b't')))), Some(b't'));
-    }
-
-    #[test]
-    fn no_key_waiting_is_none_and_isnt_read() {
-        assert_eq!(key_from(&Fake(None)), None);
-    }
-
-    #[test]
-    fn a_key_past_a_byte_is_none() {
-        assert_eq!(key_from(&Fake(Some(0x0442))), None);
-    }
-
-    #[test]
     fn the_width_counts_both_edges() {
         let window = |left, right| SmallRect {
             left,
@@ -292,4 +277,10 @@ mod tests {
     fn the_ctrl_c_handler_is_added_and_taken_off() {
         crate::Guard::take();
     }
+
+    /// The tests that start a process or wait on the clock: the end-to-end tier. This file is
+    /// `sys`'s by `#[path]`, so its modules' files are beside it, under `tests/`, as `lib.rs`'s
+    /// are: this one's is under `windows/`.
+    #[path = "../windows/tests/e2e.rs"]
+    mod e2e;
 }

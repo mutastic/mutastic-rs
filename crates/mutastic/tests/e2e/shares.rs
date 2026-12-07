@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-mod common;
+use super::common;
 use common::schema;
 
 /// A copy of the pricing fixture this test process has to itself.

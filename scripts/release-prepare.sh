@@ -89,8 +89,9 @@ cargo update --quiet --workspace --offline
 sh scripts/changelog.sh release "$version"
 entries=$(git status --porcelain -- changes | wc -l | tr -d ' ')
 
-echo "release-prepare: the docs' kept outputs, with MUTASTIC_DOCS_WRITE=1 cargo test --test docs"
+echo "release-prepare: the docs' kept outputs, with MUTASTIC_DOCS_WRITE=1 cargo test --test docs and e2e::docs::"
 MUTASTIC_DOCS_WRITE=1 cargo test --quiet --locked --test docs
+MUTASTIC_DOCS_WRITE=1 cargo test --quiet --locked --test e2e -- e2e::docs::
 # The pages' own copies of a line that prints the version, which the docs test doesn't write.
 # shellcheck disable=SC2016 # $1 is perl's
 git ls-files 'docs/*.md' | xargs perl -pi -e \

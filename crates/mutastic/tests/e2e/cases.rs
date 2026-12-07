@@ -14,7 +14,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-mod common;
+use super::common;
 
 /// The fixture as it's checked in, in a copy this test process has to itself.
 fn copy(label: &str) -> PathBuf {

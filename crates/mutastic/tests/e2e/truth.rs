@@ -17,7 +17,7 @@ use std::time::Duration;
 use mutastic::compile::{self, Binary};
 use mutastic::{engine, sites, testrun, workspace};
 
-mod common;
+use super::common;
 
 /// What the probe printed, `-3: 2 0 …`, and whether it finished: a mutant can make a loop run
 /// until it overflows, or forever, and how far it gets before then depends on the build's speed.

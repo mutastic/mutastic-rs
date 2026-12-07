@@ -105,6 +105,10 @@ jobs:
       # The format, then clippy.
       - run: just lint
         if: needs.changes.outputs.code == 'true'
+      # Each test in its tier (`cargo xtask tiers`): no unit test starts a process, opens a
+      # connection or waits on the clock, and each end-to-end test does.
+      - run: just tiers
+        if: needs.changes.outputs.code == 'true'
       - run: just test
         if: needs.changes.outputs.code == 'true'
         env:

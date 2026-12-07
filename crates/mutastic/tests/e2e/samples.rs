@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-mod common;
+use super::common;
 use common::schema;
 
 /// A fixture to run as it's checked in, in a copy this test process has to itself.
@@ -1274,7 +1274,7 @@ fn a_full_run_writes_the_report_files() {
     );
     let report: Value = serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
     let schema: Value = serde_json::from_str(include_str!(
-        "schema/report/mutation-testing-report-schema.json"
+        "../schema/report/mutation-testing-report-schema.json"
     ))
     .unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
@@ -1333,7 +1333,7 @@ fn a_full_run_writes_the_report_files() {
 /// field under `mutastic` it doesn't name fails here. And what they say for the pricing fixture's
 /// miss: what its card, its agent entry and its event say.
 fn additions(report: &Value, dir: &str) {
-    let schema: Value = serde_json::from_str(include_str!("schema/report-v1.json")).unwrap();
+    let schema: Value = serde_json::from_str(include_str!("../schema/report-v1.json")).unwrap();
     let errors: Vec<String> = jsonschema::validator_for(&schema)
         .unwrap()
         .iter_errors(report)
@@ -4530,7 +4530,7 @@ fn the_sarif_report_is_a_result_for_each_miss_keyed_by_its_id() {
         &std::fs::read_to_string(package.join("target/mutastic/mutation.sarif")).unwrap(),
     )
     .unwrap();
-    let schema: Value = serde_json::from_str(include_str!("schema/sarif-2.1.0.json")).unwrap();
+    let schema: Value = serde_json::from_str(include_str!("../schema/sarif-2.1.0.json")).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
     let errors: Vec<String> = validator
         .iter_errors(&sarif)

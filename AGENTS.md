@@ -17,7 +17,9 @@ that publishes, and is Brian's alone.
 
 ```sh
 just setup        # once per clone: the commit message hook
-just check        # the format, every lint as an error, and the tests: unit tests, then
+just tiers        # each test in its tier: cargo xtask tiers (ARCHITECTURE.md, Tests)
+just test-unit    # the unit tier; just test-e2e, the end-to-end tier
+just check        # the format, every lint as an error, the tiers, and the tests: unit tests, then
                   # mutastic run on the fixtures
 just fmt          # format the code
 just lint         # the format and every lint, without the tests
@@ -107,7 +109,7 @@ Formatting is rustfmt's, with its defaults: that is the spec, not taste.
 - **Unsafe code is left alone by default.** A mutant that can cause undefined behaviour proves
   nothing either way. Mutating more of it is the user's choice, with `--unsafe`.
 - **A card says what its mutant does.** People and agents both act on a card's words, so a wrong
-  one costs an agent's tokens, or a wrong test, as well as trust. `tests/truth.rs` writes each
+  one costs an agent's tokens, or a wrong test, as well as trust. `tests/e2e/truth.rs` writes each
   card's claim into the source and checks it behaves as the mutant does, for every shape in
   `fixtures/truth`: a new shape an operator finds goes in that fixture. The docs test does the same
   for every missed mutant on `fixtures/operators`.

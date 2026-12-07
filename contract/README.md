@@ -1,6 +1,6 @@
 # The contract's pins
 
-`tests/contract.rs` holds this edition to the editions' contract, which lives in the Java
+`tests/e2e/contract.rs` holds this edition to the editions' contract, which lives in the Java
 repository. [`source.json`](source.json) says where: the repository and the file in it. The commit
 the check reads it at is the newest pin in [`pins/`](pins), the one furthest along that
 repository's main.
@@ -51,7 +51,7 @@ same slug. That changes your own file and no one else's.
 The pin logic isn't this repository's own: `scripts/pin-contract.sh` fetches the contract's
 tooling, `docs/scripts/contract.mjs` in the Java repository (`tool` in
 [`source.json`](source.json)), from its main and runs it here, so every edition pins the same way.
-It needs node. The newest pin is read in `tests/contract.rs` itself, as the check runs inside
+It needs node. The newest pin is read in `tests/contract/reading.rs`, as the check runs inside
 `cargo test`.
 
 ## What this edition claims

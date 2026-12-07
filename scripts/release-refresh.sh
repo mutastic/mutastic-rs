@@ -80,8 +80,9 @@ sh scripts/changelog.sh release "$version"
 
 # What release-prepare wrote from the tree, written again from the tree main changed.
 cargo update --quiet --workspace --offline
-echo "release-refresh: the docs' kept outputs, with MUTASTIC_DOCS_WRITE=1 cargo test --test docs"
+echo "release-refresh: the docs' kept outputs, with MUTASTIC_DOCS_WRITE=1 cargo test --test docs and e2e::docs::"
 MUTASTIC_DOCS_WRITE=1 cargo test --quiet --locked --test docs
+MUTASTIC_DOCS_WRITE=1 cargo test --quiet --locked --test e2e -- e2e::docs::
 # shellcheck disable=SC2016 # $1 is perl's
 git ls-files 'docs/*.md' | xargs perl -pi -e \
   's/^(mutastic|Rust edition) \d+\.\d+\.\d+(?=( · |, built in$|$))/$1 '"$version"'/'

@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-mod common;
+use super::common;
 
 fn mutastic(dir: &Path, args: &[&str]) -> (i32, String) {
     let output = common::mutastic_command()

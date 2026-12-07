@@ -335,7 +335,7 @@ its declarations.
 The two editions share a contract, not code: the operators' ids (`mutastic/boundary` means the same
 change in both), the cards' words, the score, and the `mutastic.events/v1` schema. A copy of the
 schema, pinned from the Java repository, is in `crates/mutastic/tests/schema/`, and the tests
-check the events mutastic prints against it, and `tests/contract.rs` that it's the copy the
+check the events mutastic prints against it, and `tests/e2e/contract.rs` that it's the copy the
 editions' contract names. Every event says `"edition": "rust"`. Where the editions differ,
 [docs/differences-from-java.md](docs/differences-from-java.md) says how.
 
@@ -344,14 +344,30 @@ editions' contract names. Every event says `"edition": "rust"`. Where the editio
 | Where | What it holds |
 |---|---|
 | `#[cfg(test)]` modules in `src/` | Unit tests, beside the code |
-| `tests/samples.rs` | `mutastic run` on the fixtures, through the binary, as a person runs it |
-| `tests/truth.rs` | A card says what its mutant does: each claim written into the source behaves as the mutant does |
-| `tests/properties.rs` | Property tests: two runs with one seed are the same run, a catch names its input, a named mutant's is shrunk, and the frameworks mutastic can't seed are noted |
-| `tests/shares.rs` | Two shares of the pricing fixture, put back together, are the whole run, in every format; shares that aren't one run's are refused |
+| `tests/e2e/samples.rs` | `mutastic run` on the fixtures, through the binary, as a person runs it |
+| `tests/e2e/truth.rs` | A card says what its mutant does: each claim written into the source behaves as the mutant does |
+| `tests/e2e/properties.rs` | Property tests: two runs with one seed are the same run, a catch names its input, a named mutant's is shrunk, and the frameworks mutastic can't seed are noted |
+| `tests/e2e/shares.rs` | Two shares of the pricing fixture, put back together, are the whole run, in every format; shares that aren't one run's are refused |
 | `tests/ids.rs` | Every mutant of every fixture, under every operator, held to `tests/ids/ids.tsv` |
-| `tests/contract.rs` | The editions' contract, pinned from the Java repository by the newest of `contract/pins`: the command line, help, error codes, the summary, the agent format, events and mutation.json, each as the contract says or a recorded difference |
+| `tests/e2e/contract.rs`, `tests/contract.rs` | The editions' contract, pinned from the Java repository by the newest of `contract/pins`: the command line, help, error codes, the summary, the agent format, events and mutation.json, each as the contract says or a recorded difference |
 | `tests/layers.rs` | Each module uses only its own layer and those below, as [Layers](#layers) has them |
-| `tests/docs.rs` | Every output block in the docs and the README is what mutastic prints; every link, command, id and Rust example in them is checked; every missed card on the operators fixture is true |
+| `tests/e2e/docs.rs`, `tests/docs.rs` | Every output block in the docs and the README is what mutastic prints; every link, command, id and Rust example in them is checked; every missed card on the operators fixture is true |
+
+Every test is in one of two tiers. A **unit** test starts no process (mutastic, cargo, git, a
+fixture's tests), opens no connection, never sleeps or waits on the clock, and writes only under a
+temporary directory or the build directory; it may read the fixtures. Every other test is an
+**end-to-end** test, and size decides, not intent: a test that calls a helper that starts a
+process is one. The end-to-end tests are `tests/e2e/main.rs`, whose modules are inside `mod e2e`,
+and, where a test needs a crate's private items, a `mod e2e` beside them, so each one's name has
+`e2e::` in it. `just test-unit` runs the unit tier (`cargo test -- --skip e2e::`) and `just
+test-e2e` the other; plain `cargo test` runs both, as mutation does. `cargo xtask tiers` (`xtask/`,
+`just tiers`, in `just check` and CI) reads every test and the functions it calls in the
+workspace's crates, and fails on a unit test that can reach a process, a connection, a sleep, a
+busy wait or a write into the sources, saying the way there, and on an end-to-end test that can't.
+A write inside an `if` that reads an environment variable is a bless mode's (`MUTASTIC_IDS_WRITE`),
+which no tier's recipe may set; an `#[ignore]`d test is in neither tier, so it says why, or an
+end-to-end test runs it again. Its rules and the closed list of exceptions, each with its reason,
+are in `xtask/src/tiers/rules.rs`.
 
 `fixtures/` holds the crates they run on, each a package of its own outside mutastic's workspace:
 `pricing` (the Java edition's sample, ported), `operators` (an example of each operator), `truth`
