@@ -601,6 +601,18 @@ fn a_module_a_macro_declares_is_mutated() {
     assert!(stdout.contains("Score  100.0%"), "{stdout}");
 }
 
+/// A test that runs `cargo build` itself, on a crate that depends on the package by path, builds
+/// mutastic's copy outside its wrapper, with the package's own lints: `unsafe_code = "forbid"` and
+/// `#![deny(warnings)]`. The copy holds no unsafe code there, and its rewrite trips no lint, so
+/// that test passes without a mutant, as it does under `cargo test`, and the run goes on.
+#[test]
+fn a_build_a_test_runs_itself_keeps_the_crates_own_lints() {
+    let dir = fixture("nested-build");
+    let (code, stdout) = mutastic(&["run", &dir]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(stdout.contains("Score  100.0%"), "{stdout}");
+}
+
 /// A test that calls what `main` calls, in the tests' own process, where a mutant makes it call
 /// `process::exit`. Status 2 fails `cargo test`, so the test that was running caught it, by the
 /// exit, not a crash; status 0 passes it, so it's no catch, and the tests after it decide. A loop

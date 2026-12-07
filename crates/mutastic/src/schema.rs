@@ -64,19 +64,28 @@ pub fn emit(
     probes: &BTreeSet<usize>,
 ) -> Emitted {
     let sites = nest(found, file, live);
-    let mut inserts: Vec<Insert> = found
-        .functions
-        .iter()
-        .enumerate()
-        .filter(|(index, function)| function.file == file && recorders.contains(index))
-        .filter(|(_, function)| !function.numbers.is_empty())
-        .map(|(_, function)| Insert {
+    let mut inserts: Vec<Insert> = quieted(found, file, live, recorders)
+        .map(|function| Insert {
             offset: function.body_open,
-            text: recorder(function),
+            text: QUIET.to_string(),
             mutant: None,
             probe: None,
         })
         .collect();
+    inserts.extend(
+        found
+            .functions
+            .iter()
+            .enumerate()
+            .filter(|(index, function)| function.file == file && recorders.contains(index))
+            .filter(|(_, function)| !function.numbers.is_empty())
+            .map(|(_, function)| Insert {
+                offset: function.body_open,
+                text: recorder(function),
+                mutant: None,
+                probe: None,
+            }),
+    );
     for (index, function) in found.functions.iter().enumerate() {
         if let (true, true, Some(callable)) = (
             function.file == file,
@@ -103,7 +112,8 @@ pub fn emit(
             }
         }
     }
-    // The recorder first, so it sees the values the function was called with.
+    // The lints quietened first, as an inner attribute leads the body, then the recorder, so it
+    // sees the values the function was called with. The sort keeps their order.
     inserts.sort_by_key(|insert| {
         (
             insert.offset,
@@ -136,6 +146,37 @@ pub fn emit(
         .collect();
     out.emitted.functions = functions;
     out.emitted
+}
+
+/// The lints the rewrite trips in code that had none: a guard's parentheses where the expression
+/// needed none, a mutant's comparison that can't be false (`len() >= 0`), a recorder's cast of a
+/// value already `i128`. mutastic's own builds cap every lint, but a build a test runs itself (a
+/// `cargo build` of a fixture that depends on the crate by path) compiles the copy with the
+/// project's lints, where `deny(warnings)` would fail it. Allowed in each function the rewrite
+/// touches, only these, so the project's other lints, and an `expect` of its own, hold as they did.
+const QUIET: &str = " #![allow(unused_parens, unused_comparisons, trivial_numeric_casts)]";
+
+/// The functions in `file` the rewrite touches: those holding a live mutant, and those with a
+/// recorder.
+fn quieted<'a>(
+    found: &'a Crate,
+    file: &'a Path,
+    live: &'a BTreeSet<usize>,
+    recorders: &'a BTreeSet<usize>,
+) -> impl Iterator<Item = &'a Function> {
+    let holding: BTreeSet<usize> = live
+        .iter()
+        .map(|&mutant| found.mutants[mutant].function)
+        .collect();
+    found
+        .functions
+        .iter()
+        .enumerate()
+        .filter(move |(_, function)| function.file == file)
+        .filter(move |(index, function)| {
+            holding.contains(index) || (recorders.contains(index) && !function.numbers.is_empty())
+        })
+        .map(|(_, function)| function)
 }
 
 /// `crate::__mutastic::seen(3, &[("total", total as i128)]);`
@@ -329,7 +370,10 @@ impl Emitter<'_> {
 /// The switch is read once, before `main`, where the platform runs initialisers (Linux, the BSDs,
 /// macOS): reading the environment allocates, and done there it can never happen inside code that
 /// must not allocate or take a lock. Elsewhere, or if the linker drops the initialiser, the first
-/// read does it, as `at` still checks.
+/// read does it, as `at` still checks. The initialiser's `link_section` is unsafe code, so it's
+/// there only in mutastic's own builds of the copy, under the `cfg` the wrapper passes
+/// ([`crate::wrapper::EAGER`]): a build a test runs itself keeps the project's
+/// `forbid(unsafe_code)`.
 pub fn runtime(sites: usize, edition: &str) -> String {
     // Edition 2024 wants `link_section` marked unsafe; earlier editions, and older compilers,
     // don't take the marked form.
@@ -342,6 +386,7 @@ pub fn runtime(sites: usize, edition: &str) -> String {
     };
     let apple = section("__DATA,__mod_init_func");
     let elf = section(".init_array");
+    let eager = crate::wrapper::EAGER;
     format!(
         r#"
 
@@ -416,7 +461,7 @@ pub(crate) mod __mutastic {{
         active
     }}
 
-    #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "macos", target_os = "ios"))]
+    #[cfg(all({eager}, any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "macos", target_os = "ios")))]
     #[used]
     #[cfg_attr(any(target_os = "macos", target_os = "ios"), {apple})]
     #[cfg_attr(not(any(target_os = "macos", target_os = "ios")), {elf})]
@@ -575,6 +620,10 @@ mod tests {
     static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
     fn crate_of(source: &str) -> Crate {
+        crate_with(source, sites::DEFAULTS)
+    }
+
+    fn crate_with(source: &str, operators: &[&str]) -> Crate {
         let dir = std::env::temp_dir().join(format!(
             "mutastic-schema-{}-{}",
             std::process::id(),
@@ -582,7 +631,7 @@ mod tests {
         ));
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(dir.join("src/lib.rs"), source).unwrap();
-        let found = sites::find(&dir, "s", &[PathBuf::from("src/lib.rs")], sites::DEFAULTS);
+        let found = sites::find(&dir, "s", &[PathBuf::from("src/lib.rs")], operators);
         std::fs::remove_dir_all(&dir).ok();
         found
     }
@@ -602,7 +651,7 @@ mod tests {
         );
         assert_eq!(
             emitted.text,
-            "pub fn f(a: u32, b: u32) {\n    if (match crate::__mutastic::at(1) { 1 => { (a + 1) <= (b) } \
+            "pub fn f(a: u32, b: u32) { #![allow(unused_parens, unused_comparisons, trivial_numeric_casts)]\n    if (match crate::__mutastic::at(1) { 1 => { (a + 1) <= (b) } \
              2 => { true } 3 => { false } \
              _ => { (match crate::__mutastic::at(4) { 4 => { (a) - (1) } _ => { a + 1 } }) < b } }) { g() }\n}\n"
         );
@@ -610,6 +659,34 @@ mod tests {
         let (arm, mutant) = &emitted.arms[0];
         assert_eq!(&emitted.text[arm.clone()], "(a + 1) <= (b)");
         assert_eq!(*mutant, 0);
+    }
+
+    /// A nested build compiles the copy with the project's own lints: only a function the rewrite
+    /// touches has them quietened, here one whose whole body is the site.
+    #[test]
+    fn the_lints_are_quietened_only_where_the_rewrite_touches() {
+        let source = "pub fn f(a: u32) -> u32 { a + 1 }\npub fn g() -> u32 { h() }\n";
+        let found = crate_with(source, sites::EXTENDED);
+        let g = &found.functions[1];
+        let bodies: BTreeSet<usize> = (0..found.mutants.len())
+            .filter(|&index| found.mutants[index].site.end == g.range.end)
+            .collect();
+        assert!(!bodies.is_empty(), "{:?}", found.mutants);
+        let emitted = emit(
+            &found,
+            Path::new("src/lib.rs"),
+            source,
+            &bodies,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        let (f, g) = emitted.text.split_once('\n').unwrap();
+        assert_eq!(f, "pub fn f(a: u32) -> u32 { a + 1 }");
+        // Inside the body's original arm, where an inner attribute may lead a block.
+        assert!(
+            g.ends_with(&format!("_ => {{ {{{QUIET} h() }} }} }} }}\n")),
+            "{g}"
+        );
     }
 
     #[test]
@@ -641,7 +718,7 @@ mod tests {
         );
         assert_eq!(
             emitted.text,
-            "pub fn f(a: u32, s: &str) -> u32 { crate::__mutastic::seen(1, &[(\"a\", a as i128)]);\n    a + 1\n}"
+            "pub fn f(a: u32, s: &str) -> u32 { #![allow(unused_parens, unused_comparisons, trivial_numeric_casts)] crate::__mutastic::seen(1, &[(\"a\", a as i128)]);\n    a + 1\n}"
         );
         assert_eq!(emitted.functions[0].0, 0..emitted.text.len());
     }
