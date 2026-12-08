@@ -131,3 +131,38 @@ fn a_renamed_or_deleted_source_is_gone_from_the_copy() {
     assert!(!gone, "a deleted source is gone");
     assert!(lock, "the copy's Cargo.lock stays");
 }
+
+/// A Swift package's `.build` stays out of the copy, as Swift refuses a build that has moved;
+/// a `.build` that isn't beside a `Package.swift` is copied like any other directory.
+#[test]
+fn a_swift_package_s_build_is_left_out_of_the_copy() {
+    let root = std::env::temp_dir().join(format!("mutastic-swift-build-{}", std::process::id()));
+    std::fs::remove_dir_all(&root).ok();
+    let write = |path: &str, text: &str| {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write(
+        "Cargo.toml",
+        "[package]\nname = \"swiftbuild\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    );
+    write("src/lib.rs", "");
+    write("pkg/Package.swift", "// swift-tools-version:5.9\n");
+    write("pkg/.build/x", "built at the workspace's path\n");
+    write("other/.build/y", "not Swift's\n");
+
+    let project = read_alone(&root, &root);
+    sync(&project, &Overrides::new()).unwrap();
+    let copy = project.copy_dir();
+    let has = |path: &str| copy.join(path).exists();
+    let (package, swift_build, other_build) = (
+        has("pkg/Package.swift"),
+        has("pkg/.build"),
+        has("other/.build/y"),
+    );
+    std::fs::remove_dir_all(&root).ok();
+    assert!(package, "the Swift package itself is copied");
+    assert!(!swift_build, "the Swift package's build is left out");
+    assert!(other_build, "a .build beside no Package.swift is copied");
+}
