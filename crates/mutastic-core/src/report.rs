@@ -25,6 +25,7 @@ pub mod files;
 pub mod github;
 pub mod next;
 mod only_failing;
+pub mod operator_page;
 pub mod sarif;
 
 #[cfg(test)]

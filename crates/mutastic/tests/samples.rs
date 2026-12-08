@@ -4624,8 +4624,18 @@ fn the_sarif_report_is_a_result_for_each_miss_keyed_by_its_id() {
     assert_eq!(missed["partialFingerprints"]["mutasticId/v1"], "mb2f8ae57");
     assert!(missed.get("fixes").is_none());
     assert_eq!(
-        missed["message"]["text"],
-        "no test checks discount() at total == 100"
+        missed["message"],
+        serde_json::json!({ "text": "no test checks discount() at total == 100" }),
+        "plain, with no markdown for Warnings NG to show unrendered"
+    );
+    assert_eq!(
+        rule["shortDescription"]["text"],
+        "< becomes <=, >= becomes >, and the other way round."
+    );
+    assert_eq!(
+        rule["help"]["text"],
+        "How to write the test that catches it: \
+         https://docs.mutastic.io/rust/operators/conditions/#boundary"
     );
     let location = &missed["locations"][0]["physicalLocation"];
     assert_eq!(location["artifactLocation"]["uri"], "shop/src/lib.rs");
