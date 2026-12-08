@@ -8,7 +8,7 @@ newest come first.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
-## 1.5.1 (2026-12-07)
+## 1.5.1 (2026-12-08)
 
 ### Card changes
 
@@ -167,6 +167,11 @@ until the next release gathers it here.
   Warnings NG took before its text, and a rule's short description has none either. A rule's help
   was its full description again; it is now the link to the operator's section in the docs, on how
   to write the test that catches it (#322, #323).
+- **A workspace with a Swift package in it builds in the copy.** mutastic copied a SwiftPM
+  package's `.build` directory into its copy of the workspace, and Swift's module cache, which
+  holds the absolute paths it was built at, refused the copy's, so the baseline failed until the
+  `.build` directories were deleted. A `.build` beside a `Package.swift` is now left out of the
+  copy, and Swift builds there afresh; any other `.build` is still copied.
 
 ### Internal
 
