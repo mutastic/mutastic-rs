@@ -8,6 +8,215 @@ newest come first.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
+## 1.5.1 (2026-12-07)
+
+### Card changes
+
+- **A boundary card's fix names an input only where the compared side is one.** It said `test
+  read() with digits.len() = 9` of an expression, and named locals the same way, as if a test
+  could pass them. It now names an input only when the side is a parameter, or a field reached from
+  one, that the function neither assigns nor shadows, and the other side a constant; anywhere else
+  it says the comparison: `add a test of read() where digits.len() equals 9, and assert the
+  result`. The contract's decision 78.
+- **A mutant only failing tests reached gets a card that says so.** When every test that reached
+  a mutant fails on its own, with no mutant in, the run leaves those tests out and the mutant ends
+  up not covered, with nothing said but `rendered: null`. It stays not covered, with its own reason,
+  `covered only by a test that fails without the mutant`, in `statusReason` and `mutation.json`;
+  the event names the tests as `coveredOnlyBy`; and it has a card in the human and agent formats,
+  `explain` and the event's `rendered`: the test fails even without the mutant, so nothing could
+  catch the change; make it pass on its own, or leave it out under `exclude-tests:` with its reason
+  (an agent proposes it), then run the mutant again (mutastic decision 80).
+
+### Additions
+
+- **`mutastic baseline --from-shards=DIR`.** A baseline is taken, or with `--prune` pruned, from a run
+  split into shares, from the results they kept, running no mutant, so a package whose run is
+  longer than a CI job can take one in CI (mutastic decision 73).
+- **mutastic installs with Cargo: `cargo binstall cargo-mutastic` or `cargo install
+  cargo-mutastic --locked`.** Each release is on crates.io as `cargo-mutastic`, the name Cargo
+  subcommands go by, and installs `mutastic` and `cargo mutastic`. `cargo binstall` takes the
+  release's build for your machine, as `taiki-e/install-action` does in GitHub Actions with `tool:
+  cargo-mutastic`; `cargo install` builds it, on Rust 1.91 or later. The `mutastic` crate only
+  points there: its `mutastic` prints how to install `cargo-mutastic` and exits 2. The installers
+  stay, for everyone else. See `docs/install.md`.
+- **A coding agent's harness gets the agent format.** With no `--format` or `MUTASTIC_FORMAT`,
+  the format is `agent` when a variable an agent's harness sets is there (`CLAUDECODE`,
+  `CLAUDE_CODE`, `AI_AGENT`, `GEMINI_CLI`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`, `OPENCODE`,
+  `CURSOR_AGENT`, `COPILOT_AGENT`, `COPILOT_CLI`, `AUGMENT_AGENT` or `JUNIE_DATA`), as with
+  `MUTASTIC_AGENT=1`; `MUTASTIC_AGENT=0` says no agent runs it (mutastic decision 75).
+- **`mutastic init --agents`.** It prints notes on using mutastic for a coding agent's
+  always-loaded instructions, from the version you run, and `--write` adds them to the project's
+  `AGENTS.md`, or `--write=CLAUDE.md` to Claude Code's, replacing an older version's where there is
+  one ([init](docs/reference/commands.md#init), mutastic decision 76).
+- **A run hints at what to run next, with real values, only where it applies.** The fixed `Next:`
+  line of commands to fill in is gone. Instead, a `hint:` line offers `mutastic explain <id> <dir>`
+  after a run with one miss, `mutastic next <dir>` with two or more, and after a run of every
+  mutant that took two minutes or more, `mutastic run --since=<ref> <dir>` with how many of the
+  run's mutants your branch's or your uncommitted changes hold; a progress note names it before a
+  long run too. `next` carries the run's `--since` and `--operators` as typed, and that `run` its
+  `--operators`, so they're of the mutants it made. The agent format ends with the same `hint:` lines, and
+  `run-finished` has them as `hints`. `MUTASTIC_HINTS=0` turns them off (mutastic decision 74).
+- **Help starts with what to run.** `mutastic` with no arguments shows a start-here screen, the
+  few commands to begin with and what each is for, not the whole reference, and `--help` opens with
+  the same `Start here:` section. `--since`'s help says it's the fast way while you work, and
+  `run --help` shows `mutastic run --since=HEAD` (mutastic decision 77).
+- **The docs show Jenkins too.** One run across CI jobs has a declarative `Jenkinsfile` that runs
+  the shares side by side with `matrix` and `stash` and puts them together
+  (`docs/concepts/how-a-run-works.md`), and Code scanning reads `mutation.sarif` with Jenkins'
+  Warnings NG plugin (`docs/reference/reports.md`), against the target branch's build that
+  `discoverGitReferenceBuild()` finds, so a pull request's new issues are its own (#324).
+
+### Changes
+
+- **`--fail-on-new` keeps a `--threshold` given with it.** With both, the run passes only when no
+  miss is new and the score reaches the threshold, and a failure names which didn't hold
+  (mutastic decision 72). `--fail-on-new` alone sets the threshold aside as before.
+
+### Fixes
+
+- **A Swift project with no Swift edition to run is told why, not that it isn't released.** With
+  none installed and no release found to fetch, offline say, `mutastic` said the Swift edition
+  "isn't released yet: it's planned for 1.5", after 1.5.0 had released it. It now says none is
+  installed and none could be found to fetch, to check the connection or set
+  `MUTASTIC_SWIFT_RELEASES` to a mirror, and how to run one built from its source. The errors page
+  and One command, two editions say the Swift edition is released.
+- **The `NotReached` status is read and counted.** The Java edition now calls a mutant whose
+  covering tests all passed without running it `NotReached` (decision 71), out of the score. This
+  edition doesn't detect it yet, but reads it back, counts it in the summary and `run-finished`'s
+  `notReached`, leaves it out of the score, and writes it to `mutation.json` as `Ignored`.
+- **`mutastic.yaml` reads a folded value.** `reason: >-` with the reason on the lines under it, as
+  YAML folds them, stopped with "a test to leave out is `- test: <name>`, then `reason: …`", so a
+  long reason had to sit on one line past the width. A folded value (`>` or `>-`) now reads as one
+  line, as in the Java edition; a literal `|` is refused, saying to fold it.
+- **A test that checks what proptastic shrank a failure to no longer catches every mutant.** A
+  mutant's run set `PROPTASTIC_SHRINK=false`, but the false-catch guard's run of the unmutated code
+  didn't, so a test that catches a property's failure and checks the smallest counterexample, as
+  proptastic's own tests do, failed on every mutant it reached and passed on its own: each was
+  counted as caught. proptastic now shrinks in every run, and a card names the input it shrank
+  to in a full run too.
+- **The progress line says how far the checking phase has got.** It said `checking` and
+  nothing more while each catching test ran again on the unmutated code and, once one turned out to
+  fail on its own, every mutant it reached ran again: hours on a large project, with no sign the
+  run was alive. Each is now a step of its own, named and counted, as is running again what a
+  likely flaky test reached; and the line's count of missed mutants is the run's, not the step's
+  total.
+- **A test that checks what proptest shrank a failure to no longer catches every mutant.** A
+  mutant's run set `PROPTEST_MAX_SHRINK_ITERS=0`, but the false-catch guard's run of the unmutated
+  code didn't, so a test that catches a property's failure and checks the smallest failing input
+  failed on every mutant it reached and passed on its own: each was counted as caught. Every
+  framework now shrinks as you have it in every run, as proptastic already did, and a card names
+  the input it shrank to in a full run too, not the first that failed. A caught mutant's tests take
+  as long as your shrinking does.
+- **A test sees the `CARGO_PKG_*` variables `cargo test` gives it.** mutastic runs each test binary
+  itself, and set only `CARGO_MANIFEST_DIR`, so a test that read `CARGO_PKG_NAME` or
+  `CARGO_PKG_VERSION` at run time, as proptastic does to name a property, found it unset. Each test
+  binary now has the package's `CARGO_PKG_*` and `CARGO_MANIFEST_PATH`, as cargo sets them.
+- **The time left counts each test run's start-up.** It scaled the time so far by the covering
+  tests' own time still to run, so where a run's start-up outweighs its tests, as an Xcode
+  project's `xcodebuild` does for tests of milliseconds, it began in the days and rose before it
+  fell: about 6,750 minutes, then 12,000, for a run of an hour. Each mutant now costs its tests'
+  time and a start-up for each test run, measured from the mutants finished so far.
+- **A run with sccache as the rustc wrapper builds.** sccache refuses every compile while Cargo's
+  incremental compilation is on, which mutastic turned on for its build, so with sccache as
+  `RUSTC_WRAPPER` or `build.rustc-wrapper` every run failed before it built anything. mutastic now
+  builds without it when sccache is the wrapper, and says so in a note at the end of the run;
+  `MUTASTIC_INCREMENTAL` set still decides. See `docs/troubleshooting.md`.
+- **A run under `cargo llvm-cov show-env` leaves no coverage profiles behind.** mutastic passed the
+  environment on, so its copy was built through cargo-llvm-cov's wrapper with
+  `-C instrument-coverage`, and every test process it started wrote a profile to
+  `LLVM_PROFILE_FILE`: 645 of them, 12 MB, in the user's `target/` on one crate. mutastic records
+  what tests reach on its own, so its builds and test runs now leave the instrumentation out; the
+  coverage report is the same as before.
+- **A suggested test no longer pins a clock's answer.** A function whose answer is mostly the
+  same, as one reading the clock's nanoseconds can be, could pass the probe's check as fixed, and
+  the card suggested a test that failed with no mutant in. The input a suggestion is for is now
+  probed again on its own, as the code is and with the mutant in, and the suggestion is kept only
+  when both say the same again (#312).
+- **A test that builds a crate depending on yours, with `cargo` itself, passes under mutastic.**
+  Such a build compiles mutastic's copy of your crate outside its wrapper, with your own lints: the
+  copy's initialiser, unsafe code, failed `forbid(unsafe_code)`, and its rewrite's parentheses
+  failed `deny(warnings)`, so the test failed without any mutant and the run stopped. The
+  initialiser is now only in mutastic's own builds, and each function the rewrite touches allows
+  the lints it trips. See `docs/concepts/how-a-run-works.md`.
+- **Progress names the check for tests that depend on their order.** After the coverage pass, each
+  test binary's tests run together, one at a time, with no mutant in. On a slow suite that took
+  minutes, while the progress line stood at the pass's last count, as if the run had hung. The line
+  now says `running each test binary's tests in order` and counts the binaries, and the coverage
+  line's time counts the check.
+- **The installer finishes in a container, where `SHELL` isn't set.** A `docker run`, or a Docker
+  agent in CI, sets no `SHELL`, and the installer stopped with exit 2 once mutastic was installed,
+  as it read `SHELL` to choose the line that puts `~/.local/bin` on the PATH. It now gives the line
+  for any shell. With no `HOME` either, as under `env -i`, it says to set it, or `MUTASTIC_HOME` and
+  `MUTASTIC_BIN_DIR`, rather than stopping at it.
+- **An edition that can't start exits 2, saying why, not 1.** `mutastic` handed a Swift or Java
+  project to its edition, and one that couldn't start, such as the Swift edition on a Linux with an
+  older glibc than it was built for, ended the run with the loader's 1: the status of a score below
+  the threshold, so CI read a broken install as a low score. The Swift edition is now run once with
+  `--version` first, and a Java edition just fetched likewise; one that can't start stops the run
+  with exit 2 and what the system said, and a Java edition that can't isn't kept.
+- **Your proptastic settings no longer change how mutants are judged.** Every test process
+  inherited proptastic's settings from the shell or CI that ran mutastic: a nightly profile drew
+  ten times the tries, catching mutants a plain run missed and slowing every run, and a budget, a
+  looser certainty or shrinking off could miss mutants a plain run caught. The coverage run, the
+  baseline and each mutant's run now use proptastic's `local` profile with its own tries and
+  certainty, no budget, shrinking on, and `PROPTASTIC_REDRAWS=0`, since the check of which values
+  mattered only adds to a failure's report.
+- **SARIF reads as plain text, and a rule's help no longer repeats it.** Jenkins' Warnings NG showed
+  a result's message and a rule's descriptions with their Markdown backticks, and GitHub showed the
+  descriptions' backticks too. Each `text` is now plain: a result's message has no `markdown`, which
+  Warnings NG took before its text, and a rule's short description has none either. A rule's help
+  was its full description again; it is now the link to the operator's section in the docs, on how
+  to write the test that catches it (#322, #323).
+
+### Internal
+
+- **The command line is the family's, in `crates/tastic-cli`.** The commands' declarations, help,
+  close names, the errors' shape and which edition reads a directory moved out of the core, with
+  no tool's words in them, for proptastic's CLI to share. The kit and the terminal crate are
+  renamed `tastic-output` and `tastic-terminal`. mutastic prints and takes exactly what it did.
+- **The terminal kit can catch Ctrl-C for another tool.** `tastic_terminal::catch_interrupts` lets
+  a tool stop itself on the first Ctrl-C or kill and say what it found, a second ending it at once,
+  and `tab_progress_for` reads the tool's own variable in place of `MUTASTIC_TERM_PROGRESS`.
+  proptastic's `fuzz` uses both; mutastic's behaviour is unchanged.
+- **Every snippet in the docs fits 80 columns, as the docs site checks.** Commands go on over
+  lines with ` \`, which the docs test reads as one; the fixtures the pages quote are wrapped to
+  match, and the rules files' explanations are shorter. A line that can't break, the schema's
+  address, a test as mutastic writes it, a pinned action, keeps a `<!-- wide: … -->` marker.
+- **The tests run each fixture's copy in its own `target`.** Under a `CARGO_TARGET_DIR`, as a
+  developer's own or the one a run of mutastic on itself sets, every copy built into that one
+  directory and shared mutastic's lock and run record there. Two tests on copies of `unreached` ran
+  side by side, each waited for the other's lock and printed so, and both failed. The tests now run
+  mutastic with no `CARGO_TARGET_DIR` of theirs, through `common::mutastic_command`.
+- **The contract test checks its `provenance` field.** It must be there and be a sha256.
+- **A `fixtures/transfers` fixture, its ids kept.** One function and the tests that catch every
+  mutant of it; `tests/ids.rs` holds its ids in `ids.tsv`.
+- **The release publishes to crates.io.** Once the GitHub release is published, the approved
+  publish job publishes `tastic-output`, `tastic-terminal`, `tastic-cli`, `mutastic-core`,
+  `cargo-mutastic` (`crates/mutastic`, its library still `mutastic`) and the `mutastic` pointer
+  (`pointer/`), skipping any version crates.io has, with `CARGO_REGISTRY_TOKEN` from the `release`
+  environment (`.github/secrets.yml`) until trusted publishing. CI's `crates` job packages them on
+  every pull request; `release-verify.yml` installs each release with cargo-binstall. The
+  operators' pages are copied into the crate, held to `docs/operators/` by
+  `tests/operator_pages.rs`. See RELEASING.md's crates.io.
+- **CI runs the proptastic test against the library itself.** A `proptastic` job checks out
+  proptastic-rs at a pinned commit and runs `the_library_itself_is_seeded_and_read_the_same` on
+  its crate (`just proptastic DIR`), which had only ever skipped. The test now also holds the
+  person's seed, colour and shrinking, the stacked report and a refused seed to the library. The
+  stand-in in `fixtures/proptastic/surface` names no draws, as the library doesn't: a closure's
+  parameter names can't be read at run time, so a counterexample is the value alone, `[0]`.
+- **The hints, the harness's variables, `init --agents`'s notes and the start-here recipes are the
+  core's.** `mutastic-core` has `hints`, `harness` and `init`, and `cli::help::START_HERE`, which
+  an edition names as its `Declaring`'s `START_HERE`; the family's help shows a `Start here:`
+  section, and a start-here screen with no arguments, for a tool that names one. The events
+  schema's copy is the one with `run-finished`'s `hints`.
+- **The workspace tests pass under a shared `CARGO_TARGET_DIR`.** Two of them wrote their copies
+  to one directory there, side by side, and one removed the other's files.
+- **The namesake test passes in any fixture slot.** It wanted the copy's directory to be the first
+  slot's, `samples-namesake`, and failed when another process held it.
+- **The corpus check of the agent format reads the hints after the fence.** The agent format ends
+  with its `hint:` lines, after the fence, as decision 74 says, and the check wanted the fence on
+  the last line, so every crate with a miss failed it.
+
 ## 1.5.0 (2026-12-02)
 
 ### Card changes
