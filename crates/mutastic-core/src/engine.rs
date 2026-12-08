@@ -591,7 +591,6 @@ fn run_from<E: Running>(
     if whole && !tests.is_empty() && !with_mutants.is_empty() && recorded_nothing {
         return Err(edition.nothing_covered(project, tests.len(), with_mutants.len()));
     }
-    let coverage_took = coverage_started.elapsed();
     let toolchain = edition.toolchain();
     let order: Vec<usize> = selected.iter().copied().collect();
     // No more workers than mutants, as the Java edition starts them: `--only` on one is one; and
@@ -604,8 +603,17 @@ fn run_from<E: Running>(
     let limits = limits_for(edition, workers, options, &reach);
     // The tests that fail run one at a time with no mutant in: a mutant's failure by one counts only
     // if it fails alone with the mutant too (decision 40).
-    let suspects =
-        crate::order::suspects(edition, &built.artifacts, &cwd, (&tests, &reach), &limits);
+    let ordering = |done, total| progress(Progress::Ordering { done, total });
+    let suspects = crate::order::suspects(
+        (edition, E::ONE_AT_A_TIME),
+        &built.artifacts,
+        &cwd,
+        (&tests, &reach),
+        &limits,
+        &ordering,
+    );
+    // The check is the coverage pass's last step, so its time is the pass's, as the person waited.
+    let coverage_took = coverage_started.elapsed();
     let notes: Vec<String> = shared_note
         .iter()
         .cloned()
@@ -725,6 +733,7 @@ fn run_from<E: Running>(
         &runs,
         &|mutant| found.mutants[mutant].id.clone(),
     );
+    crate::guard::covered_only_by_failing(&mut results, &guarded);
     let mut flaky = flaky;
     flaky.extend(guarded.failing_alone.iter().filter_map(|failing| {
         let index = tests.iter().position(|test| &test.display == failing)?;
@@ -1027,6 +1036,7 @@ fn skipped(index: usize, reason: String) -> MutantResult {
         inputs: BTreeMap::new(),
         suggestion: None,
         by_assertion: false,
+        covered_only_by: Vec::new(),
     }
 }
 

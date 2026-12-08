@@ -53,9 +53,13 @@ freshness checks keep the next run's build short.
 mutastic builds the copy with your own `cargo` and `rustc`, stable or not, from Rust 1.79 on: the
 code it adds to your crate uses inline `const` blocks, which came then. Flags reach
 only your crate, through `RUSTC_WORKSPACE_WRAPPER`, never `RUSTFLAGS`, so your own rustflags still
-apply and no dependency is built again. The one flag added caps lints, so a `#![deny(warnings)]`
-in your crate doesn't fail a build on code it was never meant to judge. The build uses a profile
-of mutastic's own: see [Profiles](profiles.md).
+apply and no dependency is built again. The flags added cap lints, so a `#![deny(warnings)]`
+in your crate doesn't fail a build on code it was never meant to judge, and set a `cfg` under which
+the copy reads which mutant is live before `main`. A build your tests run themselves, such as a
+`cargo build` of a fixture crate that depends on yours by path, compiles the copy without them,
+under your own lints: there the added code holds no unsafe code and trips no warning, so
+`forbid(unsafe_code)` and `deny(warnings)` pass as they do under `cargo test`. The build uses a
+profile of mutastic's own: see [Profiles](profiles.md).
 
 ## A mutant that doesn't compile is rolled back
 

@@ -34,6 +34,15 @@ pub fn is_teen(age: i32) -> bool {
     age >= 13 && age <= 19
 }
 
+/// The postage on a parcel of `grams`: one stamp to 500 grams, two above.
+pub fn stamps(grams: i32) -> i32 {
+    if grams > 500 {
+        2
+    } else {
+        1
+    }
+}
+
 #[cfg(test)]
 mod props {
     use super::*;
@@ -57,6 +66,14 @@ mod props {
     fn adults_are_eighteen_or_over() {
         for_all(integers::<i32>().at_least(0).at_most(120))
             .check(|age| assert_eq!(is_adult(age), age >= 18));
+    }
+
+    /// Only a parcel of 500 grams tells `>` from `>=`: a run's 100 tries from `0x0` never draw
+    /// it, a nightly run's 1,000 do.
+    #[test]
+    fn a_second_stamp_is_over_500_grams() {
+        for_all(integers::<i32>().at_least(0).at_most(1000))
+            .check(|grams| assert_eq!(stamps(grams), if grams > 500 { 2 } else { 1 }));
     }
 
     /// A test of what proptastic shrinks a failure to, as proptastic's own tests are: the

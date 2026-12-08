@@ -601,6 +601,18 @@ fn a_module_a_macro_declares_is_mutated() {
     assert!(stdout.contains("Score  100.0%"), "{stdout}");
 }
 
+/// A test that runs `cargo build` itself, on a crate that depends on the package by path, builds
+/// mutastic's copy outside its wrapper, with the package's own lints: `unsafe_code = "forbid"` and
+/// `#![deny(warnings)]`. The copy holds no unsafe code there, and its rewrite trips no lint, so
+/// that test passes without a mutant, as it does under `cargo test`, and the run goes on.
+#[test]
+fn a_build_a_test_runs_itself_keeps_the_crates_own_lints() {
+    let dir = fixture("nested-build");
+    let (code, stdout) = mutastic(&["run", &dir]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(stdout.contains("Score  100.0%"), "{stdout}");
+}
+
 /// A test that calls what `main` calls, in the tests' own process, where a mutant makes it call
 /// `process::exit`. Status 2 fails `cargo test`, so the test that was running caught it, by the
 /// exit, not a crash; status 0 passes it, so it's no catch, and the tests after it decide. A loop
@@ -3757,6 +3769,8 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     // `fee()`'s `*` becoming `/`: caught only by the broken test, and missed by the one that only
     // checks the fee isn't negative.
     let fee_mutant = "m2d2460c0";
+    // `total()`'s `return Ok(0)` becoming `Ok(1)`: only the broken test reaches it.
+    let uncovered = "m23076e4f";
 
     let (code, agent) = mutastic_in(&dir, &["run", "--format=agent", "--report=none"]);
     assert_eq!(code, 3, "{agent}");
@@ -3779,10 +3793,23 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
         )),
         "{agent}"
     );
-    assert!(
-        agent.contains("no test reaches these lines, or only a flaky one does"),
+    // What only the broken test reached is not covered for a reason of its own, with a card that
+    // says so: tests do reach it, so "no test reaches these lines" would send a reader to write one.
+    let card = format!(
+        "not covered {uncovered}: covered only by a test that fails without the mutant\n   at src/lib.rs:36\n   - return Ok(0);\n   + return Ok(1);\n   operator: mutastic/return-value\n   covered by: {broken}; it fails even without the mutant, so nothing could catch the change\n   fix: make {broken} pass on its own, with no mutant in, or propose leaving it out under `exclude-tests:` in mutastic.yaml with its reason, for the person to decide; then run the mutant again\n   done when: {broken} passes on its own, with no mutant in, and the mutant is caught or listed as missed\n   reproduce: mutastic run --only={uncovered} .\n"
+    );
+    assert!(agent.contains(&format!("\n5. {card}")), "{agent}");
+    assert_eq!(
+        agent
+            .matches(": covered only by a test that fails without the mutant\n")
+            .count(),
+        6,
         "{agent}"
     );
+    assert!(!agent.contains("no test reaches these lines"), "{agent}");
+    let reproduce = format!("run --only={uncovered} .");
+    let words: Vec<String> = reproduce.split(' ').map(str::to_string).collect();
+    assert_eq!(mutastic::cli::check(&words), Ok(()), "{reproduce}");
 
     // What the cards claim, checked against the run itself: the test did catch the mutant first,
     // the mutant then ran again without it, and the other covering test missed it.
@@ -3810,6 +3837,21 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     );
     assert_eq!(revised["falseCatchBy"], broken, "{revised}");
     assert!(revised.get("caughtBy").is_none(), "{revised}");
+    let only_failing = found
+        .iter()
+        .find(|e| e["reason"] == "mutant-revised" && e["id"] == uncovered)
+        .unwrap_or_else(|| panic!("no mutant-revised for {uncovered}: {jsonl}"));
+    assert_eq!(only_failing["status"], "NoCoverage", "{only_failing}");
+    assert_eq!(
+        only_failing["statusReason"], "covered only by a test that fails without the mutant",
+        "{only_failing}"
+    );
+    assert_eq!(only_failing["rendered"], card, "{only_failing}");
+    assert_eq!(
+        only_failing["coveredOnlyBy"],
+        serde_json::json!([broken]),
+        "{only_failing}"
+    );
     // Every mutant the broken test reached was sent again, and no last result rests on it.
     let revisions = found.iter().filter(|e| e["reason"] == "mutant-revised");
     assert_eq!(revisions.clone().count(), 15, "{jsonl}");
@@ -3845,6 +3887,31 @@ fn a_false_catch_is_found_and_the_mutants_it_reached_run_again() {
     assert!(
         full.contains("[FAIL] A test that caught mutants fails on its own, with no mutant in, so its catches don't count: see the flaky tests above."),
         "{full}"
+    );
+    assert!(
+        full.contains(&format!(
+            "\n Not covered (only tests that fail without the mutant reach these)\n\n [○ NOT COVERED] covered only by a test that fails without the mutant · {uncovered}\n"
+        )),
+        "{full}"
+    );
+    assert!(
+        full.contains(&format!(
+            "    = note: {broken} fails even without the mutant, so nothing could catch the change\n    = help: make {broken} pass on its own, with no mutant in, or leave it out under exclude-tests: in mutastic.yaml with its reason; then run the mutant again\n\n    reproduce  mutastic run --only={uncovered} .\n"
+        )),
+        "{full}"
+    );
+    let (code, explained) = mutastic_in(&dir, &["explain", uncovered]);
+    assert_eq!(code, 0, "{explained}");
+    assert!(
+        explained
+            .contains(" [○ NOT COVERED] covered only by a test that fails without the mutant\n"),
+        "{explained}"
+    );
+    assert!(
+        explained.contains(&format!(
+            "    = help: make {broken} pass on its own, with no mutant in, or leave it out under exclude-tests: in mutastic.yaml with its reason; then run the mutant again\n"
+        )),
+        "{explained}"
     );
 
     // `verify` checks its catches too: a mutant only a broken test caught isn't proved caught.
@@ -5638,6 +5705,52 @@ fn a_piped_run_is_never_quiet_for_longer_than_its_heartbeat() {
     }
 }
 
+/// After the coverage pass, each test binary's tests run together, in order, to find those that
+/// depend on it: with two tests of three seconds, that's six seconds the heartbeat names, not the
+/// pass's count standing still, and the coverage line's time counts it.
+#[test]
+fn the_order_check_after_the_coverage_pass_says_so() {
+    let dir = copy_of("sleepy", "order-check");
+    let lib = dir.join("src/lib.rs");
+    let source = std::fs::read_to_string(&lib).unwrap();
+    let twice = source.replace(
+        "    #[test]\n    fn doubles_slowly() {",
+        "    #[test]\n    fn doubles_again_slowly() {\n        \
+         std::thread::sleep(std::time::Duration::from_secs(3));\n        \
+         assert_eq!(super::double(4), 8);\n    }\n\n    #[test]\n    fn doubles_slowly() {",
+    );
+    assert_ne!(twice, source);
+    std::fs::write(&lib, twice).unwrap();
+    let output = common::mutastic_command()
+        .args(["run", &dir.display().to_string(), "--report=none"])
+        .env("MUTASTIC_PROGRESS", "counter")
+        .env("MUTASTIC_HEARTBEAT", "1")
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = said.lines().collect();
+    let checking = lines
+        .iter()
+        .position(|line| {
+            line.starts_with(
+                "coverage  [2/2 tests] · running each test binary's tests in order, 0/1 · ",
+            )
+        })
+        .unwrap_or_else(|| panic!("{said}"));
+    let covered = lines
+        .iter()
+        .position(|line| line.starts_with("coverage  2 tests on "))
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(checking < covered, "{said}");
+    let took = regex::Regex::new(r" in (?<seconds>\d+)\.\ds · ").unwrap();
+    let seconds: u64 = took
+        .captures(lines[covered])
+        .and_then(|found| found["seconds"].parse().ok())
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(seconds >= 6, "{said}");
+}
+
 /// `kill -USR1` asks a run what's running, piped as on a terminal: here, during the coverage
 /// pass's three-second test, which test it is and how long it's run.
 #[cfg(unix)]
@@ -6017,7 +6130,8 @@ fn a_cfg_the_build_doesnt_have_is_quoted_inside_the_fence() {
 /// A package with a name from crates.io that its own dev-dependency pulls from there, as itoa's
 /// and serde_json's do: `-p itoa` is ambiguous to Cargo, which then builds nothing. mutastic names
 /// the package by its spec, `path+file://…#itoa@0.1.0`, so the run goes through, and so does the
-/// command it shows for a test to run alone.
+/// command it shows for a test to run alone. The copy's directory is whichever slot was free,
+/// `samples-namesake` or `samples-namesake-1`, so the spec may name either.
 #[test]
 fn a_package_named_as_its_dependency_is_still_built() {
     let dir = copy_of("namesake", "namesake");
@@ -6039,7 +6153,7 @@ fn a_package_named_as_its_dependency_is_still_built() {
     let (code, red) = mutastic_in(&dir, &["run", "."]);
     assert_eq!(code, 3, "{red}");
     let spec = regex::Regex::new(
-        r"cargo test -p (?<quote>\x22?)path\+file://[^ ]*namesake#itoa@0\.1\.0(?<again>\x22?) --lib -- --exact tests::as_many_digits_as_itoa_writes",
+        r"cargo test -p (?<quote>\x22?)path\+file://[^ ]*namesake(?<slot>-\d+)?#itoa@0\.1\.0(?<again>\x22?) --lib -- --exact tests::as_many_digits_as_itoa_writes",
     )
     .unwrap();
     assert!(spec.is_match(&red), "{red}");
@@ -7132,17 +7246,42 @@ fn a_run_hints_what_to_run_next_where_it_applies() {
         .collect();
     assert!(errors.is_empty(), "{finished}\n{}", errors.join("\n"));
 
+    // `next` carries the run's `--operators` as typed, so it walks the misses this run made.
     let (stronger, _) = mutastic_with(
         &["run", &dir, "--operators=stronger", "--format=concise"],
         &[],
     );
+    let why = "the 8 missed mutants one at a time, the one most worth a test first";
     assert!(
         stronger.contains(&format!(
-            "\n hint: mutastic next {dir}   (the 8 missed mutants one at a time, the one most worth \
-             a test first)\n"
+            "\n hint: mutastic next --operators=stronger {dir}   ({why})\n"
         )),
         "{stronger}"
     );
+    let (agent, _) = mutastic_with(
+        &["run", &dir, "--operators=stronger", "--format=agent"],
+        &[],
+    );
+    assert!(
+        agent.contains(&format!(
+            "\nhint: `mutastic next --operators=stronger --format=agent {dir}` ({why})\n"
+        )),
+        "{agent}"
+    );
+    let (jsonl, _) = mutastic_with(
+        &["run", &dir, "--operators", "stronger", "--format=jsonl"],
+        &[],
+    );
+    assert_eq!(
+        events(&jsonl).pop().unwrap()["hints"],
+        serde_json::json!([{
+            "command": format!("mutastic next --operators=stronger {dir}"),
+            "why": why,
+        }])
+    );
+    let next = format!("next --operators=stronger {dir}");
+    let words: Vec<String> = next.split(' ').map(str::to_string).collect();
+    assert_eq!(mutastic::cli::check(&words), Ok(()), "{next}");
 
     let off = [("MUTASTIC_HINTS", "0")];
     let (concise, _) = mutastic_with(&["run", &dir, "--format=concise"], &off);

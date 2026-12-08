@@ -135,12 +135,15 @@ windows_path() {
 }
 
 # The person's home: on Windows, Windows' own, where mutastic keeps its Java edition too (Cygwin's
-# HOME is a folder of its own).
+# HOME is a folder of its own). A bare container may set no HOME, nor SHELL: every variable the
+# environment may leave out is read with a default, as `set -u` stops at one that isn't set.
 user_home() {
   if windows && [ -n "${USERPROFILE:-}" ]; then
     cygpath -u "$USERPROFILE"
-  else
+  elif [ -n "${HOME:-}" ]; then
     printf '%s\n' "$HOME"
+  else
+    fail "HOME isn't set: set it, or MUTASTIC_HOME and MUTASTIC_BIN_DIR, to say where mutastic goes"
   fi
 }
 
@@ -155,7 +158,7 @@ main() {
     archive="$name.zip" exe=.exe
   else
     need tar
-    bin=${MUTASTIC_BIN_DIR:-$HOME/.local/bin}
+    bin=${MUTASTIC_BIN_DIR:-$(user_home)/.local/bin}
     archive="$name.tar.gz" exe=
   fi
 
@@ -186,7 +189,7 @@ main() {
 
   say "installed $VERSION: $bin/mutastic"
   say "in a Maven or Gradle project, it fetches its Java edition the first time, which runs on JDK 25"
-  case ":$PATH:" in
+  case ":${PATH:-}:" in
     *":$bin:"*) say "next, in a Cargo, Maven or Gradle project: mutastic run" ;;
     *)
       say "$bin isn't on your PATH: add it, then open a new terminal"
@@ -201,9 +204,11 @@ main() {
 }
 
 # The line that puts `bin` on the PATH, for the shell the person uses: zsh, as macOS starts with,
-# reads ~/.zshrc; bash ~/.bashrc; fish has its own command.
+# reads ~/.zshrc; bash ~/.bashrc; fish has its own command. With no SHELL, as in a container, the
+# line for any shell.
 path_line() {
-  case "${SHELL##*/}" in
+  shell=${SHELL:-}
+  case "${shell##*/}" in
     zsh) printf "  echo 'export PATH=\"%s:\$PATH\"' >> ~/.zshrc\n" "$1" ;;
     bash) printf "  echo 'export PATH=\"%s:\$PATH\"' >> ~/.bashrc\n" "$1" ;;
     fish) printf '  fish_add_path %s\n' "$1" ;;

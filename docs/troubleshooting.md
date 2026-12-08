@@ -449,9 +449,9 @@ and the test it suggests tries small numbers first.
 which input it failed on, ``caught by props::reverses_twice with `xs = [0]` ``, and the
 `mutant-finished` event has it as `caughtInput`, as does `mutation.json`. mutastic reads it from
 proptest's `minimal failing input:`, quickcheck's `Arguments: (…)` and bolero's `Input:`; arbtest
-prints only a seed, so its catches name none. Every framework shrinks as you have it, in every run:
-a test can check what a failure shrank to, and with shrinking off such a test would fail whatever
-the code does, so mutastic never turns it off. The input is the one your shrinking leaves, the
+prints only a seed, so its catches name none. Every framework shrinks in every run: a test can
+check what a failure shrank to, and with shrinking off such a test would fail whatever the code
+does, so mutastic never turns it off, and turns proptastic's on. The input is the one your shrinking leaves, the
 smallest proptest finds unless you set `PROPTEST_MAX_SHRINK_ITERS`, cut to 300 characters, in a
 run of every mutant and with `run --only`, `verify` or `explain` alike.
 
@@ -462,8 +462,12 @@ wraps it, and gives every test process `PROPTASTIC_SEED`, the run's seed as prop
 `0x0`, unless you've set it: yours, `0x` and hex digits, is passed on as it is, and one proptastic
 can't read fails the tests with proptastic's own error. `PROPTASTIC_EVENTS`, `PROPTASTIC_REPLAY`
 and `PROPTASTIC_CORPUS` are off for every test process, so nothing is written to your tree and two
-runs of the same code draw the same inputs, and `PROPTASTIC_COLOR=never` keeps its report plain. It
-shrinks as you have it. The card's input comes from the counterexample line
+runs of the same code draw the same inputs, and `PROPTASTIC_COLOR=never` keeps its report plain.
+Every test process runs proptastic's `local` profile, whatever your shell or CI sets, so a nightly
+profile, a budget or a looser certainty doesn't change which mutants are caught:
+`PROPTASTIC_PROFILE=local`, with `PROPTASTIC_TRIES`, `PROPTASTIC_BUDGET` and `PROPTASTIC_CERTAINTY`
+blank, which proptastic reads as unset, and `PROPTASTIC_SHRINK=true`. `PROPTASTIC_REDRAWS=0` skips
+the check of which values mattered, which only adds to a failure's report. The card's input comes from the counterexample line
 under proptastic's header for that test, or, when the value is wide, the stacked lines below it,
 joined onto one.
 

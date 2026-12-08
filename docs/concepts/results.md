@@ -83,7 +83,8 @@ table is written:
   package's `Cargo.lock`, depended on directly or through a crate that wraps it, and gives every
   test process `PROPTASTIC_SEED`, the run's seed as proptastic reads seeds, `0x0`, unless you set
   your own. proptastic's events, saved failures, corpus and colour are off, so a run writes none of
-  your files; it shrinks as you have it, in every run, so a test that checks what a failure shrank
+  your files; its search is the `local` profile's whatever your shell or CI sets, and it shrinks in
+every run, so a test that checks what a failure shrank
   to judges the code, and the card names the counterexample from proptastic's report, its stacked
   form too: the value alone, ``with `[0, 0]` ``, as a closure's draws have no names.
 
@@ -271,6 +272,17 @@ Its catches don't count. It's left out, as a flaky test is, and each mutant it r
 without it: the other tests that reach the mutant decide whether it's caught or missed, and if none
 does, it's not covered. The mutant keeps its id, and its card says which test's catch didn't count
 (`… failed against it, but fails on its own with no mutant in too: that catch doesn't count`).
+
+A mutant no other test reaches is not covered, but not for want of a test: its reason, in the
+events' `statusReason` and in `mutation.json`, is `covered only by a test that fails without the
+mutant`, and it gets a card of its own, under `Not covered (only tests that fail without the mutant
+reach these)`, rather than a place in the list of lines no test reaches. The card names the test,
+says it fails even without the mutant, so nothing could catch the change, and what to do: make the
+test pass on its own, or leave it out under `exclude-tests:` with its reason, then run the mutant
+again with the `mutastic run --only` it gives. It's done when the test passes on its own and the
+mutant is caught or listed as missed. The agent format's card says to propose leaving the test out,
+for you to decide. In `--format=jsonl`, the `mutant-revised` event's `rendered` is the card, and
+its `coveredOnlyBy` names the tests.
 
 The run doesn't pass while such a test is there, whatever the score, and exits with status 3, as
 for a test that fails with no mutant in. `verify` and `gate check` check their catches the same

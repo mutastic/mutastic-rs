@@ -9,6 +9,10 @@ use crate::amounts::count;
 use crate::report::Style;
 pub use tastic_output::progress::{fit, width};
 
+/// The coverage pass's last step: each test binary's tests run together, one at a time in
+/// declaration order, with no mutant in, to find the tests that depend on their order.
+pub const ORDER: &str = "running each test binary's tests in order";
+
 /// What the run is doing now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -22,8 +26,13 @@ pub enum Phase {
         units: usize,
         last: String,
     },
-    /// The coverage pass: tests run so far, of how many.
-    Coverage { done: usize, total: usize },
+    /// The coverage pass: tests run so far, of how many; then, once they've all run, the check
+    /// for tests that depend on their order, with the test binaries it's run so far, of how many.
+    Coverage {
+        done: usize,
+        total: usize,
+        order: Option<(usize, usize)>,
+    },
     /// The mutants, counted in [`Counts`].
     Mutants,
     /// After the mutants: `doing`, `done` of `total`, or both 0 when it isn't counted.
@@ -201,7 +210,16 @@ fn status(view: &View, columns: usize, frame: usize, style: Style) -> Option<Str
         Phase::Coverage { total: 0, .. } => {
             format!("{}listing the tests · {clock}", lead("coverage"))
         }
-        Phase::Coverage { done, total } => {
+        Phase::Coverage {
+            total,
+            order: Some((done, binaries)),
+            ..
+        } => format!(
+            "{}{} · {ORDER}, {done}/{binaries} · {clock}",
+            lead("coverage"),
+            count(*total, "test")
+        ),
+        Phase::Coverage { done, total, .. } => {
             let said = format!("  {done}/{total} tests · {clock}");
             let room = columns.saturating_sub(12 + said.chars().count());
             let fraction = *done as f64 / *total as f64;
@@ -270,7 +288,11 @@ pub fn live(view: &View, columns: usize, frame: usize, style: Style) -> Vec<Stri
         }
         return lines;
     }
-    if !matches!(view.phase, Phase::Coverage { .. } | Phase::Mutants) || view.workers.is_empty() {
+    let running = matches!(
+        view.phase,
+        Phase::Coverage { order: None, .. } | Phase::Mutants
+    );
+    if !running || view.workers.is_empty() {
         return lines;
     }
     let shown = if columns >= 100 { 8 } else { 4 };
@@ -330,7 +352,15 @@ pub fn heartbeat_line(view: &View) -> Option<String> {
         Phase::Coverage { total: 0, .. } => {
             format!("{}listing the tests · {clock}", word("coverage"))
         }
-        Phase::Coverage { done, total } => {
+        Phase::Coverage {
+            total,
+            order: Some((done, binaries)),
+            ..
+        } => format!(
+            "{}[{total}/{total} tests] · {ORDER}, {done}/{binaries} · {clock}",
+            word("coverage")
+        ),
+        Phase::Coverage { done, total, .. } => {
             format!("{}[{done}/{total} tests] · {clock}", word("coverage"))
         }
         Phase::Mutants => {
@@ -389,7 +419,11 @@ pub fn dump(view: &View, held: &[Option<Held>], style: Style) -> Vec<String> {
             )),
             paint(style, DIM, &format!("          last: \"{last}\"")),
         ],
-        Phase::Coverage { done, total } => {
+        Phase::Coverage {
+            order: Some((done, binaries)),
+            ..
+        } => vec![heading(format!("{ORDER} at {at}, {done}/{binaries}"))],
+        Phase::Coverage { done, total, .. } => {
             let mut lines = vec![heading(format!(
                 "{} at {at} · {done} of {total} done",
                 count(view.workers.iter().flatten().count(), "test")
