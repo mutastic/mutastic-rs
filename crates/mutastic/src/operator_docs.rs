@@ -21,6 +21,7 @@ use crate::sites::{
 };
 
 pub use mutastic_core::report::first_sentence;
+use mutastic_core::report::operator_page;
 
 /// The page under `operators/` that has `operator`'s section, for each of mutastic's own.
 fn family(operator: &str) -> Option<&'static str> {
@@ -63,9 +64,10 @@ pub fn url(operator: &str) -> Option<String> {
 }
 
 /// Each family's page, as the binary was built with it: `docs/operators/<family>.md`, from the
-/// crate's own copy, as a published crate can't reach the docs (`tests/operator_pages.rs`).
-fn page(family: &str) -> Option<&'static str> {
-    Some(match family {
+/// crate's own copy, as a published crate can't reach the docs (`tests/operator_pages.rs`); none
+/// for a family there isn't, which has no section to read.
+fn page(family: &str) -> &'static str {
+    match family {
         "conditions" => include_str!("../operators/conditions.md"),
         "arithmetic" => include_str!("../operators/arithmetic.md"),
         "returns" => include_str!("../operators/returns.md"),
@@ -75,8 +77,8 @@ fn page(family: &str) -> Option<&'static str> {
         "iterators" => include_str!("../operators/iterators.md"),
         "options" => include_str!("../operators/options.md"),
         "control" => include_str!("../operators/control.md"),
-        _ => return None,
-    })
+        _ => "",
+    }
 }
 
 /// What one of mutastic's own operators changes and when a test misses it, as its section in the
@@ -84,21 +86,7 @@ fn page(family: &str) -> Option<&'static str> {
 /// the other way round. … never notice." `explain`, SARIF's rules and the docs say the same.
 /// `None` for a rules file's operator, whose explanation is its own.
 pub fn explanation(operator: &str) -> Option<String> {
-    let text = page(family(operator)?)?;
-    let opening = format!("`{operator}`, ");
-    let mut lines = text.lines().skip_while(|line| !line.starts_with(&opening));
-    let paragraph: Vec<&str> = lines
-        .by_ref()
-        .take_while(|line| !line.trim().is_empty())
-        .map(str::trim)
-        .collect();
-    let paragraph = paragraph.join(" ");
-    let (_, rest) = paragraph.split_once(". ")?;
-    // A paragraph that opens a table of what becomes what ends as a sentence here.
-    Some(match rest.strip_suffix(':') {
-        Some(before) => format!("{before}."),
-        None => rest.to_string(),
-    })
+    operator_page::explanation(page(family(operator)?), operator)
 }
 
 #[cfg(test)]

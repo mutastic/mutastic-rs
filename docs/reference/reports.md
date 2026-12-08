@@ -163,8 +163,11 @@ discount() at total == 100`. Caught and skipped mutants aren't results. Each ope
 result is a rule, whose `helpUri` is the operator's section in the docs, by the pattern both
 editions use, `https://docs.mutastic.io/<edition>/operators/<family>/#<id>`:
 `https://docs.mutastic.io/rust/operators/conditions/#boundary`, the same link a mutant's event
-carries as `docs` and `explain` prints. A rules file's operator has no section there, so its rule
-has no `helpUri` and says what the operator does in the file's own words.
+carries as `docs` and `explain` prints. Its description says what the operator does, and its help
+links that section, on how to write the test that catches it. A rules file's operator has no
+section there, so its rule has no help or `helpUri` and says what the operator does in the file's
+own words. Each message and description is plain text, as code scanning and Jenkins show it; a
+`markdown` beside the full description and the help marks their code and link.
 
 A result carries the mutant's id in `partialFingerprints` (`mutasticId/v1`), and the id stays the
 same when code above it moves, so an alert follows its mutant from one run to the next instead of
@@ -194,8 +197,10 @@ what's missed:
 ```
 
 On Jenkins, the Warnings NG plugin reads it into the build's page, an issue on its line for each
-mutant missed or reached by no test, and counts which are new since the build before and which
-were fixed. In a declarative `Jenkinsfile`, after a run with `--report=json --report=html
+mutant missed or reached by no test, and counts which are new and which were fixed since a
+reference build. The Git Forensics plugin's `discoverGitReferenceBuild()` makes that the target
+branch's build at the commit the change starts from, so a pull request's new issues are the ones it
+added. In a declarative `Jenkinsfile`, after a run with `--report=json --report=html
 --report=sarif`:
 
 ```groovy
@@ -203,6 +208,7 @@ were fixed. In a declarative `Jenkinsfile`, after a run with `--report=json --re
     always {
       archiveArtifacts artifacts: 'target/mutastic/mutation.*',
         allowEmptyArchive: true
+      discoverGitReferenceBuild()
       recordIssues enabledForFailure: true,
         tools: [sarif(pattern: 'target/mutastic/mutation.sarif')]
     }
