@@ -1,0 +1,3 @@
+# `cargo xtask <task>`: the repository's own tasks, in xtask/, built and run as any crate here is.
+[alias]
+xtask = "run --locked --quiet --package xtask --"

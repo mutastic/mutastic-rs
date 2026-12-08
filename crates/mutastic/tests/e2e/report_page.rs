@@ -14,7 +14,7 @@ use serde_json::Value;
 #[test]
 fn the_pin_is_the_page_mutastic_built_at_its_commit() {
     let pin: Value = serde_json::from_str(include_str!(
-        "../../mutastic-core/src/report/page/report-page.json"
+        "../../../mutastic-core/src/report/page/report-page.json"
     ))
     .unwrap();
     let commit = pin["commit"].as_str().unwrap();

@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-mod common;
+use super::common;
 
 /// `reversed` returning `Vec::new()`: every list but the empty one fails.
 const EMPTY: &str = "ma076681c";

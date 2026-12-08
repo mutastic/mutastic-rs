@@ -112,7 +112,7 @@ The release commit's pull request, then the tag, then the summary to read, one a
      ([contract/README.md](contract/README.md)); `release-check` fails until it's run.
 2. **The release commit,** `chore(release): version X.Y.Z`, in a pull request: the version in
    `Cargo.toml` (and `Cargo.lock`), the changelog's section for it, and the docs' kept outputs
-   that print the version, written again with `MUTASTIC_DOCS_WRITE=1 cargo test --test docs`.
+   that print the version, written again with `just docs-output`.
    Each entry since the last release is a file in `changes/`
    ([changes/README.md](changes/README.md)), so pull requests don't conflict over `CHANGELOG.md`.
    Read them as one section, then gather them into `CHANGELOG.md` as `## X.Y.Z (YYYY-MM-DD)`,

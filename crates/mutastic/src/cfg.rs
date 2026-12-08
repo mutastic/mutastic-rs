@@ -472,13 +472,6 @@ mod tests {
     }
 
     #[test]
-    fn this_machine_is_asked() {
-        let here = Cfg::here(BTreeSet::new());
-        assert_eq!(here.holds("all(unix, windows)"), Truth::No);
-        assert_eq!(here.holds("any(unix, windows)"), Truth::Yes);
-    }
-
-    #[test]
     fn the_builds_own_cfgs_leave_out_every_name_it_doesnt_have() {
         let cfg = Cfg::built(&format!("{MAC}from_build\nfeature=\"std\"\n"));
         for (predicate, truth) in [
@@ -568,4 +561,7 @@ mod tests {
         assert_eq!(on, ["alloc", "default", "regex", "std"]);
         assert!(default_features(&serde_json::json!({ "simd": [] })).is_empty());
     }
+
+    /// The tests that start a process or wait on the clock: the end-to-end tier.
+    mod e2e;
 }

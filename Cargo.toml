@@ -6,6 +6,7 @@ members = [
     "crates/tastic-cli",
     "crates/mutastic-core",
     "crates/mutastic-rs",
+    "xtask",
 ]
 # `pointer/` is the `mutastic` crate on crates.io, a workspace of its own: its `mutastic` binary
 # would collide with the real one in this workspace's `target/`.

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pins the editions' contract for one pull request: writes contract/pins/<slug>.json, naming a
 # commit of the Java repository, its committer date and its position on main.
-# tests/contract.rs reads the contract at the newest pin, the one furthest along main, so pull
+# tests/e2e/contract.rs reads the contract at the newest pin, the one furthest along main, so pull
 # requests each add a file and none edits another's. contract/README.md says how it works.
 #
 #   scripts/pin-contract.sh <slug> [<commit or branch>]   # mutastic main when not given

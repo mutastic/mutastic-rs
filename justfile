@@ -55,9 +55,35 @@ clippy:
 test *args:
     cargo test --locked "$@"
 
-# Everything a pull request needs to pass: the format, the lints and the tests
+# Runs the unit tier, every test but the end-to-end tier's, or those of it the arguments pick:
+# just test-unit -p mutastic-core
 [group('check')]
-check: lint test
+[script('bash')]
+test-unit *args:
+    set -euo pipefail
+    mapfile -t names < <(cargo xtask tiers --skips)
+    skips=()
+    for name in "${names[@]}"; do skips+=(--skip "$name"); done
+    cargo test --locked --workspace "$@" -- --skip e2e:: "${skips[@]}"
+
+# Runs the end-to-end tier: tests/e2e and each `mod e2e`, the tests that run mutastic, cargo or
+# git, or wait on the clock
+[group('check')]
+[script('bash')]
+test-e2e *args:
+    set -euo pipefail
+    mapfile -t names < <(cargo xtask tiers --skips)
+    cargo test --locked --workspace "$@" -- e2e:: "${names[@]}"
+
+# Checks each test is in its tier: no unit test starts a process, opens a connection, waits on the
+# clock or writes into the sources, and each end-to-end test does (xtask/src/tiers.rs)
+[group('check')]
+tiers:
+    cargo xtask tiers
+
+# Everything a pull request needs to pass: the format, the lints, the tiers and the tests
+[group('check')]
+check: lint tiers test
 
 # (MUTASTIC_DOCS_COVERAGE makes the coverage page's test fail without cargo-llvm-cov, not skip.)
 
@@ -65,7 +91,7 @@ check: lint test
 [env('MUTASTIC_DOCS_COVERAGE', '1')]
 [env('MUTASTIC_GITHUB', 'off')]
 [group('check')]
-ci: lint && msrv audit
+ci: lint tiers && msrv audit
     cargo test --locked
 
 # Builds on the oldest toolchain rust-version in Cargo.toml names
@@ -103,6 +129,7 @@ sanitize TOOL *args:
 [group('contract')]
 contract:
     cargo test --locked --test contract
+    cargo test --locked --test e2e -- e2e::contract::
 
 # Pins the contract at a mutastic commit or branch, main by default, for this pull request
 [group('contract')]
@@ -119,6 +146,7 @@ pin-report-page COMMIT:
 [group('docs')]
 docs-output:
     cargo test --locked --test docs --test operator_pages
+    cargo test --locked --test e2e -- e2e::docs::
 
 # Writes the kept ids again, after a new operator or shape: lines are only added
 [env('MUTASTIC_IDS_WRITE', '1')]
@@ -203,7 +231,7 @@ self-terminal:
 # commit: just proptastic ../proptastic-rs/crates/proptastic
 [group('ci')]
 proptastic DIR:
-    MUTASTIC_PROPTASTIC="$(cd "$1" && pwd)" cargo test --locked -p cargo-mutastic --test proptastic the_library_itself
+    MUTASTIC_PROPTASTIC="$(cd "$1" && pwd)" cargo test --locked -p cargo-mutastic --test e2e e2e::proptastic::the_library_itself
 
 # Runs a crate of corpus/corpus.yaml as the nightly does, in CI; here, only a file:// fixture's entry
 [group('ci')]

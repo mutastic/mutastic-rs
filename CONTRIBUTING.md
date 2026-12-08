@@ -40,7 +40,9 @@ Useful along the way:
 
 ```sh
 just fmt                       # format the code
-just test --test docs          # one integration test file
+just test --test docs          # one test file
+just test-unit                 # the unit tier: no process, connection or wait on the clock
+just test-e2e                  # the end-to-end tier: tests/e2e and each mod e2e
 just test --lib sites          # the unit tests in one module
 just run                       # mutastic, built from here, on fixtures/pricing
 just run explain mb2f8ae57     # a command, then its arguments; the fixture is added
@@ -80,7 +82,7 @@ unless another is named.
     fixture's mutants to the list in `crates/mutastic/tests/ids/ids.tsv`.
   - A catch it can't trust (a crash near unsafe code, a crash in std's own checks) doesn't count as
     caught.
-  - A card says what its mutant does: `tests/truth.rs` and the docs test check it by running the
+  - A card says what its mutant does: `tests/e2e/truth.rs` and the docs test check it by running the
     mutants.
 - **Tests:** a change in behaviour comes with a test that fails without it.
 - **Docs:** user-facing changes update the pages in `docs/` (see [docs/README.md](docs/README.md)).
@@ -108,7 +110,7 @@ reason), `dated` (with an `until`) or `pending` (with an issue).
 [Keeping the editions level](https://github.com/mutastic/mutastic/blob/main/CONTRIBUTING.md#keeping-the-editions-level)
 in the Java repository says how it works.
 
-- **The check** is `tests/contract.rs`. It runs the built binary on a copy of `fixtures/pricing`,
+- **The check** is `tests/e2e/contract.rs`. It runs the built binary on a copy of `fixtures/pricing`,
   reads `docs/commands.json`, and fails on any difference the contract doesn't record for `rust`,
   and on a recorded one that has gone ("now matches").
 - **The pin.** The check reads the contract at a commit of the Java repository, fetched once into
@@ -122,7 +124,7 @@ in the Java repository says how it works.
   runs the check.
 - **The weekly drift job** (`.github/workflows/contract-drift.yml`) runs the check against mutastic
   main, and fails visibly when the two have moved apart.
-- **A new edition** built on this one (Swift) starts from `tests/contract.rs` and its own port of
+- **A new edition** built on this one (Swift) starts from `tests/e2e/contract.rs` and its own port of
   the pricing fixture, adds itself to the contract's `editions`, and records each failure as a
   difference.
 

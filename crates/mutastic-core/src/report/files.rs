@@ -540,7 +540,7 @@ mod tests {
     use super::*;
 
     /// The vendored page is the one `page/report-page.json` pins, byte for byte, and holds its slot
-    /// once. `tests/report_page.rs` checks the pin against mutastic's own checksum at that commit.
+    /// once. `tests/e2e/report_page.rs` checks the pin against mutastic's own checksum at that commit.
     #[test]
     fn the_page_is_the_pinned_one() {
         use sha2::{Digest, Sha256};

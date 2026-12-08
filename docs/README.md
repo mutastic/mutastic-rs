@@ -83,7 +83,7 @@ page stands alone and links to the others by relative path.
 
 Every block of output on these pages is what mutastic printed on one of the repository's
 fixtures, kept in [`output/`](output/). `cargo test` runs each command again and fails while
-mutastic prints anything else; `MUTASTIC_DOCS_WRITE=1 cargo test --test docs` writes the copies
+mutastic prints anything else; `just docs-output` (`MUTASTIC_DOCS_WRITE=1`) writes the copies
 again after a change to what it prints. Every Rust example is a fixture's own code, quoted word for
 word from a file the tests build, or code a page adds: the getting-started page's test, which the
 same test adds and runs; the test-first pages' cycles, which it writes step by step in a repository

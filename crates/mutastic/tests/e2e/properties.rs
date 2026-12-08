@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-mod common;
+use super::common;
 
 /// `is_adult`'s `>=` made `>`: only an age of 18 catches it.
 const AT_18: &str = "mcd6c982a";
