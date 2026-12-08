@@ -83,7 +83,8 @@ table is written:
   package's `Cargo.lock`, depended on directly or through a crate that wraps it, and gives every
   test process `PROPTASTIC_SEED`, the run's seed as proptastic reads seeds, `0x0`, unless you set
   your own. proptastic's events, saved failures, corpus and colour are off, so a run writes none of
-  your files; it shrinks as you have it, in every run, so a test that checks what a failure shrank
+  your files; its search is the `local` profile's whatever your shell or CI sets, and it shrinks in
+every run, so a test that checks what a failure shrank
   to judges the code, and the card names the counterexample from proptastic's report, its stacked
   form too: the value alone, ``with `[0, 0]` ``, as a closure's draws have no names.
 

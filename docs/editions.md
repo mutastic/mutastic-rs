@@ -86,7 +86,9 @@ export MUTASTIC_JAVA_HOME=/path/to/jdk-25
 It keeps each release of the Java edition in `~/.mutastic/mutastic-<version>`, as the Java
 edition's own installer does, so a release installed that way is used as it is. A download is
 checked against its release's `SHA256SUMS` before it's kept, and one that doesn't match, or a
-release with no `SHA256SUMS`, is refused.
+release with no `SHA256SUMS`, is refused. A release fetched is run once with `--version` before
+it's used: one that can't start stops with [`java-edition`](reference/errors.md#java-edition) and
+exit 2, saying what it said, and isn't kept.
 
 Without a version asked for, mutastic uses the newest Java edition of its own major and minor
 version. From 1.0.0 the two editions release each minor version together, and either may ship a
@@ -121,7 +123,10 @@ machine, `mutastic-swift-<version>-<os>-<arch>.tar.gz`, from GitHub's releases o
 `mutastic/mutastic-swift` (`MUTASTIC_SWIFT_RELEASES` for a mirror, serving `releases.atom` beside
 them), checked against its `SHA256SUMS` and kept in `~/.mutastic/swift-<version>/`, with its site
 finder beside it. It's handed the command exactly as it was typed, without `--edition`, as the Java
-edition is, and its output and exit status are the command's.
+edition is, and its output and exit status are the command's. It's run once with `--version` first:
+one that can't start, built for a newer glibc than this machine's say, stops with
+[`swift-edition`](reference/errors.md#swift-edition) and exit 2, with what the system said, not with
+the 1 a score below the threshold ends with.
 
 With none installed and no release found to fetch, offline say, `mutastic` stops with
 [`swift-edition`](reference/errors.md#swift-edition), and says so, rather than look for a Cargo

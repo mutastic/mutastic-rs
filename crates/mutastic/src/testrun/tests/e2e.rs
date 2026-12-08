@@ -161,3 +161,45 @@ fn side_by_side_the_tests_running_follow_from_the_results() {
     std::thread::sleep(limit * 3 / 2);
     assert!(!past(&mut running, "\nrunning 2 tests\n"));
 }
+
+/// Every test process runs proptastic's `local` profile on its own tries and certainty, with
+/// no time budget, shrinking on and no check of which values mattered, however the person's
+/// shell or CI sets them, and after the package's own variables: the search that judges a
+/// mutant is the same in every run.
+#[test]
+fn every_test_process_runs_proptastics_local_profile() {
+    let theirs = [
+        ("PROPTASTIC_PROFILE", "nightly"),
+        ("PROPTASTIC_TRIES", "5000"),
+        ("PROPTASTIC_BUDGET", "1ms"),
+        ("PROPTASTIC_CERTAINTY", "0.05"),
+        ("PROPTASTIC_SHRINK", "false"),
+        ("PROPTASTIC_REDRAWS", "40"),
+    ];
+    let binary = Binary {
+        target: "props".into(),
+        kind: "test".into(),
+        path: "props".into(),
+        env: theirs
+            .iter()
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect(),
+    };
+    let switched = switched(Switches::Live(3));
+    let process = test_process(&binary, Path::new("."), &["a"], &switched);
+    let given: BTreeMap<String, Option<String>> = process
+        .get_envs()
+        .map(|(key, value)| {
+            let value = value.map(|value| value.to_string_lossy().into_owned());
+            (key.to_string_lossy().into_owned(), value)
+        })
+        .collect();
+    let of = |key: &str| given.get(key).cloned().flatten();
+    assert_eq!(of("PROPTASTIC_PROFILE").as_deref(), Some("local"));
+    assert_eq!(of("PROPTASTIC_TRIES").as_deref(), Some(""));
+    assert_eq!(of("PROPTASTIC_BUDGET").as_deref(), Some(""));
+    assert_eq!(of("PROPTASTIC_CERTAINTY").as_deref(), Some(""));
+    assert_eq!(of("PROPTASTIC_SHRINK").as_deref(), Some("true"));
+    assert_eq!(of("PROPTASTIC_REDRAWS").as_deref(), Some("0"));
+    assert_eq!(of("MUTASTIC_ACTIVE").as_deref(), Some("3"));
+}

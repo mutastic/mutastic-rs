@@ -120,6 +120,41 @@ pub const JAVA_EDITION: Shelf = Shelf {
     kept,
 };
 
+/// Whether the edition at `command` starts, run once with `--version` on `jdk` when it's given:
+/// `Err` says why not. An edition that can't, built for a newer C library than this machine's say,
+/// would otherwise end the run with its loader's status, 1, which reads as a score below the
+/// threshold; refused here, it exits 2, as any run that couldn't start does.
+pub fn starts(command: &Path, shelf: &Shelf, jdk: Option<&Path>) -> Result<(), String> {
+    let mut probe = Command::new(command);
+    probe.arg("--version").stdin(std::process::Stdio::null());
+    if let Some(jdk) = jdk {
+        probe.env("MUTASTIC_JAVA_HOME", jdk);
+    }
+    let why = match probe.output() {
+        Ok(output) if output.status.success() => return Ok(()),
+        Ok(output) => why_not(&output),
+        Err(error) => error.to_string(),
+    };
+    Err(format!(
+        "the {} at {} couldn't start: {why}",
+        shelf.edition,
+        command.display()
+    ))
+}
+
+/// Why a command that ended as `output` did didn't start: what it said on stderr, or else how it
+/// ended.
+fn why_not(output: &std::process::Output) -> String {
+    let said = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if !said.is_empty() {
+        return said;
+    }
+    match output.status.code() {
+        Some(status) => format!("it exited {status}, saying nothing"),
+        None => "a signal ended it".to_string(),
+    }
+}
+
 /// How long a look at the releases is trusted before mutastic looks again: a day.
 const DAY: u64 = 24 * 60 * 60;
 
@@ -331,15 +366,48 @@ pub fn engine() -> Result<Engine, crate::failure::Failure> {
     } else {
         Some(jdk().map_err(failed)?)
     };
-    let command = found_engine().map_err(failed)?;
-    Ok(Engine { command, jdk })
+    let found = found_engine().map_err(failed)?;
+    if found.fetched_now {
+        started_or_dropped(&found.command, jdk.as_deref()).map_err(failed)?;
+    }
+    Ok(Engine {
+        command: found.command,
+        jdk,
+    })
 }
 
-fn found_engine() -> Result<PathBuf, String> {
+/// The Java edition found to run, and whether it was fetched for this run: a release fetched is run
+/// once before it's trusted.
+struct Found {
+    command: PathBuf,
+    fetched_now: bool,
+}
+
+impl Found {
+    fn kept(command: PathBuf) -> Found {
+        Found {
+            command,
+            fetched_now: false,
+        }
+    }
+}
+
+/// Whether the release just fetched, at `command`, starts on `jdk`: one that doesn't is dropped, so
+/// the next run fetches it again rather than run it unchecked.
+fn started_or_dropped(command: &Path, jdk: Option<&Path>) -> Result<(), String> {
+    starts(command, &JAVA_EDITION, jdk).inspect_err(|_| {
+        // `mutastic-<version>/bin/mutastic`: the release is two directories up.
+        if let Some(release) = command.parent().and_then(Path::parent) {
+            std::fs::remove_dir_all(release).ok();
+        }
+    })
+}
+
+fn found_engine() -> Result<Found, String> {
     if let Some(given) = std::env::var_os("MUTASTIC_JAVA_ENGINE").filter(|g| !g.is_empty()) {
         let given = PathBuf::from(given);
         return if given.is_file() {
-            Ok(given)
+            Ok(Found::kept(given))
         } else {
             Err(format!(
                 "MUTASTIC_JAVA_ENGINE is {}, which isn't a file: it names a Java edition's bin/mutastic",
@@ -361,15 +429,18 @@ fn found_engine() -> Result<PathBuf, String> {
     };
     let command = launcher(&home, &version);
     if command.is_file() {
-        return Ok(command);
+        return Ok(Found::kept(command));
     }
     match fetch(&home, &version, &releases) {
-        Ok(()) => Ok(command),
+        Ok(()) => Ok(Found {
+            command,
+            fetched_now: true,
+        }),
         Err(error) => {
             match meanwhile(OWN, wanted().is_some(), &kept(&home)) {
                 Some(kept) => {
                     stderr_line!("mutastic: {error}\nmutastic: running the Java edition {kept}, kept, meanwhile");
-                    Ok(launcher(&home, &kept))
+                    Ok(Found::kept(launcher(&home, &kept)))
                 }
                 None => Err(error),
             }

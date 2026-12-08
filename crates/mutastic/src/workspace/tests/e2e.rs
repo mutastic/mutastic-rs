@@ -33,7 +33,7 @@ fn an_excluded_package_stands_alone_in_the_copy() {
     write("fixtures/nested/part/Cargo.toml", &package("part"));
     write("fixtures/nested/part/src/lib.rs", "");
 
-    let project = read(&root.join("app").display().to_string()).unwrap();
+    let project = read_alone(&root.join("app"), &root);
     sync(&project, &Overrides::new()).unwrap();
     let metadata = |dir: PathBuf| {
         Command::new(cargo())
@@ -109,7 +109,7 @@ fn a_renamed_or_deleted_source_is_gone_from_the_copy() {
     write("src/prices.rs", "");
     write("src/gone/mod.rs", "");
 
-    let project = read(&root.display().to_string()).unwrap();
+    let project = read_alone(&root, &root);
     sync(&project, &Overrides::new()).unwrap();
     let copy = project.copy_dir();
     std::fs::write(copy.join("Cargo.lock"), "# written by Cargo\n").unwrap();

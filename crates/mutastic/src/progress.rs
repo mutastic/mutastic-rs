@@ -299,7 +299,8 @@ mod frames {
             beat(
                 &Phase::Coverage {
                     done: 18,
-                    total: 181
+                    total: 181,
+                    order: None,
                 },
                 60
             ),

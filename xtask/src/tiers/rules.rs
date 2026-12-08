@@ -6,7 +6,12 @@
 pub const OWN_HELPERS: &[(&str, &str)] = &[];
 
 /// Waits the walk finds that a unit test's own thread never makes, each with why.
-pub const REVIEWED: &[(&str, &str)] = &[];
+pub const REVIEWED: &[(&str, &str)] = &[(
+    "mutastic_core::progress::Inner::tick",
+    "the progress ticker's thread: it waits on its condvar for the next tick, as proptastic's \
+     deadline thread does; a test's own thread never waits on it, and stopping the progress \
+     wakes it at once",
+)];
 
 /// `tokio::time`'s waits are let off in a test that runs on tokio's paused clock,
 /// `#[tokio::test(start_paused = true)]`: the clock moves itself on to the next timer, so nothing

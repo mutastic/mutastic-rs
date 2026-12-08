@@ -61,7 +61,7 @@ impl TestRunner for Rust {
 }
 
 /// What a run sets for `switches`: the mutant alone on a mutant's run, so its property tests
-/// shrink as the person has them, as in every other run (`crate::properties`).
+/// shrink as in every other run (`crate::properties`).
 fn switched(switches: Switches) -> Vec<(&'static str, String)> {
     match switches {
         Switches::Off => Vec::new(),
@@ -185,17 +185,9 @@ pub fn run(
     )
 }
 
-/// [`run`], killing it too when the test running has run longer than its limit in `each`, once the
-/// run is past `floor` ([`FLOOR`](mutastic_core::limits::FLOOR) for a mutant's tests).
-fn run_watched(
-    binary: &Binary,
-    cwd: &Path,
-    names: &[&str],
-    env: &[(&str, String)],
-    (timeout, each, floor): (Duration, &BTreeMap<String, Duration>, Duration),
-) -> Outcome {
-    let started = Instant::now();
-    let temp = RunTemp::create();
+/// The process that runs the named tests of one binary, with `env` set: every test process of a
+/// run, the coverage pass's, the baseline's and each mutant's, is this one.
+fn test_process(binary: &Binary, cwd: &Path, names: &[&str], env: &[(&str, String)]) -> Command {
     let mut command = Command::new(&binary.path);
     crate::instrumented::leave_out(&mut command);
     command
@@ -217,11 +209,26 @@ fn run_watched(
     // The same cases in every run, unless the person picked a seed: drawn afresh, a property's
     // cases would make a mutant caught in one run and missed in the next.
     command.envs(crate::properties::seeds());
-    if let Some(temp) = &temp {
-        temp.set_on(&mut command);
-    }
     for (key, value) in env {
         command.env(key, value);
+    }
+    command
+}
+
+/// [`run`], killing it too when the test running has run longer than its limit in `each`, once the
+/// run is past `floor` ([`FLOOR`](mutastic_core::limits::FLOOR) for a mutant's tests).
+fn run_watched(
+    binary: &Binary,
+    cwd: &Path,
+    names: &[&str],
+    env: &[(&str, String)],
+    (timeout, each, floor): (Duration, &BTreeMap<String, Duration>, Duration),
+) -> Outcome {
+    let started = Instant::now();
+    let temp = RunTemp::create();
+    let mut command = test_process(binary, cwd, names, env);
+    if let Some(temp) = &temp {
+        temp.set_on(&mut command);
     }
     let Ok(mut child) = command.spawn() else {
         return Outcome {
@@ -718,18 +725,21 @@ mod tests {
         outcome
     }
 
-    /// No run sets a framework's shrinking: a test can check what a failure shrank to, and with
-    /// shrinking off on a mutant's run alone such a test catches every mutant it reaches, as the
-    /// false-catch guard's run of the unmutated code shrinks and passes.
+    /// No run turns a framework's shrinking off, and a mutant's run sets nothing of its own: a
+    /// test can check what a failure shrank to, and with shrinking off on a mutant's run alone such
+    /// a test catches every mutant it reaches, as the false-catch guard's run of the unmutated code
+    /// shrinks and passes. proptastic's is turned on, in every run alike.
     #[test]
-    fn no_run_sets_a_frameworks_shrinking() {
+    fn no_run_turns_a_frameworks_shrinking_off() {
         assert_eq!(
             switched(Switches::Live(3)),
             vec![("MUTASTIC_ACTIVE", "3".to_string())]
         );
-        for (key, _) in crate::properties::EVERY_RUN {
-            assert!(!key.contains("SHRINK"), "{key}");
-        }
+        let shrinking: Vec<_> = crate::properties::EVERY_RUN
+            .into_iter()
+            .filter(|(key, _)| key.contains("SHRINK"))
+            .collect();
+        assert_eq!(shrinking, [("PROPTASTIC_SHRINK", "true")]);
     }
 
     /// libtest's own count of the tests it started, and none when it ran nothing.

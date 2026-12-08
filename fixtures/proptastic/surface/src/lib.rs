@@ -3,7 +3,8 @@
 //! `for_all`, `check`, `integers` (with `at_least` and `at_most`) and `lists`.
 //!
 //! - **Settings,** read from the environment as each property starts: `PROPTASTIC_SEED`, `0x` and
-//!   hex digits only (a bare number is refused); `PROPTASTIC_TRIES`; `PROPTASTIC_SHRINK=false`
+//!   hex digits only (a bare number is refused); `PROPTASTIC_TRIES`, blank as if unset, ten times
+//!   over under `PROPTASTIC_PROFILE=nightly`; `PROPTASTIC_SHRINK=false`
 //!   reports the first counterexample; `PROPTASTIC_EVENTS=false` writes no event and
 //!   `PROPTASTIC_REPLAY=false` saves no failure (both under `target/proptastic/`);
 //!   `PROPTASTIC_CORPUS=off` leaves the corpus, `.proptastic/corpus/`, alone; and
@@ -222,6 +223,11 @@ impl<D: Domain> Property<D> {
         let seed = seed();
         let mut random = Random(seed ^ key(name));
         let tries: u32 = setting("PROPTASTIC_TRIES").and_then(|t| t.parse().ok()).unwrap_or(100);
+        let tries = if setting("PROPTASTIC_PROFILE").as_deref() == Some("nightly") {
+            tries * 10
+        } else {
+            tries
+        };
         for tried in 1..=tries {
             let value = self.domain.draw(&mut random);
             if let Some(message) = fails(&test, value.clone()) {

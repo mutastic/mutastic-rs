@@ -601,6 +601,18 @@ fn a_module_a_macro_declares_is_mutated() {
     assert!(stdout.contains("Score  100.0%"), "{stdout}");
 }
 
+/// A test that runs `cargo build` itself, on a crate that depends on the package by path, builds
+/// mutastic's copy outside its wrapper, with the package's own lints: `unsafe_code = "forbid"` and
+/// `#![deny(warnings)]`. The copy holds no unsafe code there, and its rewrite trips no lint, so
+/// that test passes without a mutant, as it does under `cargo test`, and the run goes on.
+#[test]
+fn a_build_a_test_runs_itself_keeps_the_crates_own_lints() {
+    let dir = fixture("nested-build");
+    let (code, stdout) = mutastic(&["run", &dir]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(stdout.contains("Score  100.0%"), "{stdout}");
+}
+
 /// A test that calls what `main` calls, in the tests' own process, where a mutant makes it call
 /// `process::exit`. Status 2 fails `cargo test`, so the test that was running caught it, by the
 /// exit, not a crash; status 0 passes it, so it's no catch, and the tests after it decide. A loop
@@ -5683,6 +5695,52 @@ fn a_piped_run_is_never_quiet_for_longer_than_its_heartbeat() {
     }
 }
 
+/// After the coverage pass, each test binary's tests run together, in order, to find those that
+/// depend on it: with two tests of three seconds, that's six seconds the heartbeat names, not the
+/// pass's count standing still, and the coverage line's time counts it.
+#[test]
+fn the_order_check_after_the_coverage_pass_says_so() {
+    let dir = copy_of("sleepy", "order-check");
+    let lib = dir.join("src/lib.rs");
+    let source = std::fs::read_to_string(&lib).unwrap();
+    let twice = source.replace(
+        "    #[test]\n    fn doubles_slowly() {",
+        "    #[test]\n    fn doubles_again_slowly() {\n        \
+         std::thread::sleep(std::time::Duration::from_secs(3));\n        \
+         assert_eq!(super::double(4), 8);\n    }\n\n    #[test]\n    fn doubles_slowly() {",
+    );
+    assert_ne!(twice, source);
+    std::fs::write(&lib, twice).unwrap();
+    let output = common::mutastic_command()
+        .args(["run", &dir.display().to_string(), "--report=none"])
+        .env("MUTASTIC_PROGRESS", "counter")
+        .env("MUTASTIC_HEARTBEAT", "1")
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = said.lines().collect();
+    let checking = lines
+        .iter()
+        .position(|line| {
+            line.starts_with(
+                "coverage  [2/2 tests] · running each test binary's tests in order, 0/1 · ",
+            )
+        })
+        .unwrap_or_else(|| panic!("{said}"));
+    let covered = lines
+        .iter()
+        .position(|line| line.starts_with("coverage  2 tests on "))
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(checking < covered, "{said}");
+    let took = regex::Regex::new(r" in (?<seconds>\d+)\.\ds · ").unwrap();
+    let seconds: u64 = took
+        .captures(lines[covered])
+        .and_then(|found| found["seconds"].parse().ok())
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(seconds >= 6, "{said}");
+}
+
 /// `kill -USR1` asks a run what's running, piped as on a terminal: here, during the coverage
 /// pass's three-second test, which test it is and how long it's run.
 #[cfg(unix)]
@@ -6062,7 +6120,8 @@ fn a_cfg_the_build_doesnt_have_is_quoted_inside_the_fence() {
 /// A package with a name from crates.io that its own dev-dependency pulls from there, as itoa's
 /// and serde_json's do: `-p itoa` is ambiguous to Cargo, which then builds nothing. mutastic names
 /// the package by its spec, `path+file://…#itoa@0.1.0`, so the run goes through, and so does the
-/// command it shows for a test to run alone.
+/// command it shows for a test to run alone. The copy's directory is whichever slot was free,
+/// `samples-namesake` or `samples-namesake-1`, so the spec may name either.
 #[test]
 fn a_package_named_as_its_dependency_is_still_built() {
     let dir = copy_of("namesake", "namesake");
@@ -6084,7 +6143,7 @@ fn a_package_named_as_its_dependency_is_still_built() {
     let (code, red) = mutastic_in(&dir, &["run", "."]);
     assert_eq!(code, 3, "{red}");
     let spec = regex::Regex::new(
-        r"cargo test -p (?<quote>\x22?)path\+file://[^ ]*namesake#itoa@0\.1\.0(?<again>\x22?) --lib -- --exact tests::as_many_digits_as_itoa_writes",
+        r"cargo test -p (?<quote>\x22?)path\+file://[^ ]*namesake(?<slot>-\d+)?#itoa@0\.1\.0(?<again>\x22?) --lib -- --exact tests::as_many_digits_as_itoa_writes",
     )
     .unwrap();
     assert!(spec.is_match(&red), "{red}");
@@ -7177,17 +7236,42 @@ fn a_run_hints_what_to_run_next_where_it_applies() {
         .collect();
     assert!(errors.is_empty(), "{finished}\n{}", errors.join("\n"));
 
+    // `next` carries the run's `--operators` as typed, so it walks the misses this run made.
     let (stronger, _) = mutastic_with(
         &["run", &dir, "--operators=stronger", "--format=concise"],
         &[],
     );
+    let why = "the 8 missed mutants one at a time, the one most worth a test first";
     assert!(
         stronger.contains(&format!(
-            "\n hint: mutastic next {dir}   (the 8 missed mutants one at a time, the one most worth \
-             a test first)\n"
+            "\n hint: mutastic next --operators=stronger {dir}   ({why})\n"
         )),
         "{stronger}"
     );
+    let (agent, _) = mutastic_with(
+        &["run", &dir, "--operators=stronger", "--format=agent"],
+        &[],
+    );
+    assert!(
+        agent.contains(&format!(
+            "\nhint: `mutastic next --operators=stronger --format=agent {dir}` ({why})\n"
+        )),
+        "{agent}"
+    );
+    let (jsonl, _) = mutastic_with(
+        &["run", &dir, "--operators", "stronger", "--format=jsonl"],
+        &[],
+    );
+    assert_eq!(
+        events(&jsonl).pop().unwrap()["hints"],
+        serde_json::json!([{
+            "command": format!("mutastic next --operators=stronger {dir}"),
+            "why": why,
+        }])
+    );
+    let next = format!("next --operators=stronger {dir}");
+    let words: Vec<String> = next.split(' ').map(str::to_string).collect();
+    assert_eq!(mutastic::cli::check(&words), Ok(()), "{next}");
 
     let off = [("MUTASTIC_HINTS", "0")];
     let (concise, _) = mutastic_with(&["run", &dir, "--format=concise"], &off);
