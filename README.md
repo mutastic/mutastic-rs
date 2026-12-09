@@ -113,8 +113,9 @@ cargo install --path crates/mutastic
 
 [Installing mutastic](docs/install.md) has the details.
 
-`mutastic` is the command for Maven and Gradle projects too: in one, it fetches the Java edition
-the first time, and hands it the command. See [One command, two editions](docs/editions.md).
+`mutastic` is the one command for every edition: in a project in another language, it fetches
+that edition the first time and hands it the command. [Which edition runs](docs/editions.md) says
+how it chooses, and the [documentation](https://docs.mutastic.io/) covers each edition.
 
 ## Quick start
 
@@ -133,8 +134,8 @@ test first. `mutastic mutants` lists the mutants without building or running any
 
 ## Documentation
 
-[docs/](docs/README.md) has the rest, written to move into the Rust section of
-[docs.mutastic.io](https://docs.mutastic.io):
+[docs/](docs/README.md) has the rest, and is the Rust section of
+[docs.mutastic.io](https://docs.mutastic.io) too:
 
 - [How a run works](docs/concepts/how-a-run-works.md), [results and the score](docs/concepts/results.md),
   [unsafe code](docs/concepts/unsafe.md), [profiles](docs/concepts/profiles.md),

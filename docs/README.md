@@ -5,9 +5,9 @@ change. A change no test notices is a gap: code your tests run but don't check. 
 mutastic shows the inputs your tests used, the test that would close the gap, and the command that
 proves it closed.
 
-These pages are the Rust edition's. They're written to move into the Rust section of
-[docs.mutastic.io](https://docs.mutastic.io) once the site publishes more than one edition, so each
-page stands alone and links to the others by relative path.
+These pages are the Rust edition's. They're the Rust section of
+[docs.mutastic.io](https://docs.mutastic.io) too, so each page stands alone and links to the others
+by relative path.
 
 ## Getting started
 
@@ -15,8 +15,8 @@ page stands alone and links to the others by relative path.
   write the test, and prove it.
 - [Installing mutastic](install.md): the installer, building from source, and how a release is
   laid out.
-- [One command, two editions](editions.md): which edition runs a project, a Rust crate inside a
-  Gradle build, and the Java edition, fetched the first time it's needed.
+- [Which edition runs](editions.md): which edition runs a project, a Rust crate inside a Gradle
+  build, and the other editions, fetched the first time they're needed.
 
 ## Concepts
 
@@ -57,7 +57,7 @@ page stands alone and links to the others by relative path.
 - [Errors](reference/errors.md): each error mutastic stops with, its code, and what to run next.
 - [Configuration](reference/configuration.md): `mutastic.yaml`, rules files, and ignoring one mutant.
 - [Compatibility](reference/compatibility.md): what stays the same from one release to the next:
-  ids, scores, commands and configuration, the events format, and the two editions' versions.
+  ids, scores, commands and configuration, the events format, and each edition's version.
 
 ## Guides
 
