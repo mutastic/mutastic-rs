@@ -222,18 +222,28 @@ See [Results](results.md#caught-only-because-the-test-process-crashed) for what 
 
 ## When to use Miri
 
-[Miri](https://github.com/rust-lang/miri) runs your tests in an interpreter that checks for
-undefined behaviour. It needs a nightly toolchain and runs far slower than a normal build, so
-mutastic doesn't run it for you; use it on the code mutastic points you to:
+A test near unsafe code can pass while the code does something undefined, so a pass there says
+less than it seems. [Miri](https://github.com/rust-lang/miri) runs your tests in an interpreter
+that checks for undefined behaviour as they run. It needs a nightly toolchain and runs far slower
+than a normal build, so mutastic doesn't run it for you; use it on the code mutastic points you to.
+
+Miri checks the runs your tests make, and nothing else. An error from it is undefined behaviour
+found. A clean run means none in those runs: other inputs, or code no test runs, may still have
+some. And it checks the code it's given, so Miri on your code as it is says nothing about a
+mutant: to see what a mutant does, make its change by hand, the `-` and `+` lines on its card, and
+run its covering tests under Miri.
 
 - **A missed mutant near unsafe code.** Write the test the card asks for, then run it under Miri, so
-  the value the unsafe code relies on is both checked and sound.
-- **A `RuntimeError`.** The mutant crashed where a crash may be undefined behaviour. The tests that
-  reach it are the ones to run under Miri, on your code as it is: a crash there that a small change
-  provokes is often a precondition the unsafe code doesn't check.
-- **After `--unsafe=enclosing` or `--unsafe=all`.** A missed mutant inside unsafe code is one no
-  test noticed, but it may also be undefined behaviour that happened not to show. Miri tells the
-  two apart.
+  the value the unsafe code relies on is checked, and the run that checks it is free of undefined
+  behaviour Miri can find.
+- **A `RuntimeError`.** The mutant crashed where a crash may be undefined behaviour. A crash there
+  that a small change provokes is often a precondition the unsafe code doesn't check. Run the
+  tests that reach it under Miri on your code as it is, to check what the code does now, and with
+  the mutant's change made by hand, to see whether the crash is undefined behaviour.
+- **After `--unsafe=enclosing` or `--unsafe=all`.** A mutant inside unsafe code that the tests
+  miss, or catch, may be undefined behaviour that happened to come out that way. Make its change by
+  hand and run its covering tests under Miri: an error says the result was undefined behaviour,
+  not a verdict on the tests.
 
 To run a package's tests under Miri:
 
