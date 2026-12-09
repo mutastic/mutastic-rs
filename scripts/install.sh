@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the `mutastic` command, for Rust, Maven and Gradle projects alike:
+# Installs the `mutastic` command, for Rust, Maven, Gradle and Swift projects alike:
 #   curl -fsSL https://mutastic.io/install.sh | sh
 # or, from a clone of mutastic's repository:
 #   sh scripts/install.sh
@@ -7,8 +7,9 @@
 # Downloads the native mutastic for this machine from a GitHub release into ~/.mutastic, checks it
 # against the release's SHA256SUMS, and links `mutastic` and `cargo-mutastic` into ~/.local/bin.
 # Run it again to update. In a Cargo project mutastic runs itself; the first time it runs in a Maven
-# or Gradle project, it fetches its Java edition into ~/.mutastic too, which needs JDK 25. Nothing
-# is installed outside those two directories, so removing them uninstalls it.
+# or Gradle project, it fetches its Java edition into ~/.mutastic too, which needs JDK 25, and in a
+# SwiftPM package or Xcode project its Swift edition, on macOS and Linux. Nothing is installed
+# outside those two directories, so removing them uninstalls it.
 #
 # In Git Bash, MSYS2 or Cygwin, which run on Windows, it installs the Windows build, as
 # scripts/install.ps1 does from PowerShell: the same release and folders, so either updates the
@@ -189,12 +190,20 @@ main() {
 
   say "installed $VERSION: $bin/mutastic"
   say "in a Maven or Gradle project, it fetches its Java edition the first time, which runs on JDK 25"
+  # The Swift edition runs on macOS and Linux only: on Windows, a Swift project is told to use WSL.
+  projects="a Cargo, Maven or Gradle project"
+  if windows; then
+    say "a Swift package or Xcode project runs in WSL, with mutastic installed there"
+  else
+    say "in a SwiftPM package or Xcode project, it fetches its Swift edition the first time"
+    projects="a Cargo, Maven, Gradle, SwiftPM or Xcode project"
+  fi
   case ":${PATH:-}:" in
-    *":$bin:"*) say "next, in a Cargo, Maven or Gradle project: mutastic run" ;;
+    *":$bin:"*) say "next, in $projects: mutastic run" ;;
     *)
       say "$bin isn't on your PATH: add it, then open a new terminal"
       path_line "$bin"
-      say "then, in a Cargo, Maven or Gradle project: mutastic run"
+      say "then, in $projects: mutastic run"
       ;;
   esac
   if windows; then

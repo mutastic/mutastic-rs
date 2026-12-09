@@ -566,6 +566,20 @@ fn the_installer_checks_the_native_command_and_links_it() {
     let (output, bin) = install(&root, None);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert!(text(&output.stdout).contains("mutastic: installed 9.9.9:"));
+    // Off Windows, its last word names every project the native command runs, Swift's too.
+    assert!(
+        text(&output.stdout).contains(
+            "in a SwiftPM package or Xcode project, it fetches its Swift edition the first time"
+        ),
+        "{}",
+        text(&output.stdout)
+    );
+    assert!(
+        text(&output.stdout)
+            .contains("a Cargo, Maven, Gradle, SwiftPM or Xcode project: mutastic run"),
+        "{}",
+        text(&output.stdout)
+    );
     let ran = Command::new(bin.join("mutastic")).output().unwrap();
     assert_eq!(text(&ran.stdout), "native 9.9.9\n");
     assert!(bin.join("cargo-mutastic").is_file());
