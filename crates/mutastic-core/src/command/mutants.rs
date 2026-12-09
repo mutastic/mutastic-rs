@@ -69,16 +69,30 @@ pub fn mutants<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     if !parsed.at.is_empty() {
         return Ok(ExitCode::SUCCESS);
     }
-    if found.not_mutated_unsafe > 0 {
-        stdout_line!(
-            "not mutated: unsafe ({}): --unsafe=enclosing or --unsafe=all includes them",
-            found.not_mutated_unsafe
-        );
-    }
-    for (cfg, count) in &found.not_built {
-        stdout_line!("not built here: `{}` ({count})", untrusted::value(cfg));
+    for line in not_mutated(&found) {
+        stdout_line!("{line}");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// What `mutants` says after its count of the code it found and didn't mutate: around unsafe code,
+/// const code, then by each `cfg` the build doesn't have.
+fn not_mutated<X: crate::edition::Extension>(found: &crate::sites::Crate<X>) -> Vec<String> {
+    let unsafe_code = (found.not_mutated_unsafe > 0).then(|| {
+        format!(
+            "not mutated: unsafe ({}): --unsafe=enclosing or --unsafe=all includes them",
+            found.not_mutated_unsafe
+        )
+    });
+    let not_built = found
+        .not_built
+        .iter()
+        .map(|(cfg, count)| format!("not built here: `{}` ({count})", untrusted::value(cfg)));
+    unsafe_code
+        .into_iter()
+        .chain(report::not_mutated_const(&found.not_mutated_const))
+        .chain(not_built)
+        .collect()
 }
 
 /// `mutants`' order, as every edition lists them (the contract's decision 34): by file, then line,
@@ -171,4 +185,29 @@ fn measured_estimates<E: Commanding>(
             Ok(record.whole_set(set, &found.mutants))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// After its count, `mutants` names the code it didn't mutate, each kind on a line of its own,
+    /// and nothing when it mutated everything it found.
+    #[test]
+    fn the_code_not_mutated_follows_the_count() {
+        let mut found = crate::sites::Crate::<()>::default();
+        assert!(not_mutated(&found).is_empty());
+        found.not_mutated_unsafe = 2;
+        found.not_mutated_const.insert("LIMIT".to_string(), 1);
+        found.not_built.insert("cfg(windows)".to_string(), 3);
+        assert_eq!(
+            not_mutated(&found),
+            [
+                "not mutated: unsafe (2): --unsafe=enclosing or --unsafe=all includes them",
+                "not mutated: const (1), in `LIMIT` (1); const code is worked out when the crate \
+                 compiles, so a run can't switch it",
+                "not built here: `cfg(windows)` (3)",
+            ]
+        );
+    }
 }

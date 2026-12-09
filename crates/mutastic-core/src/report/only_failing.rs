@@ -412,6 +412,26 @@ mod tests {
         )
     }
 
+    /// The agent format names const code inside the fence, as the project's text, which opens for
+    /// it alone when nothing was missed; with nothing left out, there's no fence.
+    #[test]
+    fn the_agent_format_names_const_code_inside_the_fence() {
+        let mut caught = report(Vec::new(), false);
+        let plain = style(Vocabulary::Plain);
+        let agent = super::super::render(&caught, Format::Agent, plain);
+        assert!(!agent.contains("<<mutastic-data "), "{agent}");
+        caught
+            .found
+            .not_mutated_const
+            .insert("LIMIT".to_string(), 1);
+        let agent = super::super::render(&caught, Format::Agent, plain);
+        let (_, fenced) = agent.split_once("<<mutastic-data ").unwrap();
+        assert!(
+            fenced.contains("\n\nnot mutated: const (1), in `LIMIT` (1); "),
+            "{agent}"
+        );
+    }
+
     /// The mutant only a failing test reached has its card wherever a run's mutants are said, in
     /// place of a line among those no test reaches; the one no test reached keeps that line.
     #[test]

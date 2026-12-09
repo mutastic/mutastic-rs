@@ -195,6 +195,7 @@ pub const BUILT: &[&str] = &[
     "loops",
     "truth",
     "platforms",
+    "const-code",
     "configured",
     "suggestions",
     "unreached",
