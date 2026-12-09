@@ -11,7 +11,8 @@ mutastic`), the command and what it printed. A small crate that shows the proble
 For a security problem, don't open an issue: see [SECURITY.md](SECURITY.md).
 
 Everyone taking part in issues, pull requests and discussions agrees to the
-[Code of Conduct](CODE_OF_CONDUCT.md). To report a breach of it, write to conduct@mutastic.io.
+[Code of Conduct](CODE_OF_CONDUCT.md). To report a breach of it, see its
+[Enforcement](CODE_OF_CONDUCT.md#enforcement) section.
 
 ## Setting up
 
