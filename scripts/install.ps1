@@ -76,6 +76,8 @@
 
         Write-Mutastic "installed ${version}: $(Join-Path $bin 'mutastic.exe')"
         Write-Mutastic 'in a Maven or Gradle project, it fetches its Java edition the first time, which runs on JDK 25'
+        # The Swift edition runs on macOS and Linux only, so a Swift project here is told of WSL.
+        Write-Mutastic 'a Swift package or Xcode project runs in WSL, with mutastic installed there'
         if (Add-MutasticToPath $bin) {
             Write-Mutastic "added $bin to your user PATH: open a new terminal, then, in a Cargo, Maven or Gradle project: mutastic run"
         } else {
