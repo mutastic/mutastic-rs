@@ -727,6 +727,14 @@ fn troubleshooting(work: &Path, shown: &mut BTreeMap<String, String>) {
         "troubleshooting/platforms".into(),
         summary(&platforms.stdout),
     );
+    // Const code is counted by its items, not mutated.
+    let consts = ran(work, &["run", "fixtures/const-code"]);
+    assert!(
+        plain(&consts.stdout).contains("not mutated: const (9), in `next_id` (2)"),
+        "{}",
+        consts.stdout
+    );
+    shown.insert("troubleshooting/const-code".into(), summary(&consts.stdout));
     let root = mutastic(work, &["run", "fixtures/workspace"]);
     assert_eq!(root.code, 2, "{}", root.stderr);
     shown.insert("troubleshooting/workspace".into(), root.stderr);
@@ -1833,7 +1841,14 @@ fn the_docs_show_what_the_operators_print() {
 fn the_docs_show_what_troubleshooting_prints() {
     section(
         "troubleshooting",
-        &["operators", "loops", "platforms", "workspace", "pricing"],
+        &[
+            "operators",
+            "loops",
+            "platforms",
+            "const-code",
+            "workspace",
+            "pricing",
+        ],
         troubleshooting,
     );
 }

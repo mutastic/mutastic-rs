@@ -257,7 +257,10 @@ run just the ones a card lists as covering the mutant.
 
 ## What mutastic never mutates
 
-Some places can't hold a switch at all, or shouldn't: `const fn` bodies, `const` and `static`
-initialisers, array lengths and const generic arguments, patterns, `#[naked]` functions, and the
-tokens of a macro call. These aren't counted as left out: there's nothing a test could catch
-there that a run could switch on.
+Some places can't hold a switch at all, or shouldn't: patterns, `#[naked]` functions, and the
+tokens of a macro call. These aren't counted as left out.
+
+Const code can't hold one either: a `const fn`'s body, a `const` or `static` value, a const block,
+a const argument and an array's length are worked out when the crate compiles, before any test
+runs. Its mutants aren't made, but they're counted, by the item they're in, as code the run left
+out, and they're out of the score. See [Const code has no mutants](../troubleshooting.md#const-code-has-no-mutants).

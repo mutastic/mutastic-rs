@@ -75,6 +75,9 @@ pub fn mutants<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
             found.not_mutated_unsafe
         );
     }
+    if let Some(line) = crate::report::not_mutated_const(&found.not_mutated_const) {
+        stdout_line!("{line}");
+    }
     for (cfg, count) in &found.not_built {
         stdout_line!("not built here: `{}` ({count})", untrusted::value(cfg));
     }

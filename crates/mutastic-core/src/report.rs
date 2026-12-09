@@ -2735,13 +2735,48 @@ fn on_new_misses<E: Reporting>(
 }
 
 /// "not mutated: unsafe (3), …": the code left alone around unsafe, and how to include it; then
-/// "not built here: `cfg(windows)` (2)", the code this build doesn't have.
+/// "not mutated: const (5), …", the const code no run can switch; then "not built here:
+/// `cfg(windows)` (2)", the code this build doesn't have.
 fn not_mutated<E: Reporting>(report: &Report<E>) -> Vec<String> {
     not_mutated_unsafe(report)
         .into_iter()
+        .chain(not_mutated_const(&report.found.not_mutated_const))
         .chain(not_built(report))
         .collect()
 }
+
+/// How many items `not mutated: const` names before it counts the rest.
+const CONST_ITEMS_NAMED: usize = 5;
+
+/// "not mutated: const (5), in `next_id` (2), `BOX` (1), `LIMIT` (1) and 1 more; …": the mutants
+/// const code would have, which aren't made, as a run can't switch code the compiler works out.
+/// The items with the most first, then by name; past five, how many more. It quotes the project's names, so
+/// an agent reads it inside the fence.
+pub fn not_mutated_const(by_item: &BTreeMap<String, usize>) -> Option<String> {
+    let total: usize = by_item.values().sum();
+    if total == 0 {
+        return None;
+    }
+    let mut items: Vec<(&String, &usize)> = by_item.iter().collect();
+    items.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+    let named: Vec<String> = items
+        .iter()
+        .take(CONST_ITEMS_NAMED)
+        .map(|(item, count)| format!("`{}` ({count})", untrusted::value(item)))
+        .collect();
+    let more = match items.len().saturating_sub(CONST_ITEMS_NAMED) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    Some(format!(
+        "not mutated: const ({total}), in {}{more}; {CONST_REASON}",
+        named.join(", ")
+    ))
+}
+
+/// Why const code has no mutants, as every format says it.
+pub const CONST_REASON: &str =
+    "const code is worked out when the crate compiles, so a run can't switch it";
 
 /// "not mutated: unsafe (3), …", in mutastic's own words alone.
 fn not_mutated_unsafe<E: Reporting>(report: &Report<E>) -> Option<String> {
@@ -2990,10 +3025,15 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
             let _ = writeln!(quoted, "  start with: {assertion}");
         }
     }
-    // The code this build doesn't have, by its cfg: the project's text, so in the fence, which
-    // opens for it alone when nothing was missed.
-    if let Some(line) = not_built(report) {
-        let _ = writeln!(quoted, "\n{line}");
+    // The const code no run can switch, by its items, and the code this build doesn't have, by
+    // its cfg: the project's text, so in the fence, which opens for them alone when nothing was
+    // missed.
+    let code: Vec<String> = not_mutated_const(&report.found.not_mutated_const)
+        .into_iter()
+        .chain(not_built(report))
+        .collect();
+    if !code.is_empty() {
+        let _ = writeln!(quoted, "\n{}", code.join("\n"));
     }
     if !quoted.is_empty() {
         out.push_str(&untrusted::fence(&quoted));
@@ -3257,6 +3297,13 @@ fn jsonl<E: Reporting>(report: &Report<E>) -> String {
     finished["notMutated"] = json!({
         "unsafe": report.found.not_mutated_unsafe,
         "cfg": report.found.not_built.values().sum::<usize>(),
+        "const": report.found.not_mutated_const.values().sum::<usize>(),
+        "constIn": report
+            .found
+            .not_mutated_const
+            .iter()
+            .map(|(item, count)| json!({ "item": item, "mutants": count }))
+            .collect::<Vec<_>>(),
     });
     finished["score"] = report.score().map_or(Value::Null, |s| json!(round1(s)));
     finished["threshold"] = if report.threshold.fract() == 0.0 {
@@ -4167,6 +4214,43 @@ pub fn first_sentence(text: &str) -> &str {
 mod tests {
     use super::*;
     use crate::report::Plain;
+
+    /// Const code's line counts its mutants, names the items with the most first, up to five, then
+    /// how many more, with why none was made; nothing when there's none.
+    #[test]
+    fn const_code_is_counted_and_named_with_why() {
+        let line = |items: &[(&str, usize)]| {
+            not_mutated_const(
+                &items
+                    .iter()
+                    .map(|(item, count)| (item.to_string(), *count))
+                    .collect(),
+            )
+        };
+        assert_eq!(line(&[]), None);
+        assert_eq!(
+            line(&[("LIMIT", 1)]).unwrap(),
+            "not mutated: const (1), in `LIMIT` (1); const code is worked out when the crate \
+             compiles, so a run can't switch it"
+        );
+        assert_eq!(
+            line(&[
+                ("a", 1),
+                ("b", 3),
+                ("c", 1),
+                ("d", 2),
+                ("e", 1),
+                ("f", 1),
+                ("g", 1)
+            ])
+            .unwrap(),
+            "not mutated: const (10), in `b` (3), `d` (2), `a` (1), `c` (1), `e` (1) and 2 more; \
+             const code is worked out when the crate compiles, so a run can't switch it"
+        );
+        assert!(line(&[("a\u{1b}[2J", 1)])
+            .unwrap()
+            .contains("`a\\x1b[2J` (1)"));
+    }
 
     /// An order-dependent test's line names up to 3 of the tests before it, then how many more,
     /// and counts the mutants judged on the full suite (decision 39).

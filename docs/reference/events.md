@@ -51,7 +51,7 @@ This is the pricing fixture's whole stream:
 {"schema":"mutastic.events/v1","edition":"rust","reason":"phase-finished","phase":"mutants","durationMs":66}
 {"schema":"mutastic.events/v1","edition":"rust","reason":"phase-started","phase":"checking"}
 {"schema":"mutastic.events/v1","edition":"rust","reason":"phase-finished","phase":"checking","durationMs":9}
-{"schema":"mutastic.events/v1","edition":"rust","reason":"run-finished","toolchain":{"name":"rustc","version":"1.99.1"},"mutants":11,"killed":10,"survived":1,"timeout":0,"noCoverage":0,"ignored":0,"runtimeError":0,"notMutated":{"unsafe":0,"cfg":0},"score":90.9,"threshold":80,"passed":true,"coveredScore":90.9,"tests":3,"workers":1,"workersStarted":1,"coverageMs":11,"flaky":[],"flakyEvidence":[],"testsLeftOut":[],"likelyFlaky":[],"unrelatedCatches":[],"reports":["target/mutastic/mutation.json","target/mutastic/mutation.html"],"staleIgnores":[],"hints":[{"command":"mutastic explain mb2f8ae57 fixtures/pricing","why":"why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does"}],"build":{"rounds":2,"unviable":0,"setupMs":101},"durationMs":212}
+{"schema":"mutastic.events/v1","edition":"rust","reason":"run-finished","toolchain":{"name":"rustc","version":"1.99.1"},"mutants":11,"killed":10,"survived":1,"timeout":0,"noCoverage":0,"ignored":0,"runtimeError":0,"notMutated":{"unsafe":0,"cfg":0,"const":0,"constIn":[]},"score":90.9,"threshold":80,"passed":true,"coveredScore":90.9,"tests":3,"workers":1,"workersStarted":1,"coverageMs":11,"flaky":[],"flakyEvidence":[],"testsLeftOut":[],"likelyFlaky":[],"unrelatedCatches":[],"reports":["target/mutastic/mutation.json","target/mutastic/mutation.html"],"staleIgnores":[],"hints":[{"command":"mutastic explain mb2f8ae57 fixtures/pricing","why":"why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does"}],"build":{"rounds":2,"unviable":0,"setupMs":101},"durationMs":212}
 ```
 
 Read what you know and let the rest pass: ignore a field you don't know, and an event whose `reason`
@@ -106,6 +106,8 @@ them.
 | `run-finished` | `runtimeError` | How many crashed where a crash proves nothing |
 | `run-finished` | `notMutated.unsafe` | How many mutants were left out in or around unsafe code |
 | `run-finished` | `notMutated.cfg` | How many mutants were left out because their code is under a `cfg` this build doesn't have. See [Troubleshooting](../troubleshooting.md#code-behind-other-cfgs) |
+| `run-finished` | `notMutated.const` | How many mutants were left out because their code is const, worked out when the crate compiles. See [Troubleshooting](../troubleshooting.md#const-code-has-no-mutants) |
+| `run-finished` | `notMutated.constIn` | The items that const code is in, each `{"item": "LIMIT", "mutants": 1}`, by path |
 | `run-finished` | `build` | `rounds`, the builds it took, `unviable`, the mutants withdrawn, and `setupMs`, how long reading the package and building it took, before the coverage pass |
 
 A run split across CI jobs writes what the Java edition's does, so `--from-shards` can put the

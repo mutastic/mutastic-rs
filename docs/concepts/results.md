@@ -334,8 +334,9 @@ A skipped mutant's reason starts with its kind, and the summary counts them by k
 
 Code mutastic doesn't make mutants for at all, such as test code and code inside `unsafe`, isn't in
 the count. The summary names what was left out around unsafe code (`not mutated: unsafe`, with how
-many), and code under a `cfg` this build doesn't have (``not built here: `cfg(windows)` ``, with how
-many), so you know what the score doesn't cover.
+many), const code (`not mutated: const`, with how many and in which items), and code under a `cfg`
+this build doesn't have (``not built here: `cfg(windows)` ``, with how many), so you know what the
+score doesn't cover.
 
 ### Twins
 

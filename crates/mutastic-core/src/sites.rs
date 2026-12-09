@@ -179,6 +179,9 @@ pub struct Crate<X: Extension = ()> {
     /// Mutants not made because this build doesn't have their code, by the `cfg` that's off
     /// (`cfg(windows)`).
     pub not_built: BTreeMap<String, usize>,
+    /// Mutants not made because their code is const, worked out as the crate compiles, where a
+    /// run can't switch it: by the item they're in (`LIMIT`, `next_id`).
+    pub not_mutated_const: BTreeMap<String, usize>,
 }
 
 /// Nothing found, whatever the edition's extension: its types needn't be [`Default`].
@@ -190,6 +193,7 @@ impl<X: Extension> Default for Crate<X> {
             mutants: Vec::new(),
             not_mutated_unsafe: 0,
             not_built: BTreeMap::new(),
+            not_mutated_const: BTreeMap::new(),
         }
     }
 }

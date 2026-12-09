@@ -638,6 +638,78 @@ fn code_the_build_doesnt_have_is_not_built_here() {
     }
 }
 
+/// Const code can't hold a run's switch, so it gets no mutants, but every format that names the
+/// code a run leaves out names it: how many mutants it would have had, in which items, and why.
+/// The score and the mutants are the runtime code's alone, as without it.
+#[test]
+fn const_code_is_named_as_left_out_and_kept_out_of_the_score() {
+    let dir = fixture("const-code");
+    let items = "`next_id` (2), `BOX` (1), `Batch` (1), `LIMIT` (1), `Size` (1) and 3 more";
+    let line = format!(
+        "not mutated: const (9), in {items}; const code is worked out when the crate compiles, \
+         so a run can't switch it\n"
+    );
+    let (code, human) = mutastic(&["run", &dir, "--format=full"]);
+    assert_eq!(code, 0, "{human}");
+    assert!(human.contains(&format!("  Left out  {line}")), "{human}");
+    assert!(
+        human.contains("   Mutants  ✓ 3 caught · 2 skipped (2 twin) (5)\n"),
+        "{human}"
+    );
+    assert!(human.contains("     Score  100.0%  [PASS]"), "{human}");
+    let (code, agent) = mutastic(&["run", &dir, "--format=agent"]);
+    assert_eq!(code, 0, "{agent}");
+    assert!(
+        agent.starts_with(
+            "mutastic: PASS · score 100.0% (threshold 80) · 0 missed, 0 not covered, 3 caught of 3 mutants"
+        ),
+        "{agent}"
+    );
+    let fenced = agent.split_once("<<mutastic-data ").map(|(_, rest)| rest);
+    assert!(
+        fenced.is_some_and(|rest| rest.contains(&format!("\n\n{line}<<end mutastic-data "))),
+        "named inside the fence, as the project's text: {agent}"
+    );
+    let (_, jsonl) = mutastic(&["run", &dir, "--format=jsonl"]);
+    let events = events(&jsonl);
+    for event in &events {
+        let errors: Vec<String> = schema().iter_errors(event).map(|e| e.to_string()).collect();
+        assert!(errors.is_empty(), "{event}\n{}", errors.join("\n"));
+    }
+    let finished = events.last().unwrap();
+    assert_eq!(finished["mutants"], 5, "{finished}");
+    assert_eq!(finished["score"], 100.0, "{finished}");
+    assert_eq!(finished["notMutated"]["const"], 9, "{finished}");
+    let named: Vec<(String, u64)> = finished["notMutated"]["constIn"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| {
+            (
+                item["item"].as_str().unwrap().to_string(),
+                item["mutants"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("BOX", 1),
+            ("Batch", 1),
+            ("LIMIT", 1),
+            ("Size", 1),
+            ("first_slot", 1),
+            ("next_id", 2),
+            ("slots", 1),
+            ("three", 1),
+        ]
+        .map(|(item, count)| (item.to_string(), count))
+    );
+    let (code, listed) = mutastic(&["mutants", &dir]);
+    assert_eq!(code, 0, "{listed}");
+    assert!(listed.ends_with(&format!("5 mutants\n{line}")), "{listed}");
+}
+
 /// A crate's modules declared by a macro of its own, as serde's are by `crate_root!()`: their
 /// files are mutated, where a run that didn't follow the macro found no mutant and passed.
 #[test]

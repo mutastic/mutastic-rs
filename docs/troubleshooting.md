@@ -291,6 +291,45 @@ To judge the tests of code for another platform, run mutastic on that platform. 
 turn it on for the run: `mutastic run -- --features simd`. See
 [Arguments for Cargo](reference/configuration.md#arguments-for-cargo).
 
+## Const code has no mutants
+
+mutastic switches each mutant on while your tests run, and const code is worked out when the crate
+compiles, before then. So a `const fn`'s body, a `const` or `static` value, a const block, a const
+argument, an enum's discriminant and an array's length get no mutants. The summary counts the
+mutants they'd have had, by the item they're in, under `Left out`, and they're out of the score:
+
+<!-- from: fixtures/const-code/src/lib.rs -->
+```rust
+/// The most items an order may hold.
+pub const LIMIT: u32 = 2 + 3;
+
+/// The items a full box holds.
+pub static BOX: u32 = LIMIT * 2;
+
+/// The id after `id`.
+pub const fn next_id(id: u32) -> u32 {
+    id + 1
+}
+```
+
+<!-- output: troubleshooting/const-code -->
+```text
+   Mutants  ✓ 3 caught · 2 skipped (2 twin) (5)
+     Build  one build of every mutant, 2 rounds (check and build)
+ Test runs  3 (6 without coverage selection)
+  Start at  13:44:32
+  Duration  1.1s (setup 404ms, build 593ms, coverage 43ms, mutants 15ms, reports 1ms)
+     Tests  2 on rustc 1.100.0 · 4 workers
+   Reports  fixtures/const-code/target/mutastic/mutation.json · fixtures/const-code/target/mutastic/mutation.html
+  Left out  not mutated: const (9), in `next_id` (2), `BOX` (1), `Batch` (1), `LIMIT` (1), `Size` (1) and 3 more; const code is worked out when the crate compiles, so a run can't switch it
+     Score  100.0%   PASS  Every mutant was caught.
+```
+
+A score that leaves out much const code says less about your tests than it seems to: a mistake in
+`LIMIT` or `next_id` is as real as one anywhere else, and the run can't tell you whether a test
+would notice it. Where a value needn't be worked out while compiling, a plain `fn` is mutated as
+any other.
+
 ## mutastic finds no JDK 25 for the Java edition
 
 In a Maven or Gradle project, the Java edition runs on JDK 25 or later, and your build needn't.

@@ -1,7 +1,10 @@
 //! Finding mutation sites in a crate's source, with rust-analyzer's parser.
 //!
-//! Only function bodies are mutated, and only where a runtime switch can stand: never in a `const
-//! fn`, a type, a pattern, a const argument, an array's length, a nested item or a macro's tokens.
+//! Only function bodies are mutated, and only where a runtime switch can stand: never in a type, a
+//! pattern, a nested item or a macro's tokens. Const code (a `const fn`'s body, a `const` or
+//! `static` value, an enum's discriminant, a const block, a const argument or default, an array's
+//! length) is worked out as the crate compiles, so it can't hold a switch either: the mutants it
+//! would have are counted, by the item they're in, and not made.
 //! Test code (`#[test]` functions and `#[cfg(test)]` modules) is never mutated.
 //!
 //! Unsafe code is fenced off from syntax alone. Code inside an `unsafe` block, an `unsafe fn` or an
@@ -550,10 +553,12 @@ pub fn find_with(
             module_unsafe: BTreeMap::new(),
             returned: std::collections::HashSet::new(),
             errors: Vec::new(),
+            in_const: None,
         };
         for function in tree.syntax().descendants().filter_map(ast::Fn::cast) {
             finder.function(&function);
         }
+        finder.const_code(tree.syntax());
         let lines = line_starts(&text);
         let unparsed = damaged
             .iter()
@@ -995,6 +1000,8 @@ struct Finder<'a> {
     returned: std::collections::HashSet<TextRange>,
     /// `Err` values the current function returns that could be returned anywhere in it.
     errors: Vec<String>,
+    /// The item whose const code is being walked, by its path: its mutants are counted, not made.
+    in_const: Option<String>,
 }
 
 /// What the walk knows about where it is.
@@ -1009,8 +1016,7 @@ struct Context<'r> {
 impl Finder<'_> {
     fn function(&mut self, function: &ast::Fn) {
         let range = function.syntax().text_range();
-        if function.const_token().is_some()
-            || is_test_only(function.syntax())
+        if is_test_only(function.syntax())
             || is_naked(function)
             || self
                 .damaged
@@ -1070,7 +1076,7 @@ impl Finder<'_> {
         self.found.functions.push(Function {
             ordinal: index as u32 + 1,
             name: name.clone(),
-            path: item_path(self.module, function, &name),
+            path: item_path(self.module, function.syntax(), &name),
             module: self.module.to_string(),
             file: self.file.to_path_buf(),
             range: usize::from(range.start())..usize::from(range.end()),
@@ -1088,6 +1094,10 @@ impl Finder<'_> {
             in_closure: false,
             tier,
         };
+        // A `const fn`'s mutants are counted, not made: the function is only walked for them.
+        if function.const_token().is_some() {
+            self.in_const = Some(self.found.functions[index].path.clone());
+        }
         self.returned.clear();
         // Before any return is mutated, so a returned `Err` comes from this function's own.
         self.harvest_errors(body.syntax());
@@ -1101,6 +1111,64 @@ impl Finder<'_> {
         self.default_parameters(function, context);
         self.replace_body(function, &body, context.returns.unwrap_or("()"), context);
         self.walk(body.syntax(), context);
+        if self.in_const.take().is_some() {
+            self.found.functions.truncate(index);
+        }
+    }
+
+    /// Counts the mutants const code outside a `const fn`'s body would have, by the item it's in:
+    /// a `const` or `static` value, an enum's discriminant, a const block, a const argument or a
+    /// const parameter's default, and an array's length. Each place is walked on its own, as the
+    /// walk stops at the next one inside it, so none is counted twice.
+    fn const_code(&mut self, root: &SyntaxNode) {
+        for node in root.descendants() {
+            let Some(values) = const_values(&node) else {
+                continue;
+            };
+            let range = node.text_range();
+            if is_test_only(&node)
+                || self
+                    .damaged
+                    .iter()
+                    .any(|damaged| damaged.contains_range(range))
+            {
+                continue;
+            }
+            let Some((owner, name)) = const_owner(&node) else {
+                continue;
+            };
+            let index = self.found.functions.len();
+            let start = usize::from(range.start());
+            self.found.functions.push(Function {
+                ordinal: index as u32 + 1,
+                name: name.clone(),
+                path: item_path(self.module, &owner, &name),
+                module: self.module.to_string(),
+                file: self.file.to_path_buf(),
+                range: start..usize::from(range.end()),
+                body_open: start,
+                numbers: Vec::new(),
+                public: false,
+                ext: crate::rust_model::Function {
+                    callable: None,
+                    inputs: Vec::new(),
+                },
+            });
+            self.in_const = Some(self.found.functions[index].path.clone());
+            self.returned.clear();
+            self.errors.clear();
+            let context = Context {
+                function: index,
+                returns: None,
+                in_closure: false,
+                tier: Tier::Safe,
+            };
+            for value in values {
+                self.walk(&value, context);
+            }
+            self.in_const = None;
+            self.found.functions.truncate(index);
+        }
     }
 
     /// Where a function stands relative to unsafe code.
@@ -1571,6 +1639,15 @@ impl Finder<'_> {
         if !literal_fits(&replacement, ty) {
             return;
         }
+        // Const code can't hold a switch: its mutants are counted by the item, unless the build
+        // doesn't have it at all. Before the id, as no other mutant's moves.
+        if let Some(item) = self.in_const.clone() {
+            match self.file_off.clone().or_else(|| self.cfg.off_at(node)) {
+                Some(off) => *self.found.not_built.entry(off).or_default() += 1,
+                None => *self.found.not_mutated_const.entry(item).or_default() += 1,
+            }
+            return;
+        }
         let function = &self.found.functions[context.function];
         let original = plain(node);
         let key = format!("{}\0{operator}\0{original}\0{replacement}", function.path);
@@ -1734,6 +1811,47 @@ pub fn plain_replacing(node: &SyntaxNode, edits: &[(TextRange, &str)]) -> String
 }
 
 /// `#[naked]` functions hold only assembly: nothing of mutastic's can go in one.
+/// What a place the compiler works out as it builds holds, to walk for mutants: a `const` or
+/// `static` item's value, a const block's statements, a const argument (a generic's, an array
+/// type's length, a const parameter's default, an enum variant's discriminant), or the length of
+/// an array `[x; N]`. Nothing for any other node; a `const fn` is walked as a function.
+fn const_values(node: &SyntaxNode) -> Option<Vec<SyntaxNode>> {
+    let value = |expr: Option<ast::Expr>| expr.map(|expr| vec![expr.syntax().clone()]);
+    if let Some(item) = ast::Const::cast(node.clone()) {
+        return value(item.body());
+    }
+    if let Some(item) = ast::Static::cast(node.clone()) {
+        return value(item.body());
+    }
+    if let Some(block) = ast::BlockExpr::cast(node.clone()) {
+        return block
+            .const_token()
+            .is_some()
+            .then(|| block.syntax().children().collect());
+    }
+    if node.kind() == SyntaxKind::CONST_ARG {
+        return Some(node.children().collect());
+    }
+    let array = ast::ArrayExpr::cast(node.clone())?;
+    array.semicolon_token()?;
+    value(array.exprs().nth(1))
+}
+
+/// The item a place of const code belongs to, and its name, as the run names it: the nearest
+/// named item around it (`LIMIT`, `Batch`, the function whose body holds a const block).
+fn const_owner(node: &SyntaxNode) -> Option<(SyntaxNode, String)> {
+    node.ancestors().find_map(|ancestor| {
+        let name = ast::Fn::cast(ancestor.clone())
+            .and_then(|item| item.name())
+            .or_else(|| ast::Const::cast(ancestor.clone()).and_then(|item| item.name()))
+            .or_else(|| ast::Static::cast(ancestor.clone()).and_then(|item| item.name()))
+            .or_else(|| ast::Adt::cast(ancestor.clone()).and_then(|item| item.name()))
+            .or_else(|| ast::TypeAlias::cast(ancestor.clone()).and_then(|item| item.name()))
+            .or_else(|| ast::Trait::cast(ancestor.clone()).and_then(|item| item.name()))?;
+        Some((ancestor, name.text().to_string()))
+    })
+}
+
 fn is_naked(function: &ast::Fn) -> bool {
     function.attrs().any(|attr| {
         let text: String = attr
@@ -1947,9 +2065,9 @@ fn generic_parts(ty: &str) -> (String, Vec<String>) {
 }
 
 /// `pricing::Pricing::discount`: the module, any `impl` or `trait`, and the function's name.
-fn item_path(module: &str, function: &ast::Fn, name: &str) -> String {
+fn item_path(module: &str, item: &SyntaxNode, name: &str) -> String {
     let mut parts: Vec<String> = Vec::new();
-    for ancestor in function.syntax().ancestors().skip(1) {
+    for ancestor in item.ancestors().skip(1) {
         if let Some(imp) = ast::Impl::cast(ancestor.clone()) {
             let ty = imp
                 .self_ty()
@@ -2103,6 +2221,59 @@ mod tests {
              #[test] fn t() { let _ = 1 + 2; }",
         );
         assert!(found.is_empty(), "{found:?}");
+    }
+
+    /// Const code gets no mutants, as a run can't switch it, but each it would have is counted, by
+    /// the item it's in. Test code isn't counted, nor is code the build doesn't have, which is
+    /// counted as not built; the ids of the code around it don't move.
+    #[test]
+    fn const_code_is_counted_by_its_item_and_not_mutated() {
+        let source = "pub const LIMIT: u32 = 2 + 3;\n\
+             pub static BOX: u32 = LIMIT * 2;\n\
+             pub const fn next_id(id: u32) -> u32 { id + 1 }\n\
+             pub struct Batch<const N: usize = { 1 + 1 }> { slots: [u8; N] }\n\
+             pub enum Size { Small = 1, Large = 1 + 1 }\n\
+             pub struct Slots;\n\
+             impl Slots { pub const WIDE: usize = 4 * 2; }\n\
+             pub fn fits(items: u32) -> bool { const HALF: u32 = 4 / 2; items <= LIMIT + HALF }\n\
+             pub fn slots() -> [u8; 4] { [0; 2 + 2] }\n\
+             pub fn first_slot() -> usize { const { 3 - 3 } }\n\
+             pub fn wide(x: [u8; 1 + 1]) -> u8 { x[0] + 1 }\n\
+             #[cfg(any())] pub const OFF: u32 = 1 + 1;\n\
+             #[cfg(test)] mod tests { const T: u32 = 1 + 1; }";
+        let found = found(source);
+        assert_eq!(
+            found
+                .not_mutated_const
+                .clone()
+                .into_iter()
+                .collect::<Vec<_>>(),
+            [
+                ("BOX", 1),
+                ("Batch", 1),
+                ("LIMIT", 1),
+                ("Size", 1),
+                ("Slots::WIDE", 1),
+                ("first_slot", 1),
+                ("fits::HALF", 1),
+                ("next_id", 2),
+                ("slots", 1),
+                ("wide", 1),
+            ]
+            .map(|(item, count)| (item.to_string(), count))
+        );
+        assert_eq!(
+            found.not_built.clone().into_iter().collect::<Vec<_>>(),
+            [("cfg(any())".to_string(), 1)]
+        );
+        let ids =
+            |found: &Crate| -> Vec<String> { found.mutants.iter().map(|m| m.id.clone()).collect() };
+        let without_const = super::tests::found(
+            "pub fn fits(items: u32) -> bool { items <= LIMIT + HALF }\n\
+             pub fn wide(x: [u8; 2]) -> u8 { x[0] + 1 }",
+        );
+        assert!(!without_const.mutants.is_empty());
+        assert_eq!(ids(&found), ids(&without_const));
     }
 
     #[test]
