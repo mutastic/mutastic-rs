@@ -102,9 +102,11 @@ check_crate() {
 check_java() {
   local java=${4:?"usage: release-verify.sh java $version BIN JAVA JAVA_DIR"}
   local java_dir=${5:?"usage: release-verify.sh java $version BIN $java JAVA_DIR"}
-  local expected
+  # The test is in src/test up to Java 1.5.0, and src/integrationTest from 1.5.1.
+  local expected test=src/integrationTest
+  [ -f "$java_dir/mutastic-cli/$test/java/io/mutastic/cli/PricingSampleTest.java" ] || test=src/test
   expected=$(grep -o '"mutastic: [A-Z]* · score [^"]*"' \
-    "$java_dir/mutastic-cli/src/test/java/io/mutastic/cli/PricingSampleTest.java" | head -n 1 | tr -d '"')
+    "$java_dir/mutastic-cli/$test/java/io/mutastic/cli/PricingSampleTest.java" | head -n 1 | tr -d '"')
   [ -n "$expected" ] || failed "Java $java's PricingSampleTest names no score line to expect"
   local project log=$work/java.log
   project=$(copy "$java_dir/samples/pricing" java-pricing)
