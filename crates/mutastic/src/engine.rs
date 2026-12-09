@@ -349,16 +349,18 @@ impl Running for Rust {
 
     /// The panic's message and whether an assertion made it; a property's failing input, as the
     /// person's shrinking left it; and whose code panicked, its file from the package, or from the
-    /// workspace above it.
+    /// workspace above it. All of the test `name`'s own failure: another test that failed beside it
+    /// prints its own section, and a field read from it would describe a different failure.
     fn caught(&self, cwd: &Path, name: Option<&str>, output: &str) -> Caught {
         let input = name.and_then(|name| crate::properties::failing_input(output, name));
+        let own = name.map_or(output, |name| crate::properties::section(output, name));
         let roots: Vec<&Path> = cwd.ancestors().collect();
         Caught {
-            with: match testrun::language_panic(output) {
+            with: match testrun::language_panic(own) {
                 Some(message) => format!("panic: {message}"),
                 None => "panic".into(),
             },
-            by_assertion: testrun::assertion_failed(output),
+            by_assertion: testrun::assertion_failed(own),
             input,
             origin: name.map(|name| crate::origin::of(output, name, &roots).to_string()),
         }
@@ -814,5 +816,63 @@ mod tests {
             ..crate::config::Rule::default()
         };
         assert_eq!(skipped(&[own, kept]), ["", "", "", ""]);
+    }
+
+    /// libtest's output when two tests catch a mutant, failing differently: one on its
+    /// assertion, the other on the language's own overflow panic, each in its own section.
+    const TWO_CATCHES: &str = "running 2 tests
+tests::one_more_in_is_one_more_out --- FAILED
+tests::zero_changes_nothing --- FAILED
+
+failures:
+
+---- tests::one_more_in_is_one_more_out stdout ----
+
+thread 'tests::one_more_in_is_one_more_out' (410563793) panicked at src/lib.rs:13:14:
+assertion `left == right` failed
+  left: 9
+ right: 11
+
+one_more_in_is_one_more_out failed after 1 try (seed 0xe4ee532f7f54ef65)
+  shrunk counterexample: 10, 0
+                 pin it: .example((10_u64, 0_u64))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- tests::zero_changes_nothing stdout ----
+
+thread 'tests::zero_changes_nothing' (410563794) panicked at src/lib.rs:18:62:
+attempt to subtract with overflow
+
+zero_changes_nothing failed after 1 try (seed 0x215d2dbcf4dd04d1)
+  shrunk counterexample: 1
+                 pin it: .example(1_u64)
+
+
+failures:
+    tests::one_more_in_is_one_more_out
+    tests::zero_changes_nothing
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+";
+
+    /// Every field of a catch describes the one test named, never another that failed beside it:
+    /// what it failed with, whether an assertion failed it, its input and the failure's origin.
+    #[test]
+    fn a_catch_is_described_by_its_own_tests_failure_alone() {
+        let nowhere = Path::new("/nonexistent/mutastic");
+        let asserted = Rust.caught(
+            nowhere,
+            Some("tests::one_more_in_is_one_more_out"),
+            TWO_CATCHES,
+        );
+        assert_eq!(asserted.with, "panic");
+        assert!(asserted.by_assertion);
+        assert_eq!(asserted.input.as_deref(), Some("10, 0"));
+        assert_eq!(asserted.origin.as_deref(), Some("assertion"));
+        let overflowed = Rust.caught(nowhere, Some("tests::zero_changes_nothing"), TWO_CATCHES);
+        assert_eq!(overflowed.with, "panic: attempt to subtract with overflow");
+        assert!(!overflowed.by_assertion);
+        assert_eq!(overflowed.input.as_deref(), Some("1"));
+        assert_eq!(overflowed.origin.as_deref(), Some("unknown"));
     }
 }

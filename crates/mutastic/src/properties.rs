@@ -487,7 +487,7 @@ const BOLERO_FAILURE: &str = "======================== Test Failure ============
 
 /// What libtest printed of one test's run: its `---- name stdout ----` section, up to the next
 /// test's or the list of failures; the whole output when it has no such section.
-fn section<'a>(output: &'a str, test: &str) -> &'a str {
+pub(crate) fn section<'a>(output: &'a str, test: &str) -> &'a str {
     let header = format!("---- {test} stdout ----");
     let Some(start) = output.find(&header) else {
         return output;

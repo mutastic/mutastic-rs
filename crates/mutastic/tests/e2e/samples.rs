@@ -388,6 +388,54 @@ fn a_catch_says_where_it_failed() {
     );
 }
 
+/// Two tests catch `-` for `+`, failing differently: one on its assertion, the other on the
+/// overflow. Every field of the catch is the first's, the test it names: what it failed with and
+/// where, never the other test's overflow, in its event and in what `verify` says. With every
+/// catch listed, the same.
+#[test]
+fn every_field_of_a_catch_describes_the_test_it_names() {
+    let dir = fixture("two-catches");
+    for every in [false, true] {
+        let mut args = vec!["run", &dir, "--format=jsonl"];
+        if every {
+            args.push("--kill-matrix");
+        }
+        let (_, stdout) = mutastic(&args);
+        let minus = events(&stdout)
+            .into_iter()
+            .find(|e| e["reason"] == "mutant-finished" && e["mutation"]["replacement"] == "-")
+            .unwrap_or_else(|| panic!("no `-` mutant: {stdout}"));
+        assert_eq!(minus["status"], "Killed", "{minus}");
+        assert_eq!(
+            minus["caughtBy"], "tests::one_more_in_is_one_more_out",
+            "{minus}"
+        );
+        assert_eq!(minus["caughtWith"], "panic", "{minus}");
+        assert_eq!(minus["failureOrigin"], "assertion", "{minus}");
+        assert!(minus.get("caughtInput").is_none(), "{minus}");
+        if !every {
+            // verify says how it was caught from the same test's failure: an assertion, so no
+            // panic message.
+            let id = minus["id"].as_str().unwrap();
+            let (_, said) = mutastic(&["verify", id, &dir]);
+            assert_eq!(
+                said,
+                format!("mutastic: {id} is caught by tests::one_more_in_is_one_more_out\n")
+            );
+        }
+        if every {
+            assert_eq!(
+                minus["caughtByAll"],
+                serde_json::json!([
+                    "tests::one_more_in_is_one_more_out",
+                    "tests::zero_changes_nothing"
+                ]),
+                "{minus}"
+            );
+        }
+    }
+}
+
 /// The mutants of a run, by function: each one's status and the first line of its card.
 fn by_function(stdout: &str) -> Vec<(String, String, String)> {
     let mut found: Vec<(String, String, String)> = events(stdout)
