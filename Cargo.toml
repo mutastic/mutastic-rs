@@ -14,7 +14,7 @@ exclude = ["fixtures", "pointer"]
 resolver = "2"
 
 [workspace.package]
-version = "1.5.1"
+version = "1.5.2"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/mutastic/mutastic-rs"
@@ -33,10 +33,10 @@ rust-version = "1.91"
 # kit of its own release, never a newer one. `scripts/release-prepare.sh` moves them with the
 # version above.
 [workspace.dependencies]
-tastic-terminal = { path = "crates/tastic-terminal", version = "=1.5.1" }
-tastic-output = { path = "crates/tastic-output", version = "=1.5.1" }
-tastic-cli = { path = "crates/tastic-cli", version = "=1.5.1" }
-mutastic-core = { path = "crates/mutastic-core", version = "=1.5.1" }
+tastic-terminal = { path = "crates/tastic-terminal", version = "=1.5.2" }
+tastic-output = { path = "crates/tastic-output", version = "=1.5.2" }
+tastic-cli = { path = "crates/tastic-cli", version = "=1.5.2" }
+mutastic-core = { path = "crates/mutastic-core", version = "=1.5.2" }
 
 [workspace.lints.rust]
 # Forbidden, not denied: an `#[allow]` further down can't switch it back on. Only

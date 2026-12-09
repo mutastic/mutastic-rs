@@ -8,6 +8,25 @@ newest come first.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
+## 1.5.2 (2026-12-08)
+
+### Fixes
+
+- **The installer's last words name Swift projects too.** On macOS and Linux, `install.sh` ended
+  with "in a Cargo, Maven or Gradle project: mutastic run", though `mutastic` runs a SwiftPM package
+  or an Xcode project too, fetching the Swift edition the first time. It now says so. On Windows,
+  where the Swift edition doesn't run, both installers say a Swift project runs in WSL.
+
+### Internal
+
+- **serde moves from 1.0.229, which was yanked, to 1.0.230.** cargo-deny refuses a yanked crate, so
+  its check failed every pull request until the lockfile moved.
+- **Release verify's binstall job asks GitHub's API with the run's token, and finds the Java
+  edition's sample test where 1.5.1 moved it.** On macOS, binstall's unauthenticated request for
+  the release was refused (403) and timed out, so `cargo binstall` failed there for 1.5.1; and the
+  install jobs looked for `PricingSampleTest` in `src/test`, which Java 1.5.1 moved to
+  `src/integrationTest`.
+
 ## 1.5.1 (2026-12-08)
 
 ### Card changes
