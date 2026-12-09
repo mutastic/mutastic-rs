@@ -103,6 +103,10 @@ def without_hints(lines):
     return lines
 
 
+# The lines that name code left out of a run by the project's own names, so inside the fence.
+LEFT_OUT = ("not mutated: const (", "not built here: ")
+
+
 def agent_shape(path, status, finished):
     """What's wrong with the agent run's head, or "ok". The verdict first; then reports: and the
     other lines that come before the rules; rules:, decline:, maybe tasks: and the unsafe line;
@@ -131,15 +135,15 @@ def agent_shape(path, status, finished):
                 rest = rest[1:]
         if not rest:
             return "ok"
-        # Code not built here is the project's to quote, so it still opens a fence at full marks,
-        # holding only its `not built here:` lines.
+        # Const code's items and the cfgs of code not built here are the project's to quote, so
+        # they still open a fence at full marks, holding only their lines (decisions 35 and 82).
         opening = re.match(r"<<mutastic-data (?P<token>[0-9a-f]{8})>> ", rest[0])
         inside = rest[1:-1]
         if (
             opening
             and rest[-1] == f"<<end mutastic-data {opening.group('token')}>>"
-            and any(line.startswith("not built here: ") for line in inside)
-            and all(line == "" or line.startswith("not built here: ") for line in inside)
+            and any(line.startswith(LEFT_OUT) for line in inside)
+            and all(line == "" or line.startswith(LEFT_OUT) for line in inside)
         ):
             return "ok"
         return "after the head at full marks: " + rest[0][:80]
