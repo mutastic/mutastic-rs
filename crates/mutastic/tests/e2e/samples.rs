@@ -649,14 +649,16 @@ fn const_code_is_named_as_left_out_and_kept_out_of_the_score() {
         "not mutated: const (9), in {items}; const code is worked out when the crate compiles, \
          so a run can't switch it\n"
     );
-    let (code, human) = mutastic(&["run", &dir, "--format=full"]);
-    assert_eq!(code, 0, "{human}");
-    assert!(human.contains(&format!("  Left out  {line}")), "{human}");
-    assert!(
-        human.contains("   Mutants  ✓ 3 caught · 2 skipped (2 twin) (5)\n"),
-        "{human}"
-    );
-    assert!(human.contains("     Score  100.0%  [PASS]"), "{human}");
+    for format in ["full", "brief", "concise", "grouped"] {
+        let (code, human) = mutastic(&["run", &dir, &format!("--format={format}")]);
+        assert_eq!(code, 0, "{human}");
+        assert!(human.contains(&format!("  Left out  {line}")), "{human}");
+        assert!(
+            human.contains("   Mutants  ✓ 3 caught · 2 skipped (2 twin) (5)\n"),
+            "{human}"
+        );
+        assert!(human.contains("     Score  100.0%  [PASS]"), "{human}");
+    }
     let (code, agent) = mutastic(&["run", &dir, "--format=agent"]);
     assert_eq!(code, 0, "{agent}");
     assert!(

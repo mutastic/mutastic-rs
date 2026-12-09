@@ -1121,6 +1121,8 @@ impl Finder<'_> {
     /// const parameter's default, and an array's length. Each place is walked on its own, as the
     /// walk stops at the next one inside it, so none is counted twice.
     fn const_code(&mut self, root: &SyntaxNode) {
+        // The last function's, which may hold a const block's value (`return const { 7 };`).
+        self.returned.clear();
         for node in root.descendants() {
             let Some(values) = const_values(&node) else {
                 continue;
@@ -1137,28 +1139,10 @@ impl Finder<'_> {
             let Some((owner, name)) = const_owner(&node) else {
                 continue;
             };
-            let index = self.found.functions.len();
-            let start = usize::from(range.start());
-            self.found.functions.push(Function {
-                ordinal: index as u32 + 1,
-                name: name.clone(),
-                path: item_path(self.module, &owner, &name),
-                module: self.module.to_string(),
-                file: self.file.to_path_buf(),
-                range: start..usize::from(range.end()),
-                body_open: start,
-                numbers: Vec::new(),
-                public: false,
-                ext: crate::rust_model::Function {
-                    callable: None,
-                    inputs: Vec::new(),
-                },
-            });
-            self.in_const = Some(self.found.functions[index].path.clone());
-            self.returned.clear();
-            self.errors.clear();
+            self.in_const = Some(item_path(self.module, &owner, &name));
+            // No function's: what's counted is never made, so nothing looks one up.
             let context = Context {
-                function: index,
+                function: usize::MAX,
                 returns: None,
                 in_closure: false,
                 tier: Tier::Safe,
@@ -1167,7 +1151,6 @@ impl Finder<'_> {
                 self.walk(&value, context);
             }
             self.in_const = None;
-            self.found.functions.truncate(index);
         }
     }
 
@@ -1841,9 +1824,18 @@ fn const_values(node: &SyntaxNode) -> Option<Vec<SyntaxNode>> {
 /// named item around it (`LIMIT`, `Batch`, the function whose body holds a const block).
 fn const_owner(node: &SyntaxNode) -> Option<(SyntaxNode, String)> {
     node.ancestors().find_map(|ancestor| {
+        // `const _` has no name but `_`, and an impl's own header is its type's.
+        if let Some(item) = ast::Const::cast(ancestor.clone()) {
+            let name = item
+                .name()
+                .map_or("_".into(), |name| name.text().to_string());
+            return Some((ancestor, name));
+        }
+        if let Some(ty) = ast::Impl::cast(ancestor.clone()).and_then(|imp| imp.self_ty()) {
+            return Some((ancestor, type_head(&plain(ty.syntax()))));
+        }
         let name = ast::Fn::cast(ancestor.clone())
             .and_then(|item| item.name())
-            .or_else(|| ast::Const::cast(ancestor.clone()).and_then(|item| item.name()))
             .or_else(|| ast::Static::cast(ancestor.clone()).and_then(|item| item.name()))
             .or_else(|| ast::Adt::cast(ancestor.clone()).and_then(|item| item.name()))
             .or_else(|| ast::TypeAlias::cast(ancestor.clone()).and_then(|item| item.name()))
@@ -2114,6 +2106,10 @@ mod tests {
     ];
 
     fn found(source: &str) -> Crate {
+        found_by(source, CORE)
+    }
+
+    fn found_by(source: &str, operators: &[&str]) -> Crate {
         let dir = std::env::temp_dir().join(format!(
             "mutastic-sites-{}-{}",
             std::process::id(),
@@ -2121,7 +2117,7 @@ mod tests {
         ));
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(dir.join("src/lib.rs"), source).unwrap();
-        let found = find(&dir, "sample", &[PathBuf::from("src/lib.rs")], CORE);
+        let found = find(&dir, "sample", &[PathBuf::from("src/lib.rs")], operators);
         std::fs::remove_dir_all(&dir).ok();
         found
     }
@@ -2268,12 +2264,56 @@ mod tests {
         );
         let ids =
             |found: &Crate| -> Vec<String> { found.mutants.iter().map(|m| m.id.clone()).collect() };
-        let without_const = super::tests::found(
+        let without_const = found_by(
             "pub fn fits(items: u32) -> bool { items <= LIMIT + HALF }\n\
              pub fn wide(x: [u8; 2]) -> u8 { x[0] + 1 }",
+            CORE,
         );
         assert!(!without_const.mutants.is_empty());
         assert_eq!(ids(&found), ids(&without_const));
+    }
+
+    /// Only const code is counted, each place once, under the item it's in, named or not; and the
+    /// functions kept are the runtime ones alone.
+    #[test]
+    fn const_code_is_counted_once_and_leaves_no_function_behind() {
+        let counted = |source: &str, operators: &[&str]| -> Vec<(String, usize)> {
+            found_by(source, operators)
+                .not_mutated_const
+                .into_iter()
+                .collect()
+        };
+        let kept = found(
+            "pub const fn a() -> u32 { 1 + 1 }\n\
+             pub const B: u32 = 1 + 1;\n\
+             pub fn c() {}",
+        );
+        let paths: Vec<&str> = kept.functions.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, ["c"]);
+        // Only `[x; N]` has a length: a listed element is runtime code, mutated where it is.
+        assert_eq!(
+            counted("pub fn f() { let _ = [1 + 1, 2 + 2]; }", &[MATH]),
+            []
+        );
+        // Code the parser can't vouch for isn't judged.
+        assert_eq!(counted("pub const A: u32 = 1 + 1 +;", &[MATH]), []);
+        assert_eq!(
+            counted(
+                "pub fn f() -> u32 { return const { 7 }; }",
+                &[CONSTANT_VALUE]
+            )
+            .len(),
+            1
+        );
+        assert_eq!(
+            counted(
+                "const _: usize = 1 + 1;\n\
+                 pub struct P<const N: usize>;\n\
+                 impl P<{ 1 + 1 }> {}",
+                &[MATH]
+            ),
+            [("P".to_string(), 1), ("_".to_string(), 1)]
+        );
     }
 
     #[test]
