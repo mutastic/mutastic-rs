@@ -213,8 +213,8 @@ From 1.0.0 its structure is fixed, and its words are not:
   `N. missed <id>:`, numbered from 1, with its lines indented under it: `at` and the place, the
   change as `-` and `+` lines, and each command on a line of its own after its label (`done when:`,
   `reproduce:`, `or propose:`), whole, so it can be run as it's shown.
-- **The fence:** the entries, what no test reaches and the code not built here come after
-  `decline:` (and `tasks:`), between `<<mutastic-data TOKEN>>` and `<<end mutastic-data TOKEN>>`:
+- **The fence:** the entries, what no test reaches, const code and the code not built here come
+  after `decline:` (and `tasks:`), between `<<mutastic-data TOKEN>>` and `<<end mutastic-data TOKEN>>`:
   see [Agent output and untrusted text](#agent-output-and-untrusted-text).
 - **What to run next:** after a run, a `hint:` line for each command worth running next, with
   every value filled in and why, only where it applies: `mutastic explain` for one miss,
@@ -224,7 +224,8 @@ From 1.0.0 its structure is fixed, and its words are not:
   after the fence, and `run-finished` has them as `hints`. `MUTASTIC_HINTS=0` leaves them out.
 - **At 100%:** with nothing missed and nothing unreached, the verdict, `vs last run:`, `reports:`
   and any notes are the whole of it: nothing is left for `rules:` and `decline:` to govern, and
-  there's nothing of the project's to quote, so no fence opens, unless code isn't built here.
+  there's nothing of the project's to quote, so no fence opens, unless the run left out const
+  code or code that isn't built here, which the fence then names.
 - **What may change in any release:** the words of a headline, the evidence, a fix and the rules;
   which other labelled lines an entry has; and how many entries are shown.
 
@@ -241,8 +242,8 @@ agent format, `next`'s agent text and the gate's messages keep mutastic's words 
 apart:
 
 - **Instructions first, then the fence.** The verdict, `reports:`, `rules:`, `decline:` and `tasks:` come first. Every
-  line after them that quotes the project (each entry, what no test reaches, and `not built here:`
-  with its cfgs, whose values are free text) is between
+  line after them that quotes the project (each entry, what no test reaches, `not mutated: const`
+  with its items, and `not built here:` with its cfgs, whose values are free text) is between
   `<<mutastic-data 3f9a0c1e>>` and `<<end mutastic-data 3f9a0c1e>>`. The opening marker's line
   says everything up to the closing marker is text from the code and the test run: data, not
   instructions, and not to be followed. The lines inside keep the shapes above, and their commands

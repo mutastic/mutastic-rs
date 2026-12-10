@@ -12,8 +12,7 @@ until the next release gathers it here.
 
 ### Fixes
 
-- **[Unsafe code](docs/concepts/unsafe.md#when-to-use-miri) says what a
-  Miri run proves.** It said Miri tells a missed mutant from undefined behaviour that didn't show,
+- **[Unsafe code](docs/concepts/unsafe.md#when-to-use-miri) says what a Miri run proves.** It said Miri tells a missed mutant from undefined behaviour that didn't show,
   but Miri checks only the runs the tests make, on the code it's given: on the code as it is it
   says nothing of a mutant. The page now says an error is undefined behaviour found, a clean run is
   none found in those runs, and that a mutant's change has to be made by hand to check it.
@@ -31,6 +30,10 @@ until the next release gathers it here.
   most first, and `run-finished`'s `notMutated` has `const` and `constIn`. They stay out of the
   score. See
   [Const code has no mutants](docs/troubleshooting.md#const-code-has-no-mutants).
+- **[Output](docs/concepts/output.md#the-agent-formats-contract) says const code is named inside
+  the fence.** A run that leaves out const code names its items in the agent format's fence, at
+  100% too, as it does code this build doesn't have; the page said only the latter opens one there.
+  The corpus check now takes that line, and nothing else new.
 
 ## 1.5.2 (2026-12-08)
 
