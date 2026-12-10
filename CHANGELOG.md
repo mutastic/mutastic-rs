@@ -8,6 +8,33 @@ newest come first.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
+## 1.5.3 (2026-12-09)
+
+### Fixes
+
+- **[Unsafe code](docs/concepts/unsafe.md#when-to-use-miri) says what a Miri run proves.** It said Miri tells a missed mutant from undefined behaviour that didn't show,
+  but Miri checks only the runs the tests make, on the code it's given: on the code as it is it
+  says nothing of a mutant. The page now says an error is undefined behaviour found, a clean run is
+  none found in those runs, and that a mutant's change has to be made by hand to check it.
+- **A catch is described by the test that caught it.** When two tests caught a mutant, failing
+  differently, a `mutant-finished` event named the first with `caughtBy`, `caughtInput` and
+  `failureOrigin`, but gave the other's panic as `caughtWith`: an assertion's catch could read as
+  `panic: attempt to subtract with overflow`, and `verify` said it was caught through that panic.
+  `caughtWith` was the first language panic anywhere in the run's output; it's now read from the
+  catching test's own output, as the other fields are.
+- **Const code is named as left out.** A `const fn`'s body, a `const` or `static` value, a const
+  block or argument, an enum's discriminant and an array's length are worked out when the crate
+  compiles, so a run can't switch them and they get no mutants; the run didn't say so, and a crate
+  with much const code looked better tested than it is. The summary's `Left out` row, the agent
+  format and `mutants` now say ``not mutated: const (9), in `next_id` (2), …``, the items with the
+  most first, and `run-finished`'s `notMutated` has `const` and `constIn`. They stay out of the
+  score. See
+  [Const code has no mutants](docs/troubleshooting.md#const-code-has-no-mutants).
+- **[Output](docs/concepts/output.md#the-agent-formats-contract) says const code is named inside
+  the fence.** A run that leaves out const code names its items in the agent format's fence, at
+  100% too, as it does code this build doesn't have; the page said only the latter opens one there.
+  The corpus check now takes that line, and nothing else new.
+
 ## 1.5.2 (2026-12-08)
 
 ### Fixes
