@@ -1,10 +1,10 @@
 #!/bin/sh
-# Checks a commit message against Conventional Commits and 50/72, as CONTRIBUTING.md describes.
+# Checks a commit message against Conventional Commits and 42/72, as CONTRIBUTING.md describes.
 # Git runs it as the commit-msg hook (`git config core.hooksPath .githooks`), and CI runs it on
 # each new commit through check-commits. POSIX sh and awk only, so it runs anywhere git does.
 #
-#   type(scope)!: subject     at most 50 characters, lower case, no full stop at the end
-#                             (over 42 warns: a pull request title gains " (#N)")
+#   type(scope)!: subject     at most 42 characters (50 for a squash merge's, ending " (#N)"),
+#                             lower case, no full stop at the end
 #   (blank line)
 #   body                      lines of at most 72 characters, saying why
 #
@@ -46,10 +46,9 @@ END {
     }
   }
   if (s ~ /^[a-z]+(\([^)]*\))?!?: [A-Z]/) fail("the subject starts with a capital after the colon; use lower case")
-  if (chars(s) > 50) fail("the subject is " chars(s) " characters; keep it to 50")
-  # A pull request title gains " (#N)" in its squash merge; at 42 it fits to #9999.
-  else if (chars(s) > 42 && s !~ / \(#[0-9]+\)$/)
-    print "commit-msg: warning: the subject is " chars(s) " characters; as a pull request title, \" (#1234)\" takes it past 50, so keep it to 42" > "/dev/stderr"
+  # A squash merge adds " (#N)" to a pull request title, and up to #9999 that fits in 50 from 42.
+  if (s ~ / \(#[0-9]+\)$/) { if (chars(s) > 50) fail("the subject is " chars(s) " characters; keep it to 50") }
+  else if (chars(s) > 42) fail("the subject is " chars(s) " characters; keep it to 42, so a squash merge\x27s \" (#1234)\" still fits in 50")
   if (s ~ /\.$/) fail("the subject ends with a full stop; drop it")
   if (n >= 2 && line[2] != "") fail("line 2 must be blank, between the subject and the body")
 

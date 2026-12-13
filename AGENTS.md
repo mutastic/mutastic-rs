@@ -65,7 +65,7 @@ Formatting is rustfmt's, with its defaults: that is the spec, not taste.
     before reaching for it. The one exception is `crates/tastic-terminal`, the C calls for the
     terminal: one operation to an `unsafe` block, each with its `// SAFETY:` comment, in an `ffi`
     module, and the logic over them tested against a fake (see [ARCHITECTURE.md](ARCHITECTURE.md)).
-16. Commits follow Conventional Commits and 50/72: `type(scope): subject` in at most 50
+16. Commits follow Conventional Commits and 42/72: `type(scope): subject` in at most 42
     characters, imperative and lower case; a blank line; then a body wrapped at 72 that says why.
     The diff already says what.
 

@@ -33,19 +33,6 @@ stops() {
   fi
 }
 
-# warns <name> <expected warning> <message>: passes, saying so
-warns() {
-  cases=$((cases + 1))
-  printf '%s\n' "$3" > "$message"
-  if ! sh ./commit-msg "$message" 2> "$message.err"; then
-    echo "FAIL $1: stopped a good message: $(cat "$message.err")"
-    failures=$((failures + 1))
-  elif ! grep -qF "$2" "$message.err"; then
-    echo "FAIL $1: expected the warning \"$2\", got: $(cat "$message.err")"
-    failures=$((failures + 1))
-  fi
-}
-
 # quiet <name> <message>: passes, saying nothing
 quiet() {
   cases=$((cases + 1))
@@ -62,11 +49,11 @@ long_trailer='Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> and a long
 passes "subject only" "fix: keep the exit status"
 passes "scope" "feat(cli): add --since to run"
 passes "breaking" "feat(api)!: drop the old event names"
-passes "50 characters" "docs(engine): $(printf '%036d' 0)"
 quiet "42 characters" "docs(engine): $(printf '%028d' 0)"
-warns "43 characters" "the subject is 43 characters; as a pull request title" "docs(engine): $(printf '%029d' 0)"
+stops "43 characters" "the subject is 43 characters; keep it to 42" "docs(engine): $(printf '%029d' 0)"
 quiet "a squash merge's 50" "docs(engine): $(printf '%029d' 0) (#123)"
-passes "characters, not bytes (57 bytes)" "docs: naïve résumé café déjà vu, über straße faç"
+stops "a squash merge's 51" "the subject is 51 characters; keep it to 50" "docs(engine): $(printf '%030d' 0) (#123)"
+passes "characters, not bytes (49 bytes)" "docs: naïve résumé café déjà vu, über stra"
 passes "body and trailer" "fix(report): order covering tests by name
 
 Cards listed tests in the order they first ran, so two runs of the same
