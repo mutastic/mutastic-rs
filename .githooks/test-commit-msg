@@ -33,14 +33,27 @@ stops() {
   fi
 }
 
+# quiet <name> <message>: passes, saying nothing
+quiet() {
+  cases=$((cases + 1))
+  printf '%s\n' "$2" > "$message"
+  if ! sh ./commit-msg "$message" 2> "$message.err" || [ -s "$message.err" ]; then
+    echo "FAIL $1: expected no word, got: $(cat "$message.err")"
+    failures=$((failures + 1))
+  fi
+}
+
 long_url='See https://github.com/mutastic/mutastic/blob/main/docs/src/content/docs/guides/running-in-ci.md'
 long_trailer='Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> and a long tail of text'
 
 passes "subject only" "fix: keep the exit status"
 passes "scope" "feat(cli): add --since to run"
 passes "breaking" "feat(api)!: drop the old event names"
-passes "50 characters" "docs(engine): $(printf '%036d' 0)"
-passes "characters, not bytes (57 bytes)" "docs: naïve résumé café déjà vu, über straße faç"
+quiet "42 characters" "docs(engine): $(printf '%028d' 0)"
+stops "43 characters" "the subject is 43 characters; keep it to 42" "docs(engine): $(printf '%029d' 0)"
+quiet "a squash merge's 50" "docs(engine): $(printf '%029d' 0) (#123)"
+stops "a squash merge's 51" "the subject is 51 characters; keep it to 50" "docs(engine): $(printf '%030d' 0) (#123)"
+passes "characters, not bytes (49 bytes)" "docs: naïve résumé café déjà vu, über stra"
 passes "body and trailer" "fix(report): order covering tests by name
 
 Cards listed tests in the order they first ran, so two runs of the same
@@ -146,7 +159,11 @@ commit_on 2026-01-01 "The first commit, in the older style"
 git_in switch -q -c older
 commit_on 2026-01-02 "Work on a branch, written before the hook"
 git_in switch -q main
-commit_on 2026-02-01 "ci: check commit messages" .githooks/commit-msg
+# The hook as first added, before the 42-character rule: 50 for every subject.
+mkdir -p "$repo/.githooks"
+sed 's/^short=42$/short=50/' ./commit-msg > "$repo/.githooks/commit-msg"
+git_in add .githooks/commit-msg
+commit_on 2026-02-01 "ci: check commit messages"
 commit_on 2026-02-01 "ci: add check-commits" .githooks/check-commits
 base=$(git_in rev-parse HEAD)
 commit_on 2026-02-02 "fix: keep the exit status"
@@ -156,6 +173,15 @@ checks "older commit merged later" 0 "not checked, written 2026-01-02, before th
 checks "older commit counted" 0 "2 commit(s) since" "$base"
 commit_on 2026-02-04 "Keep the exit status, in the older style"
 checks "new commit in the older style" 1 "Keep the exit status, in the older style" "$base"
+
+# The 42-character rule, added later: a commit written under 50 keeps 50, one written since doesn't.
+git_in reset -q --hard HEAD~1
+base=$(git_in rev-parse HEAD)
+commit_on 2026-02-06 "fix: keep the exit status of the whole run, too"
+commit_on 2026-02-07 "ci: stop a subject past 42" .githooks/commit-msg
+checks "written under 50" 0 "2 commit(s) since" "$base"
+commit_on 2026-02-08 "fix: keep the exit status of the whole runs"
+checks "written under 42" 1 "the subject is 43 characters; keep it to 42" "$base"
 
 # merge-pr, against a fake gh that answers for pull request #59 and writes down the merge it is
 # asked for. FAKE_QUEUE says whether main has a merge queue, FAKE_SQUASH what the squash commit's
