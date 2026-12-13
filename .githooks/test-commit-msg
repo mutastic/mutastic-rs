@@ -159,7 +159,11 @@ commit_on 2026-01-01 "The first commit, in the older style"
 git_in switch -q -c older
 commit_on 2026-01-02 "Work on a branch, written before the hook"
 git_in switch -q main
-commit_on 2026-02-01 "ci: check commit messages" .githooks/commit-msg
+# The hook as first added, before the 42-character rule: 50 for every subject.
+mkdir -p "$repo/.githooks"
+sed 's/^short=42$/short=50/' ./commit-msg > "$repo/.githooks/commit-msg"
+git_in add .githooks/commit-msg
+commit_on 2026-02-01 "ci: check commit messages"
 commit_on 2026-02-01 "ci: add check-commits" .githooks/check-commits
 base=$(git_in rev-parse HEAD)
 commit_on 2026-02-02 "fix: keep the exit status"
@@ -169,6 +173,15 @@ checks "older commit merged later" 0 "not checked, written 2026-01-02, before th
 checks "older commit counted" 0 "2 commit(s) since" "$base"
 commit_on 2026-02-04 "Keep the exit status, in the older style"
 checks "new commit in the older style" 1 "Keep the exit status, in the older style" "$base"
+
+# The 42-character rule, added later: a commit written under 50 keeps 50, one written since doesn't.
+git_in reset -q --hard HEAD~1
+base=$(git_in rev-parse HEAD)
+commit_on 2026-02-06 "fix: keep the exit status of the whole run, too"
+commit_on 2026-02-07 "ci: stop a subject past 42" .githooks/commit-msg
+checks "written under 50" 0 "2 commit(s) since" "$base"
+commit_on 2026-02-08 "fix: keep the exit status of the whole runs"
+checks "written under 42" 1 "the subject is 43 characters; keep it to 42" "$base"
 
 # merge-pr, against a fake gh that answers for pull request #59 and writes down the merge it is
 # asked for. FAKE_QUEUE says whether main has a merge queue, FAKE_SQUASH what the squash commit's

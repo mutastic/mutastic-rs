@@ -35,6 +35,10 @@ done
 
 # Written before the convention, on a branch merged since: the older style too.
 convention=$(git log -1 --format=%at "$boundary")
+# Written before the 42-character rule: judged by 50, the rule it was written under.
+tightened=$(git log -S'short=42' --format=%H --reverse "$head" HEAD -- .githooks/commit-msg | head -n 1)
+strict=0
+[ -z "$tightened" ] || strict=$(git log -1 --format=%at "$tightened")
 
 message=$(mktemp)
 trap 'rm -f "$message" "$message.err"' EXIT
@@ -50,7 +54,10 @@ for commit in $(git rev-list --reverse $range); do
   fi
   checked=$((checked + 1))
   git log -1 --format=%B "$commit" > "$message"
-  if ! sh .githooks/commit-msg "$message" 2> "$message.err"; then
+  before=
+  [ "$(git log -1 --format=%at "$commit")" -ge "$strict" ] || before=--before-42
+  # shellcheck disable=SC2086 # $before is empty or one word
+  if ! sh .githooks/commit-msg "$message" $before 2> "$message.err"; then
     git log -1 --format='%h %s' "$commit" >&2
     sed 's/^/  /' "$message.err" >&2
     failed=$((failed + 1))

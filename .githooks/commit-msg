@@ -11,8 +11,8 @@
 # URLs, indented or fenced code and trailers (Co-Authored-By: and the like) may run longer.
 # Merges, reverts and fixup!/squash!/amend! commits are left alone.
 
-if [ "$#" -ne 1 ] || [ ! -r "$1" ]; then
-  echo "usage: commit-msg <message file>" >&2
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -r "$1" ]; then
+  echo "usage: commit-msg <message file> [--before-42]" >&2
   exit 2
 fi
 
@@ -20,8 +20,13 @@ fi
 guide=CONTRIBUTING.md
 top=$(git rev-parse --show-toplevel 2>/dev/null) && [ ! -f "$top/CONTRIBUTING.md" ] && guide=README.md
 
+# The subject's limit: 42, or 50 for a commit written before that rule, which check-commits
+# says with --before-42, so a commit is judged by the rule it was written under.
+short=42
+[ "${2:-}" = --before-42 ] && short=50
+
 # Count characters, not bytes: drop UTF-8 continuation bytes before counting.
-LC_ALL=C awk -v guide="$guide" '
+LC_ALL=C awk -v guide="$guide" -v short="$short" '
 function chars(s) { gsub(/[\200-\277]/, "", s); return length(s) }
 function fail(m) { print "commit-msg: " m > "/dev/stderr"; bad = 1 }
 # Git strips comment lines, and everything below the scissors line, after this hook runs.
@@ -48,7 +53,7 @@ END {
   if (s ~ /^[a-z]+(\([^)]*\))?!?: [A-Z]/) fail("the subject starts with a capital after the colon; use lower case")
   # A squash merge adds " (#N)" to a pull request title, and up to #9999 that fits in 50 from 42.
   if (s ~ / \(#[0-9]+\)$/) { if (chars(s) > 50) fail("the subject is " chars(s) " characters; keep it to 50") }
-  else if (chars(s) > 42) fail("the subject is " chars(s) " characters; keep it to 42, so a squash merge\x27s \" (#1234)\" still fits in 50")
+  else if (chars(s) > short) fail("the subject is " chars(s) " characters; keep it to " short (short == 42 ? ", so a squash merge\x27s \" (#1234)\" still fits in 50" : ""))
   if (s ~ /\.$/) fail("the subject ends with a full stop; drop it")
   if (n >= 2 && line[2] != "") fail("line 2 must be blank, between the subject and the body")
 
