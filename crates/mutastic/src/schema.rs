@@ -386,6 +386,7 @@ pub fn runtime(sites: usize, edition: &str) -> String {
     };
     let apple = section("__DATA,__mod_init_func");
     let elf = section(".init_array");
+    let windows = section(".CRT$XCU");
     let eager = crate::wrapper::EAGER;
     format!(
         r#"
@@ -466,10 +467,11 @@ pub(crate) mod __mutastic {{
         active
     }}
 
-    #[cfg(all({eager}, any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "macos", target_os = "ios")))]
+    #[cfg(all({eager}, any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "macos", target_os = "ios", windows)))]
     #[used]
     #[cfg_attr(any(target_os = "macos", target_os = "ios"), {apple})]
-    #[cfg_attr(not(any(target_os = "macos", target_os = "ios")), {elf})]
+    #[cfg_attr(windows, {windows})]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "ios", windows)), {elf})]
     static EAGER: extern "C" fn() = {{
         extern "C" fn eager() {{
             read();
