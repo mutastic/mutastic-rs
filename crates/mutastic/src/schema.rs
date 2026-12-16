@@ -395,24 +395,33 @@ pub fn runtime(sites: usize, edition: &str) -> String {
 pub(crate) mod __mutastic {{
     // Written by mutastic into its own copy of this crate: your source has none of this.
     extern crate std;
-    use std::sync::atomic::{{AtomicBool, AtomicU32, Ordering::Relaxed}};
+    use std::sync::atomic::{{AtomicBool, AtomicU32, AtomicUsize, Ordering::Relaxed}};
     const UNREAD: u32 = u32::MAX;
     const COVERING: u32 = u32::MAX - 1;
     const SITES: usize = {sites};
     static ACTIVE: AtomicU32 = AtomicU32::new(UNREAD);
     static HIT: [AtomicBool; SITES + 1] = [const {{ AtomicBool::new(false) }}; SITES + 1];
     static OUT: std::sync::OnceLock<std::sync::Mutex<Option<std::fs::File>>> = std::sync::OnceLock::new();
-    static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<std::string::String>>> = std::sync::OnceLock::new();
-    /// Once `SEEN` holds as many lines as are kept, a call has nothing left to record.
+    /// How many calls have had their lines written, up to `KEPT`.
+    static LINES: AtomicUsize = AtomicUsize::new(0);
+    /// Once as many lines are written as are kept, a call has nothing left to record.
     static FULL: AtomicBool = AtomicBool::new(false);
     const KEPT: usize = 4096;
-    /// Twice as many slots as lines kept, so a thread's table is never more than half full.
+    /// Twice as many slots as lines kept, so the table is never more than half full.
     const SLOTS: usize = 2 * KEPT;
+    #[cfg(target_has_atomic = "64")]
+    type Word = u64;
+    #[cfg(target_has_atomic = "64")]
+    type Slot = std::sync::atomic::AtomicU64;
+    #[cfg(not(target_has_atomic = "64"))]
+    type Word = usize;
+    #[cfg(not(target_has_atomic = "64"))]
+    type Slot = std::sync::atomic::AtomicUsize;
+    /// The calls recorded, by a hash of their numbers, with 0 for none: a call seen before, on
+    /// any thread, is passed over without writing its line or taking a lock. A static, not a table
+    /// made on first use, so that recording a call allocates nothing in the code under test.
+    static RECORDED: [Slot; SLOTS] = [const {{ Slot::new(0) }}; SLOTS];
     std::thread_local! {{
-        /// The calls this thread has recorded, by a hash of their numbers, in a table of `SLOTS`
-        /// with 0 for none: a call seen before is passed over without writing its line or taking
-        /// the lock.
-        static MINE: std::cell::RefCell<std::vec::Vec<u64>> = const {{ std::cell::RefCell::new(std::vec::Vec::new()) }};
         /// How many calls this thread has recorded, up to `BUSY`.
         static CALLS: std::cell::Cell<u32> = const {{ std::cell::Cell::new(0) }};
     }}
@@ -420,29 +429,25 @@ pub(crate) mod __mutastic {{
     /// own time is measured without it: the line `b` says so, once.
     const BUSY: u32 = 100_000;
 
-    /// Whether this thread meets the call with `hash` for the first time; yes when it can't tell.
-    fn first_here(hash: u64) -> bool {{
-        MINE.try_with(|mine| {{
-            let Ok(mut mine) = mine.try_borrow_mut() else {{
-                return true;
-            }};
-            if mine.is_empty() {{
-                mine.resize(SLOTS, 0);
+    /// Whether the call with `hash` is met for the first time, on any thread, keeping it if so.
+    fn first(hash: u64) -> bool {{
+        let hash = (hash as Word).max(1);
+        let mut at = hash as usize % SLOTS;
+        for _ in 0..SLOTS {{
+            let held = RECORDED[at].load(Relaxed);
+            if held == hash {{
+                return false;
             }}
-            let mut at = hash as usize % SLOTS;
-            for _ in 0..SLOTS {{
-                if mine[at] == hash {{
-                    return false;
+            if held == 0 {{
+                match RECORDED[at].compare_exchange(0, hash, Relaxed, Relaxed) {{
+                    Ok(_) => return true,
+                    Err(now) if now == hash => return false,
+                    Err(_) => {{}}
                 }}
-                if mine[at] == 0 {{
-                    mine[at] = hash;
-                    return true;
-                }}
-                at = (at + 1) % SLOTS;
             }}
-            true
-        }})
-        .unwrap_or(true)
+            at = (at + 1) % SLOTS;
+        }}
+        false
     }}
 
     /// The live mutant's number, 0 for none; in the coverage pass, records that the site whose
@@ -479,19 +484,66 @@ pub(crate) mod __mutastic {{
         }} else {{
             std::env::var("MUTASTIC_ACTIVE").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
         }};
+        if active == COVERING {{
+            // The file opened, and its lock taken once, here: before `main` where the switches are
+            // read early, so that no call the tests make allocates to write its line.
+            drop(out().lock());
+        }}
         ACTIVE.store(active, Relaxed);
         active
     }}
 
-    fn write(line: &str) {{
-        let out = OUT.get_or_init(|| {{
+    /// The file the recorders write, `MUTASTIC_COVERAGE`.
+    fn out() -> &'static std::sync::Mutex<Option<std::fs::File>> {{
+        OUT.get_or_init(|| {{
             std::sync::Mutex::new(std::env::var_os("MUTASTIC_COVERAGE").and_then(|path| {{
                 std::fs::OpenOptions::new().create(true).append(true).open(path).ok()
             }}))
-        }});
-        if let Ok(mut file) = out.lock() {{
+        }})
+    }}
+
+    /// A line put together on the stack and written in pieces as it fills, so writing one
+    /// allocates nothing. It's written under the file's lock, so no other line comes between.
+    struct Line<'a> {{
+        file: &'a mut std::fs::File,
+        bytes: [u8; 1024],
+        len: usize,
+    }}
+
+    impl Line<'_> {{
+        fn flush(&mut self) {{
+            let _ = std::io::Write::write_all(self.file, &self.bytes[..self.len]);
+            self.len = 0;
+        }}
+
+        fn write_fmt(&mut self, args: std::fmt::Arguments<'_>) -> std::fmt::Result {{
+            std::fmt::Write::write_fmt(self, args)
+        }}
+    }}
+
+    impl std::fmt::Write for Line<'_> {{
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {{
+            let mut text = text.as_bytes();
+            while !text.is_empty() {{
+                if self.len == self.bytes.len() {{
+                    self.flush();
+                }}
+                let room = (self.bytes.len() - self.len).min(text.len());
+                self.bytes[self.len..self.len + room].copy_from_slice(&text[..room]);
+                self.len += room;
+                text = &text[room..];
+            }}
+            Ok(())
+        }}
+    }}
+
+    /// Writes the line `say` puts together to the file the recorders write.
+    fn write(say: impl FnOnce(&mut Line<'_>) -> std::fmt::Result) {{
+        if let Ok(mut file) = out().lock() {{
             if let Some(file) = file.as_mut() {{
-                let _ = std::io::Write::write_all(file, line.as_bytes());
+                let mut line = Line {{ file, bytes: [0; 1024], len: 0 }};
+                let _ = say(&mut line);
+                line.flush();
             }}
         }}
     }}
@@ -502,7 +554,7 @@ pub(crate) mod __mutastic {{
             // Read first: a site reached again, as most are, is a load, not a write every thread
             // waits on.
             if !flag.load(Relaxed) && !flag.swap(true, Relaxed) {{
-                write(&std::format!("h {{id}}\n"));
+                write(|line| std::write!(line, "h {{id}}\n"));
             }}
         }}
     }}
@@ -559,8 +611,8 @@ pub(crate) mod __mutastic {{
     }}
 
     /// Records the whole numbers a function was called with, in the coverage pass only, up to
-    /// `KEPT` lines. A test can call a function millions of times: a call this thread has seen
-    /// costs a hash, and once the lines are all kept, a load.
+    /// `KEPT` lines, allocating nothing. A test can call a function millions of times: a call seen
+    /// before costs a hash, and once the lines are all kept, a load.
     pub(crate) fn seen(function: u32, values: &[(&str, i128)]) {{
         let mut active = ACTIVE.load(Relaxed);
         if active == UNREAD {{
@@ -573,7 +625,7 @@ pub(crate) mod __mutastic {{
             if calls.get() < BUSY {{
                 calls.set(calls.get() + 1);
                 if calls.get() == BUSY {{
-                    write("b\n");
+                    write(|line| std::write!(line, "b\n"));
                 }}
             }}
         }});
@@ -588,23 +640,23 @@ pub(crate) mod __mutastic {{
                 hash = (hash.rotate_left(5) ^ half).wrapping_mul(0x517c_c1b7_2722_0a95);
             }}
         }}
-        if !first_here(hash.max(1)) {{
+        if !first(hash) {{
             return;
         }}
-        let mut line = std::format!("s {{function}}");
-        for (name, value) in values {{
-            line.push_str(&std::format!(" {{name}}={{value}}"));
+        let written = LINES.fetch_add(1, Relaxed);
+        if written + 1 >= KEPT {{
+            FULL.store(true, Relaxed);
         }}
-        line.push('\n');
-        let seen = SEEN.get_or_init(Default::default);
-        if let Ok(mut seen) = seen.lock() {{
-            if seen.len() < KEPT && seen.insert(line.clone()) {{
-                write(&line);
-            }}
-            if seen.len() >= KEPT {{
-                FULL.store(true, Relaxed);
-            }}
+        if written >= KEPT {{
+            return;
         }}
+        write(|line| {{
+            std::write!(line, "s {{function}}")?;
+            for (name, value) in values {{
+                std::write!(line, " {{name}}={{value}}")?;
+            }}
+            std::write!(line, "\n")
+        }});
     }}
 }}
 "#
