@@ -538,6 +538,7 @@ impl<'a, E: Reporting> View<'a, E> {
             suggestion,
             named.then_some(mutant.id.as_str()),
             at.as_ref(),
+            &result.covered_by,
         )?;
         Some(if self.shown {
             SuggestedTest {

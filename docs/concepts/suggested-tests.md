@@ -110,7 +110,9 @@ or one either side, by the parameter's name: `discount_at_the_total_edge` for 10
 `total >= 100`, `discount_just_below_the_total_edge` for 99. Anything else is named for its
 arguments, `postage_with_kilos_3`, as is a call of more than one. When the module has no `use super::*;`, the call is written
 with `super::`. When there's no test module, the card says where a new one goes, and the call is
-written with `super::` too.
+written with `super::` too. When the first covering test in the module is in a module nested in it,
+`tests::taxes::touches_tax`, the test goes beside that one, `// in mod tests::taxes`, as the Java
+edition puts it in a nested test class; the call is written with the path it needs from there.
 
 A value the source names is said its way, and names the test. A `const` in the function's file
 that the comparison reads (whose value is among the inputs tried) is passed by name, its value in

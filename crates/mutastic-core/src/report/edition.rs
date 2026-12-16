@@ -95,13 +95,16 @@ pub trait Reporting: Edition + Extension + Sized + 'static {
         built_by: Option<&str>,
     ) -> Option<Named>;
     /// The test to paste for `suggestion`, a call to `function` that `mutant` answers otherwise;
-    /// `id` names the mutant when the card has others. `None` when a test can't call it.
+    /// `id` names the mutant when the card has others, and `covered_by`, the tests that reach it,
+    /// where it goes, as the Java edition puts it beside the first. `None` when a test can't call
+    /// it.
     fn suggested_test(
         function: &Function<Self>,
         mutant: &Mutant,
         suggestion: &Suggestion,
         id: Option<&str>,
         named: Option<&Named>,
+        covered_by: &[String],
     ) -> Option<SuggestedTest>;
     /// For a function no test reaches, the assertion to start its first test with.
     fn starting_point(function: &Function<Self>, suggestion: &Suggestion) -> Option<String>;
@@ -334,6 +337,7 @@ impl Reporting for Plain {
         _: &Suggestion,
         _: Option<&str>,
         _: Option<&Named>,
+        _: &[String],
     ) -> Option<SuggestedTest> {
         None
     }

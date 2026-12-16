@@ -39,12 +39,15 @@ pub struct Receiver {
 
 /// The test module a suggested test goes in: its name, and whether it imports its parent's items
 /// (`use super::*;`), so a call needs no `super::`. `text` is its body, to keep a test's name
-/// free; empty for one in a file of its own.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// free; empty for one in a file of its own. `nested` is each module inside it, by its path from
+/// it, `taxes` or `taxes::vat`, and whether a call from there needs no path: it, and each module
+/// from it up to the function's, imports its parent's items.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TestModule {
     pub name: String,
     pub glob: bool,
     pub text: String,
+    pub nested: BTreeMap<String, bool>,
 }
 
 /// How a test calls a function.
@@ -392,10 +395,48 @@ fn test_module(item: &SyntaxNode) -> Option<TestModule> {
         .item_list()
         .map(|items| items.syntax().text().to_string())
         .unwrap_or_default();
+    let glob = text.contains("use super::*;");
+    let mut nested = BTreeMap::new();
+    if let Some(items) = chosen.item_list() {
+        modules_within(&items, "", glob, &mut nested);
+    }
     Some(TestModule {
         name: chosen.name()?.text().to_string(),
-        glob: text.contains("use super::*;"),
+        glob,
         text,
+        nested,
+    })
+}
+
+/// Each inline module in `items`, at any depth, into `nested` by its path from `items`'s module
+/// under `path`, with whether a call from it needs no path: `glob`, said of `items`'s module, and
+/// its own import of its parent's items.
+fn modules_within(
+    items: &ast::ItemList,
+    path: &str,
+    glob: bool,
+    nested: &mut BTreeMap<String, bool>,
+) {
+    for module in items.items().filter_map(module_item) {
+        let (Some(name), Some(inner)) = (module.name(), module.item_list()) else {
+            continue;
+        };
+        let at = if path.is_empty() {
+            name.text().to_string()
+        } else {
+            format!("{path}::{}", name.text())
+        };
+        let own_glob = glob && imports_parent(&inner);
+        nested.insert(at.clone(), own_glob);
+        modules_within(&inner, &at, own_glob, nested);
+    }
+}
+
+/// Whether a module's own items import every item of its parent: `use super::*;`.
+fn imports_parent(items: &ast::ItemList) -> bool {
+    items.items().any(|item| match item {
+        ast::Item::Use(import) => import.syntax().text() == "use super::*;",
+        _ => false,
     })
 }
 
@@ -490,7 +531,28 @@ mod tests {
         let tests = callable.tests.clone().unwrap();
         assert_eq!(tests.name, "checks");
         assert!(!tests.glob);
+        assert!(tests.nested.is_empty());
         assert_eq!(callable.call(&["7".into()], "super::"), "super::fee(7)");
         assert_eq!(callable.probe_name(3), "rates::__mutastic_probe_3");
+    }
+
+    /// The modules inside a test module, at any depth, and whether a call from each needs a path.
+    #[test]
+    fn a_test_module_knows_the_modules_inside_it() {
+        let source = "pub fn fee(d: i64) -> i64 { d }\n\
+             #[cfg(test)] mod tests { use super::*;\n\
+             mod taxes { use super::*; fn touches_tax() {}\n\
+             mod vat { fn by_path() {} } }\n\
+             mod plain { use super::fee; fn by_path() {} } }\n";
+        let tests = callables(source)[0].clone().unwrap().tests.unwrap();
+        assert!(tests.glob);
+        assert_eq!(
+            tests.nested,
+            BTreeMap::from([
+                ("plain".to_string(), false),
+                ("taxes".to_string(), true),
+                ("taxes::vat".to_string(), false),
+            ])
+        );
     }
 }

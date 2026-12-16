@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::compile::Binary;
-use crate::sites::callable::Callable;
+use crate::sites::callable::{Callable, TestModule};
 use crate::testrun;
 
 /// How long one probe's run may take: its calls together, as it is or with the mutant.
@@ -224,7 +224,9 @@ fn run(probe: &Probe, input: &Path, output: &Path, active: Option<u32>) -> bool 
 }
 
 /// The test to paste for `suggestion`, in the module beside the function's tests (`file` is the
-/// function's), written as its tests are; `id` names the mutant when the card has others.
+/// function's), written as its tests are; `id` names the mutant when the card has others. As the
+/// Java edition puts it in the covering test's class, it goes in the module the first of
+/// `covered_by` in the test module is in, `tests::taxes` for `tests::taxes::touches_tax`.
 pub fn test(
     callable: &Callable,
     file: &Path,
@@ -232,11 +234,20 @@ pub fn test(
     id: Option<&str>,
     named: Option<&Named>,
     edge: Option<&Edge>,
+    covered_by: &[String],
 ) -> SuggestedTest {
-    let prefix = prefix(callable);
+    let mut prefix = prefix(callable).to_string();
     let (place, module, existing) = match &callable.tests {
         Some(tests) => {
-            let module = joined(&callable.scope, &tests.name);
+            let mut module = joined(&callable.scope, &tests.name);
+            if let Some((path, glob)) = covering_module(tests, &module, covered_by) {
+                prefix = if glob {
+                    String::new()
+                } else {
+                    "super::".repeat(path.split("::").count() + 1)
+                };
+                module = format!("{module}::{path}");
+            }
             (format!("mod {module}"), module, tests.text.as_str())
         }
         None => {
@@ -255,11 +266,11 @@ pub fn test(
     let mut values: Vec<String> = suggestion.values.iter().map(i128::to_string).collect();
     if let Some(named) = named {
         for (&at, written) in &named.arguments {
-            values[at] = written.replace("{prefix}", prefix);
+            values[at] = written.replace("{prefix}", &prefix);
         }
     }
-    let call = callable.call(&values, prefix);
-    let (made_as, call) = made_as_a_test(callable, suggestion, &values, prefix, call);
+    let call = callable.call(&values, &prefix);
+    let (made_as, call) = made_as_a_test(callable, suggestion, &values, &prefix, call);
     let name = match named {
         Some(named) => format!("{}_at_{}", callable.name, named.name.to_lowercase()),
         None => where_it_sits(callable, &suggestion.values, edge)
@@ -294,6 +305,29 @@ pub fn test(
         today: suggestion.today.clone(),
         mutated: suggestion.mutated.clone(),
     }
+}
+
+/// The module inside `tests` (whose path is `module`) that the first of `covered_by` in it is in,
+/// by its path from `tests`, and whether a call from there needs no path; none when that test is
+/// in `tests` itself. A generated case, `taxes::adds::case_1`, is in the module a segment before
+/// its function.
+fn covering_module<'t>(
+    tests: &'t TestModule,
+    module: &str,
+    covered_by: &[String],
+) -> Option<(&'t str, bool)> {
+    let within = covered_by
+        .iter()
+        .find_map(|test| test.strip_prefix(module)?.strip_prefix("::"))?;
+    std::iter::successors(parent(within), |path| parent(path)).find_map(|path| {
+        let (path, glob) = tests.nested.get_key_value(path)?;
+        Some((path.as_str(), *glob))
+    })
+}
+
+/// The module a path is in, `taxes` for `taxes::touches_tax`; none for a name alone.
+fn parent(path: &str) -> Option<&str> {
+    path.rsplit_once("::").map(|(parent, _)| parent)
 }
 
 /// What a test in the function's test module writes before the function's name: nothing where the
@@ -624,6 +658,7 @@ mod tests {
                 name: "tests".into(),
                 glob: true,
                 text: "fn late_fee_with_days_late_7() {}".into(),
+                nested: BTreeMap::new(),
             }),
         }
     }
@@ -645,6 +680,7 @@ mod tests {
                        #[test]\nfn small_orders() {\n    let delivery = Delivery::new(50);\n    \
                        assert!(!delivery.is_free(20));\n}\n"
                     .into(),
+                nested: BTreeMap::new(),
             }),
             ..late_fee()
         }
@@ -677,6 +713,7 @@ mod tests {
                 name: "tests".into(),
                 glob: true,
                 text: "fn big_orders() { let d = Delivery { free_from: 20 }; }".into(),
+                nested: BTreeMap::new(),
             }),
             ..delivery()
         };
@@ -724,6 +761,7 @@ mod tests {
             None,
             Some(&named),
             None,
+            &[],
         );
         assert_eq!(
             written.lines,
@@ -742,6 +780,63 @@ mod tests {
         );
     }
 
+    /// As the Java edition puts it in the covering test's class, a test goes in the module its
+    /// first covering test is in: one nested in the test module is named, with the path a call
+    /// needs from there, and one in the test module itself, or a generated case, keeps it.
+    #[test]
+    fn a_test_goes_in_the_covering_tests_own_module() {
+        let found = Suggestion {
+            values: vec![7],
+            today: "0".into(),
+            mutated: "5".into(),
+            built_by: None,
+        };
+        let callable = Callable {
+            tests: Some(TestModule {
+                nested: BTreeMap::from([
+                    ("taxes".to_string(), true),
+                    ("taxes::vat".to_string(), false),
+                ]),
+                ..late_fee().tests.unwrap()
+            }),
+            ..late_fee()
+        };
+        let written_for = |covered_by: &[&str]| {
+            let covered_by: Vec<String> = covered_by.iter().map(ToString::to_string).collect();
+            test(
+                &callable,
+                Path::new("src/lib.rs"),
+                &found,
+                None,
+                None,
+                None,
+                &covered_by,
+            )
+        };
+        let nested = written_for(&["pricing::totals", "rates::tests::taxes::touches_tax"]);
+        assert_eq!(nested.place, "mod rates::tests::taxes");
+        assert_eq!(nested.module, "rates::tests::taxes");
+        assert_eq!(
+            nested.lines[2],
+            "    assert_eq!(late_fee(7), 0); // today 0 · with this mutant 5"
+        );
+        let deeper = written_for(&["rates::tests::taxes::vat::by_rate"]);
+        assert_eq!(deeper.place, "mod rates::tests::taxes::vat");
+        assert_eq!(
+            deeper.lines[2],
+            "    assert_eq!(super::super::super::late_fee(7), 0); // today 0 · with this mutant 5"
+        );
+        let top = written_for(&[
+            "rates::tests::late_fee_is_zero",
+            "rates::tests::taxes::touches_tax",
+        ]);
+        assert_eq!(top.place, "mod rates::tests");
+        assert_eq!(top.module, "rates::tests");
+        let case = written_for(&["rates::tests::adds::case_1"]);
+        assert_eq!(case.place, "mod rates::tests");
+        assert_eq!(written_for(&[]).place, "mod rates::tests");
+    }
+
     #[test]
     fn a_test_is_written_as_the_modules_tests_are() {
         let found = Suggestion {
@@ -757,6 +852,7 @@ mod tests {
             None,
             None,
             None,
+            &[],
         );
         assert_eq!(written.place, "mod rates::tests");
         assert_eq!(
@@ -795,6 +891,7 @@ mod tests {
             Some("m1234abcd"),
             None,
             None,
+            &[],
         );
         assert_eq!(written.place, "a new #[cfg(test)] mod tests in src/lib.rs");
         assert_eq!(
