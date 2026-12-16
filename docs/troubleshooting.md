@@ -492,7 +492,11 @@ prints only a seed, so its catches name none. Every framework shrinks in every r
 check what a failure shrank to, and with shrinking off such a test would fail whatever the code
 does, so mutastic never turns it off, and turns proptastic's on. The input is the one your shrinking leaves, the
 smallest proptest finds unless you set `PROPTEST_MAX_SHRINK_ITERS`, cut to 300 characters, in a
-run of every mutant and with `run --only`, `verify` or `explain` alike.
+run of every mutant and with `run --only`, `verify` or `explain` alike. No run shrinks it again.
+proptastic shrinks only to inputs that fail the same way, so the input can look large: an `a + b`
+changed to `a * b` and caught through `attempt to multiply with overflow` names an input that
+still overflows, such as `5, 3689348814741910323`, not `0, 0`, which fails the property's
+assertion instead.
 
 **proptastic is seeded and read the same way.** proptastic takes its seed and where it writes from
 the environment, so mutastic sets both and you set nothing. It finds proptastic
