@@ -187,6 +187,7 @@ impl Reporting for Rust {
         suggestion: &Suggestion,
         id: Option<&str>,
         named: Option<&Named>,
+        covered_by: &[String],
     ) -> Option<SuggestedTest> {
         let callable = function.ext.callable.as_ref()?;
         let edge = crate::suggest::edge(mutant.operator, &mutant.operands);
@@ -197,6 +198,7 @@ impl Reporting for Rust {
             id,
             named,
             edge.as_ref(),
+            covered_by,
         ))
     }
 
