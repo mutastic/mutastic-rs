@@ -7444,3 +7444,32 @@ fn a_coding_agents_harness_picks_the_agent_format() {
     let event: Value = serde_json::from_str(failed.lines().last().unwrap()).unwrap();
     assert_eq!(event["reason"], "run-failed", "{failed}");
 }
+
+/// A test that holds a hot path to allocating nothing, with a counting allocator, passes in the
+/// coverage pass as it does under cargo: recording a call allocates nothing in the code under
+/// test, a call met for the first time, the first at its site, or one seen before. So the run
+/// judges the mutants instead of stopping on tests that fail with none in, and the calls are still
+/// the evidence. Before, each new call's line was formatted into a `String` and kept in a set.
+#[test]
+fn recording_a_call_allocates_nothing() {
+    let dir = copy_of("allocations", "allocations");
+    let (code, out) = mutastic_in(&dir, &["run", ".", "--format=jsonl", "--report=none"]);
+    assert_eq!(code, 0, "{out}");
+    let finished: Vec<Value> = out
+        .lines()
+        .filter(|line| line.starts_with('{'))
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|event| {
+            event["reason"] == "mutant-finished"
+                && event["location"]["method"] == "day_of_week"
+                && event["status"] == "Killed"
+        })
+        .collect();
+    assert!(!finished.is_empty(), "{out}");
+    for mutant in &finished {
+        let seen = mutant["inputs"]["epoch_day"].as_array().unwrap();
+        for day in [0, 1, 4_031, 20_440] {
+            assert!(seen.contains(&serde_json::json!(day)), "{day}: {mutant}");
+        }
+    }
+}
