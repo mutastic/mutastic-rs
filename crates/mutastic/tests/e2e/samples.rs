@@ -7450,6 +7450,12 @@ fn a_coding_agents_harness_picks_the_agent_format() {
 /// test, a call met for the first time, the first at its site, or one seen before. So the run
 /// judges the mutants instead of stopping on tests that fail with none in, and the calls are still
 /// the evidence. Before, each new call's line was formatted into a `String` and kept in a set.
+///
+/// The tests call `weekend` and `day_of_week` on each day in turn, so the lines kept are each
+/// one's first two thousand or so days, every one of them. Before, a call's hash took the
+/// function's number through the same rotate as its values, so `weekend` of a day hashed as
+/// `day_of_week` of that day with bit 6 flipped: days 64 to 127, 192 to 255 and so on were never
+/// recorded for either, and the lines went on past day 4,000 instead.
 #[test]
 fn recording_a_call_allocates_nothing() {
     let dir = copy_of("allocations", "allocations");
@@ -7459,17 +7465,25 @@ fn recording_a_call_allocates_nothing() {
         .lines()
         .filter(|line| line.starts_with('{'))
         .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .filter(|event| {
-            event["reason"] == "mutant-finished"
-                && event["location"]["method"] == "day_of_week"
-                && event["status"] == "Killed"
-        })
+        .filter(|event| event["reason"] == "mutant-finished" && event["status"] == "Killed")
         .collect();
-    assert!(!finished.is_empty(), "{out}");
-    for mutant in &finished {
+    let of = |function: &str| {
+        let mutants: Vec<&Value> = finished
+            .iter()
+            .filter(|event| event["location"]["method"] == function)
+            .collect();
+        assert!(!mutants.is_empty(), "{function}: {out}");
+        mutants
+    };
+    for mutant in of("day_of_week") {
         let seen = mutant["inputs"]["epoch_day"].as_array().unwrap();
-        for day in [0, 1, 4_031, 20_440] {
-            assert!(seen.contains(&serde_json::json!(day)), "{day}: {mutant}");
-        }
+        assert!(seen.contains(&serde_json::json!(20_440)), "{mutant}");
+    }
+    for mutant in of("day_of_week").into_iter().chain(of("weekend")) {
+        let seen = mutant["inputs"]["epoch_day"].as_array().unwrap();
+        let missing: Vec<i64> = (0..2_000)
+            .filter(|day| !seen.contains(&serde_json::json!(day)))
+            .collect();
+        assert!(missing.is_empty(), "never recorded: {missing:?}: {mutant}");
     }
 }

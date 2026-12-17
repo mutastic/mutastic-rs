@@ -430,6 +430,14 @@ pub(crate) mod __mutastic {{
     /// own time is measured without it: the line `b` says so, once.
     const BUSY: u32 = 100_000;
 
+    /// SplitMix64's finalizer: each bit of `bits` changes about half the bits of what it gives,
+    /// and no two inputs give the same.
+    fn mix(bits: u64) -> u64 {{
+        let bits = (bits ^ (bits >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let bits = (bits ^ (bits >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        bits ^ (bits >> 31)
+    }}
+
     /// Whether the call with `hash` is met for the first time, on any thread, keeping it if so.
     fn first(hash: u64) -> bool {{
         let hash = (hash as Word).max(1);
@@ -635,14 +643,18 @@ pub(crate) mod __mutastic {{
             return;
         }}
         // A multiply-and-rotate hash, cheap even unoptimised; two calls that share one only
-        // lose the second's line.
-        let mut hash = u64::from(function) ^ 0x9e37_79b9_7f4a_7c15;
+        // lose the second's line. The function's number is mixed before the values go in: put
+        // through the same rotate as they are, two functions' numbers a bit apart made a call of
+        // one hash as a call of the other with a value a bit apart, and in a loop over both, a
+        // band of values was never recorded. The whole is mixed at the end, so that its low bits,
+        // which pick the slot and are all a 32-bit target keeps, depend on every bit.
+        let mut hash = mix(u64::from(function) ^ 0x9e37_79b9_7f4a_7c15);
         for (_, value) in values {{
             for half in [*value as u64, (*value >> 64) as u64] {{
                 hash = (hash.rotate_left(5) ^ half).wrapping_mul(0x517c_c1b7_2722_0a95);
             }}
         }}
-        if !first(hash) {{
+        if !first(mix(hash)) {{
             return;
         }}
         let written = LINES.fetch_add(1, Relaxed);
