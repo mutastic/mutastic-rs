@@ -3739,6 +3739,33 @@ fn a_flaky_test_is_left_out_and_one_that_always_fails_stops_the_run() {
         "{jsonl}"
     );
 
+    // With the steady test left out, the flaky one is every test: none is left to judge a mutant
+    // by, so the run stops naming it, as a test that ran and failed, not as a package with no
+    // tests to write one for.
+    let (code, out) = mutastic_in(
+        &dir,
+        &[
+            "run",
+            "--report=none",
+            "--exclude-tests=raffle::tickets_are_numbered_in_tens",
+        ],
+    );
+    assert_eq!(code, 3, "{out}");
+    assert!(
+        out.contains(&format!(
+            "mutastic: {test} failed in the coverage pass, with no mutant in, and passed when run \
+             again on its own, so it's left out as likely flaky, and no test is left to judge a \
+             mutant by.\nIt failed: failed on its first try\n"
+        )),
+        "{out}"
+    );
+    assert!(
+        out.contains("\nIts output is in target/mutastic/tests.log."),
+        "{out}"
+    );
+    assert!(!out.contains("#[test]"), "{out}");
+    assert!(!out.contains("Score"), "{out}");
+
     let tests = dir.join("tests/raffle.rs");
     let text = std::fs::read_to_string(&tests).unwrap();
     std::fs::write(

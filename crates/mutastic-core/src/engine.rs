@@ -38,6 +38,8 @@ use crate::sites::{Crate, Function, Mutant};
 use crate::status::Status;
 use crate::watch::History;
 
+mod none_left;
+
 /// What a run tells the person watching, as it goes.
 pub type Progress<'a, E> = Step<'a, E>;
 
@@ -215,6 +217,13 @@ pub trait Running:
         failing: &[(&Self::Artifact, &Test, &Outcome)],
         log: &Path,
     ) -> Failure;
+
+    /// What `test` failed with, from `output`, a run of it with no mutant in, said when every test
+    /// was left out as flaky: the Rust edition's, its panic's message. None by default, and the
+    /// test is named alone.
+    fn failed_with(&self, _test: &Test, _output: &str) -> Option<String> {
+        None
+    }
 
     /// What a flaky test reaches that varies from run to run: in the functions with mutants it
     /// ran, `reached`, by their index, and in its own code.
@@ -1445,32 +1454,24 @@ fn coverage<E: Running>(
         last
     });
     let mut flaky = Vec::new();
+    // Each flaky test's run that failed, for the run that has no other test.
+    let mut failed_first = Vec::new();
     let mut failing = Vec::new();
     for (&(index, _), last) in failed.iter().zip(rerun) {
-        if let Some(last) = last {
-            reached[index] = last;
-        }
+        let first = last.map(|last| std::mem::replace(&mut reached[index], last));
         if reached[index].0.passed {
             flaky.push(index);
+            failed_first.extend(first.map(|(outcome, _)| (index, outcome)));
         } else {
             failing.push(index);
         }
     }
     if !failing.is_empty() {
-        let log = project.mutastic_dir().join("tests.log");
-        let output: String = failing
+        let runs: Vec<(&Test, &Outcome)> = failing
             .iter()
-            .map(|&index| {
-                let outcome = &reached[index].0;
-                format!(
-                    "── {} ──\n{}{}\n",
-                    tests[index].display, outcome.stdout, outcome.stderr
-                )
-            })
+            .map(|&index| (&tests[index], &reached[index].0))
             .collect();
-        std::fs::write(&log, output).map_err(|error| {
-            crate::failure::disk(format!("couldn't write {}: {error}", log.display()))
-        })?;
+        let log = write_log(project, &runs)?;
         let named: Vec<(&E::Artifact, &Test, &Outcome)> = failing
             .iter()
             .map(|&index| {
@@ -1480,6 +1481,9 @@ fn coverage<E: Running>(
             .collect();
         return Err(edition.tests_fail(project, &named, &log));
     }
+    if !tests.is_empty() && flaky.len() == tests.len() {
+        return Err(none_left(edition, project, tests, &failed_first)?);
+    }
     let reach = reached
         .into_iter()
         .map(|(outcome, mut found)| {
@@ -1488,6 +1492,53 @@ fn coverage<E: Running>(
         })
         .collect();
     Ok(Covered { reach, flaky })
+}
+
+/// Each of `runs`' output, under its test's name, written to the run's `tests.log`, which is
+/// returned.
+fn write_log<E: Running>(
+    project: &Project<E>,
+    runs: &[(&Test, &Outcome)],
+) -> Result<PathBuf, Failure> {
+    let log = project.mutastic_dir().join("tests.log");
+    let output: String = runs
+        .iter()
+        .map(|(test, outcome)| {
+            format!(
+                "── {} ──\n{}{}\n",
+                test.display, outcome.stdout, outcome.stderr
+            )
+        })
+        .collect();
+    std::fs::write(&log, output).map_err(|error| {
+        crate::failure::disk(format!("couldn't write {}: {error}", log.display()))
+    })?;
+    Ok(log)
+}
+
+/// Every test, `tests`, failed and then passed when run again on its own, so none is left to judge
+/// a mutant by: a red baseline naming each, with what its run that failed, of `failed_first`,
+/// failed with, as a test that ran and failed, never as a project with no tests.
+fn none_left<E: Running>(
+    edition: &E,
+    project: &Project<E>,
+    tests: &[Test],
+    failed_first: &[(usize, Outcome)],
+) -> Result<Failure, Failure> {
+    let runs: Vec<(&Test, &Outcome)> = failed_first
+        .iter()
+        .map(|(index, outcome)| (&tests[*index], outcome))
+        .collect();
+    let log = write_log(project, &runs)?;
+    let flaky: Vec<none_left::LeftOutFlaky> = runs
+        .iter()
+        .map(|(test, outcome)| none_left::LeftOutFlaky {
+            display: &test.display,
+            failed_with: edition
+                .failed_with(test, &format!("{}\n{}", outcome.stdout, outcome.stderr)),
+        })
+        .collect();
+    Ok(none_left::failure(&flaky, &log))
 }
 
 /// How long `test` takes run plainly, with no mutant in and nothing recorded: none when it doesn't

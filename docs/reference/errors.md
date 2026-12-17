@@ -370,6 +370,10 @@ A test fails with no mutant in, every time it runs: how it failed, where its out
 `exclude-tests:` in `mutastic.yaml`. It exits 3, as in the Java edition. See [A test fails before any
 mutant](../troubleshooting.md#a-test-fails-before-any-mutant).
 
+A test that fails and then passes when run again is left out as flaky instead. When that's every
+test that ran, none is left to judge a mutant by, and the run stops with `red-baseline` too,
+naming each test and what it failed with. See [A test is flaky](../troubleshooting.md#a-test-is-flaky).
+
 ## `tests-stopped`
 
 A test ended its test process with no mutant in, and no test failed as a test does: code it ran
