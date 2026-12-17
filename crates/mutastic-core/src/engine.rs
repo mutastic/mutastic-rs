@@ -1102,16 +1102,23 @@ fn nothing_to_run<E: Running>(
 
 /// The mutants a run finds, with what the project decided not to test skipped, and the ids of
 /// the ignores that no longer hold. An id names its mutant whatever was chosen when it was shown,
-/// so `--only` and `verify` look among them all.
+/// so `--only` and `verify` look among them all. The code no run can switch, const code and code
+/// the build doesn't have, is counted by the run's operators all the same, as a run of every
+/// mutant counts it: a `[0u8; 48]` only `stronger` mutates is left out of no default run.
 pub fn find_for_run<E: Running>(
     edition: &E,
     project: &Project<E>,
     options: &Options<E::Own>,
 ) -> Result<(Crate<E>, Vec<String>), Failure> {
+    let asked = edition.find(project, &options.operators, &options.own);
     let mut found = if options.only.is_empty() {
-        edition.find(project, &options.operators, &options.own)
+        asked
     } else {
-        edition.find_all(project)
+        Crate {
+            not_built: asked.not_built,
+            not_mutated_const: asked.not_mutated_const,
+            ..edition.find_all(project)
+        }
     };
     let stale_ignores = apply_ignores(project, &mut found)?;
     apply_rules(edition, project, &options.rules, &mut found);

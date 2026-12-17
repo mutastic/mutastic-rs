@@ -875,4 +875,7 @@ test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
         assert_eq!(overflowed.input.as_deref(), Some("1"));
         assert_eq!(overflowed.origin.as_deref(), Some("unknown"));
     }
+
+    /// The tests that start a process or wait on the clock: the end-to-end tier.
+    mod e2e;
 }
