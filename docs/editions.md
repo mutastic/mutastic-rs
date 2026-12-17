@@ -154,8 +154,8 @@ fetched:
 
 <!-- output: reference/version -->
 ```text
-mutastic 1.5.3
-Rust edition 1.5.3, built in
+mutastic 1.5.4
+Rust edition 1.5.4, built in
 Java edition: not fetched yet, which happens the first time mutastic runs in a Maven or Gradle project
 Swift edition: not installed
 ```
