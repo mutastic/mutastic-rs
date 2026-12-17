@@ -269,6 +269,11 @@ impl Running for Rust {
         crate::flaky::code(&named).with(crate::flaky::failed_message(&named, Path::new(&shown)))
     }
 
+    /// The panic's message, as a red baseline says it.
+    fn failed_with(&self, _: &Test, output: &str) -> Option<String> {
+        crate::flaky::panic_message(output)
+    }
+
     fn flaky(
         &self,
         project: &Project,

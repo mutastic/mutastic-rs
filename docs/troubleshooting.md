@@ -432,7 +432,9 @@ passed when run again; left out of this run`. Its catches don't count, so code o
 shows as not covered. When mutastic sees what varies, it says: `it reaches SystemTime::now` (the
 code the test runs) or `its own code reaches Instant::now` (the test itself). Making that the same
 every run, with a seed or a fixed clock through the code's own seam, is usually the fix. Don't
-remove the test, turn it off or loosen what it checks to get a run through.
+remove the test, turn it off or loosen what it checks to get a run through. When every test that
+ran is flaky, none is left to judge a mutant by: the run stops with exit status 3, naming each and
+what it failed with, as [`red-baseline`](reference/errors.md#red-baseline).
 
 A test that caught mutants, then failed when run again on its own with no mutant in, once the
 mutants had run, is flaky too: `! flaky: … passes among the others but fails on its own, with no
