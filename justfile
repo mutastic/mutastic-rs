@@ -83,7 +83,7 @@ tiers:
 
 # Everything a pull request needs to pass: the format, the lints, the tiers and the tests
 [group('check')]
-check: lint tiers test
+check: lint tiers test doc docs-check
 
 # (MUTASTIC_DOCS_COVERAGE makes the coverage page's test fail without cargo-llvm-cov, not skip.)
 
@@ -91,7 +91,7 @@ check: lint tiers test
 [env('MUTASTIC_DOCS_COVERAGE', '1')]
 [env('MUTASTIC_GITHUB', 'off')]
 [group('check')]
-ci: lint tiers && msrv audit
+ci: lint tiers && doc docs-check msrv audit
     cargo test --locked
 
 # Builds on the oldest toolchain rust-version in Cargo.toml names
@@ -140,6 +140,17 @@ pin-contract SLUG *REF:
 [group('contract')]
 pin-report-page COMMIT:
     sh scripts/pin-report-page.sh "$@"
+
+# Builds the crates' API reference, as docs.rs does, every warning an error: a broken link fails
+[env('RUSTDOCFLAGS', '-D warnings')]
+[group('docs')]
+doc:
+    cargo doc --workspace --no-deps --locked
+
+# Checks the README, CONTRIBUTING, the changelog and the repository's files against the contract
+[group('docs')]
+docs-check:
+    sh scripts/docs-check.sh
 
 # Writes the docs' copies of what mutastic prints and takes again: read the diff
 [env('MUTASTIC_DOCS_WRITE', '1')]

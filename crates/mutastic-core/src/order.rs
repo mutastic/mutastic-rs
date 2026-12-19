@@ -4,7 +4,7 @@
 //! check of decision 39 doesn't see it, and the failure reads as a catch.
 //!
 //! So once the coverage pass is done, each artifact's tests run together once, one at a time in
-//! declaration order ([`Running::ONE_AT_A_TIME`]), with no mutant in. The tests that fail there are
+//! declaration order (`Running::ONE_AT_A_TIME`), with no mutant in. The tests that fail there are
 //! the run's suspects. A mutant's run that a suspect fails runs that test again alone with the
 //! mutant in, and when it passes alone, its failure is dropped: it was its order's, not the
 //! mutant's. The mutant is judged on the others. Only that failure: the test isn't named likely

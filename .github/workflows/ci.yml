@@ -200,6 +200,33 @@ jobs:
           tool: just@1.59.0
       - run: just msrv
 
+  # The docs: the crates' API reference built as docs.rs builds it, every warning an error, and
+  # the README, CONTRIBUTING, the changelog and the repository's files checked against the editions'
+  # contract's docs requirements (scripts/docs-check.sh, the contract's shared check at the newest
+  # pin). The check reads what the build doesn't, so it runs on every change, with the tags, for
+  # the latest release's section of the changelog.
+  docs:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: taiki-e/install-action@68a389c788b2cd04016ce8c80ee23b80d2ab3d68 # v2.88.1
+        with:
+          tool: just@1.59.0
+      - run: just docs-check
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+        if: needs.changes.outputs.code == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: needs.changes.outputs.code == 'true'
+      - run: just doc
+        if: needs.changes.outputs.code == 'true'
+
   # What a release publishes to crates.io, packaged and built from each package alone, as
   # `cargo install cargo-mutastic` builds it: a file outside a crate's directory, or a workspace
   # dependency without its version, fails here rather than in the release's publish job.

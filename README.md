@@ -45,6 +45,7 @@ On `fixtures/pricing`, a small crate in this repository whose tests reach every 
     │
     = mutant  - if total >= 100 {
               + if total > 100 {
+    = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     = note: every test calls discount() away from the boundary
             inputs seen: 50, 250 (none is 100)
             covered by tests::small_orders_pay_full_price, pricing::big_orders_get_ten_percent_off (all 2 covering tests still pass)
@@ -135,7 +136,7 @@ test first. `mutastic mutants` lists the mutants without building or running any
 ## Documentation
 
 [docs/](docs/README.md) has the rest, and is the Rust section of
-[docs.mutastic.io](https://docs.mutastic.io) too:
+[docs.mutastic.io](https://docs.mutastic.io/rust/) too:
 
 - [How a run works](docs/concepts/how-a-run-works.md), [results and the score](docs/concepts/results.md),
   [unsafe code](docs/concepts/unsafe.md), [profiles](docs/concepts/profiles.md),
@@ -157,8 +158,10 @@ The operators and their names, the cards' words and the
 package's own tests, and leaves unsafe code alone unless asked. Some of the Java edition's commands
 and options aren't here yet: [Differences from the Java edition](docs/differences-from-java.md#not-in-the-rust-edition-yet)
 says which. What stays the same from one release to the next is on the
-[Compatibility](docs/reference/compatibility.md) page. Releases are on GitHub, and on crates.io as
-`cargo-mutastic`.
+[Compatibility](docs/reference/compatibility.md) page, and each release's changes are in the
+[changelog](CHANGELOG.md). Releases are on GitHub, and on crates.io as `cargo-mutastic`. Its crates'
+API reference is on [docs.rs](https://docs.rs/cargo-mutastic/latest/mutastic/): it's mutastic's own
+code, for working on mutastic, and not an API kept from one release to the next.
 
 ## Contributing
 
@@ -169,7 +172,7 @@ held to, and [ARCHITECTURE.md](ARCHITECTURE.md) how it's built. To report a vuln
 [SECURITY.md](SECURITY.md). Everyone taking part agrees to the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Licence and citation
+## Licence
 
 [Apache License 2.0](LICENSE). To cite mutastic for Rust, use [CITATION.cff](CITATION.cff), or
 GitHub's *Cite this repository*.

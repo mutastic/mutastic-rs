@@ -1,3 +1,6 @@
+//! Internal to mutastic, not for direct use: published only so `cargo install cargo-mutastic`
+//! builds, with nothing in its API kept from one release to the next.
+//!
 //! The output kit: what a tool in the family prints with, whatever it tests. Colour roles, glyphs
 //! and labels ([`paint`], [`glyphs`]); text from the project escaped and fenced for an agent
 //! ([`untrusted`]); the one name close to a mistyped one ([`similar`]); help's layout

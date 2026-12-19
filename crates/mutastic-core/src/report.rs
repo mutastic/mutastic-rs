@@ -708,7 +708,7 @@ pub struct Standing {
 impl Standing {
     /// The order: a condition or a removal first, then the line more tests run, then where it is
     /// in the code. Where there's a baseline, `next` puts the lines with a new miss before all of
-    /// these ([`new_first`]).
+    /// these (`new_first`).
     pub fn order(&self, other: &Standing) -> std::cmp::Ordering {
         other
             .prior
