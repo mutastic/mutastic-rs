@@ -1,13 +1,13 @@
 [package]
 name = "tastic-cli"
-description = "The family's command line: commands declared once, help written from them, close names for a mistyped word, the errors' shape and which edition reads a directory, for any tool"
+description = "Internal to mutastic, not for direct use: commands declared once, help written from them, close names for a mistyped word, the errors' shape and which edition reads a directory"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-documentation.workspace = true
-readme.workspace = true
+documentation = "https://docs.rs/tastic-cli"
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true

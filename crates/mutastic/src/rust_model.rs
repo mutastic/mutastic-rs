@@ -40,7 +40,7 @@ pub struct Package {
     /// The package's Rust edition, `2021`.
     pub edition: String,
     /// The features the build turns on: the default ones and what they enable, or as the arguments
-    /// given to Cargo choose ([`crate::build_args::features`]).
+    /// given to Cargo choose (`build_args::features`).
     pub features: std::collections::BTreeSet<String>,
     /// The directories of the workspace's packages, relative to the workspace.
     pub members: std::collections::BTreeSet<PathBuf>,

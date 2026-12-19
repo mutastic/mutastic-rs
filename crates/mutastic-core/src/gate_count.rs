@@ -5,7 +5,7 @@
 //! `gate open` notes the working tree as git would commit it, and starts this binary again,
 //! detached, with [`MARKER`] set. That process checks the tree out into a directory of its own,
 //! builds its tests in a copy beside the gate's state, lists them as a run does (each case and
-//! matrix cell a test of its own, and the ignored apart), and writes [`RESULT`], tagged with the
+//! matrix cell a test of its own, and the ignored apart), and writes `RESULT`, tagged with the
 //! token `gate open` gave it. Reading the project and listing its tests are the edition's
 //! ([`Counting`]). `gate check` waits for it, within what
 //! [`crate::gate_budget`] allows, and falls back on the source's test attributes, saying so, when it failed or isn't done. `gate close`, and
@@ -208,7 +208,7 @@ fn read(work: &Path, token: &str) -> Option<Result<Names, String>> {
 }
 
 /// The count itself: `args` are the binary, the package's directory and the tree. It writes
-/// [`RESULT`] whatever happens, so a check needn't wait out its time for a count that failed.
+/// `RESULT` whatever happens, so a check needn't wait out its time for a count that failed.
 pub fn run<E: Counting>(args: &[std::ffi::OsString]) -> std::process::ExitCode {
     let token = std::env::var(MARKER).unwrap_or_default();
     let (Some(dir), Some(tree)) = (args.get(1), args.get(2)) else {

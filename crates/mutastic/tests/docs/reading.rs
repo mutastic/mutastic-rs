@@ -225,6 +225,8 @@ pub const COVERAGE_PAGE: &str = "coverage-and-mutants.md";
 
 pub const CHECKOUT_TESTS: &str = "fixtures/checkout/tests/checkout.rs";
 
-/// The docs site's Rust section, which isn't published yet: until it is, a page links to its copy
-/// here, which GitHub shows, and the site maps that link to its own page.
-pub const UNPUBLISHED: &str = "https://docs.mutastic.io/rust/";
+/// The docs site's Rust section, published at the release the docs pin names, so a page added
+/// since isn't live there yet: a page links to its copy here, which GitHub shows, and the site
+/// maps that link to its own page. The section's front page is live at any pin, and the README
+/// links it, as every edition's README links its docs.
+pub const SITE_SECTION: &str = "https://docs.mutastic.io/rust/";

@@ -304,6 +304,11 @@
           "$ref": "#/$defs/test",
           "description": "The test that caught it, in the word `changedSinceLastRun` uses. Only when a test did: a timeout names none, and nor does a crash the Rust edition counts as caught, which `caughtWith` describes."
         },
+        "caughtByDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name `caughtBy`'s framework shows for it, as the test's code gives it, unescaped: JUnit's `@DisplayName` on the test method or a TestNG `@Test`'s `description` in Java, Swift Testing's `@Test(\"…\")` in Swift (decision 83). Added within v1: only when the code gives the catcher one, never a name the framework makes itself, and `caughtBy` names the test as it always has, so a reader that doesn't know it reads the event as before. The text formats show it after the test's name, quoted and escaped as the edition's string literal: `PricingTest#bigOrders (\"big orders pay less\")`."
+        },
         "caughtWith": {
           "type": "string",
           "description": "What caught it failed with: in the Java edition the exception's class, `org.opentest4j.AssertionFailedError`; in Rust's the panic or the crash, `crash: SIGABRT`. In both, `exit: 2` when the code the test ran ended the process with that status."
@@ -1110,6 +1115,7 @@
           "properties": {
             "status": { "$ref": "#/$defs/status" },
             "caughtBy": { "type": "string", "description": "The test that caught it, when one did." },
+            "caughtByDisplayName": { "type": "string", "minLength": 1, "description": "The name `caughtBy`'s framework shows for it, as `mutant-finished`'s `caughtByDisplayName`: only when its code gives one (decision 83)." },
             "description": { "type": "string", "description": "The last run's result, in words: `missed: every covering test still passed`." }
           }
         }

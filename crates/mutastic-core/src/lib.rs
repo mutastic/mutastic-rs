@@ -1,3 +1,6 @@
+//! Internal to mutastic, not for direct use: published only so `cargo install cargo-mutastic`
+//! builds, with nothing in its API kept from one release to the next.
+//!
 //! What every edition of mutastic shares and no language's: the errors and their codes
 //! ([`failure`]), the command line written back to copy ([`command_line`]), mutant ids ([`id`]),
 //! the project's decisions not to test a mutant ([`ignores`]), the lines a change touched

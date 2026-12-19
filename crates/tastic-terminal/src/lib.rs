@@ -1,3 +1,6 @@
+//! Internal to mutastic, not for direct use: published only so `cargo install cargo-mutastic`
+//! builds, with nothing in its API kept from one release to the next.
+//!
 //! What only the operating system can say about the terminal, and the one key and signal a run
 //! listens for: the terminal's width, so a live block fits it; `t`, Ctrl-T (SIGINFO, on macOS and
 //! the BSDs) or SIGUSR1, for what's running now; and every way out leaving the terminal as it was,

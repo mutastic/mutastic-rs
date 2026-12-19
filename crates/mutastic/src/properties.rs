@@ -205,7 +205,7 @@ fn unseeded(project: &Project) -> Vec<Unseeded> {
 }
 
 /// Whether proptest draws from the seed mutastic sets in this package: none of its proptests is
-/// from before [`SEEDED_FROM`].
+/// from before `SEEDED_FROM`.
 pub fn seeds_proptest(project: &Project) -> bool {
     old_proptest(&lock(project)).is_none()
 }

@@ -1,3 +1,6 @@
+//! Internal to mutastic, not for direct use: published only so `cargo install cargo-mutastic`
+//! builds, with nothing in its API kept from one release to the next.
+//!
 //! The family's command line, for any tool: its commands, options, environment and exit codes
 //! declared once ([`commands`]), with `--help` ([`help`]) and `commands.json` written from them;
 //! a mistyped word answered with the one name close to it, in the line typed ([`mistyped`],

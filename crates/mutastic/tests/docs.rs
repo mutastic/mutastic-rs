@@ -109,9 +109,9 @@ fn every_link_between_pages_resolves() {
         while let Some(at) = rest.find("](") {
             rest = &rest[at + 2..];
             let target = &rest[..rest.find(')').unwrap()];
-            if target.starts_with(UNPUBLISHED) {
+            if target.starts_with(SITE_SECTION) && target != SITE_SECTION {
                 broken.push(format!(
-                    "{}: {target} (not published yet: link the page here)",
+                    "{}: {target} (may not be live at the docs pin: link the page here)",
                     page.display()
                 ));
                 continue;

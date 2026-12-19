@@ -1,13 +1,13 @@
 [package]
 name = "tastic-terminal"
-description = "The terminal's width, its input mode and signals, for the family's tools: mutastic's one crate with unsafe code"
+description = "Internal to mutastic, not for direct use: the terminal's width, its input mode and signals; mutastic's one crate with unsafe code"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-documentation.workspace = true
-readme.workspace = true
+documentation = "https://docs.rs/tastic-terminal"
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true
