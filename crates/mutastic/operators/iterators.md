@@ -50,6 +50,7 @@ fn one_late_invoice() {
    │
    = mutant  - days_late.iter().any(|days| *days > 30)
              + days_late.iter().all(|days| *days > 30)
+   = operator  stream/swap-match · https://docs.mutastic.io/rust/operators/iterators/#swap-match
    = note: covered by iterators::tests::one_late_invoice (its 1 covering test still passes)
    = help: use inputs where any and all give different results, and assert what any_overdue() does
 
@@ -123,6 +124,7 @@ No test has an unpaid order to leave out:
               +     .iter()
               +     .map(|(total, _)| total)
               +     .sum()
+    = operator  stream/remove-stage · https://docs.mutastic.io/rust/operators/iterators/#remove-stage
     = note: covered by iterators::tests::a_paid_order (its 1 covering test still passes)
     = help: use inputs that .filter(|(_, paid)| *paid) makes a difference to, and assert what paid_total() does
 
@@ -183,6 +185,7 @@ fn totals_add_up() {
     │
     = mutant  - values.iter().inspect(|value| log.push(**value)).sum()
               + values.iter().sum()
+    = operator  stream/remove-other-stage · https://docs.mutastic.io/rust/operators/iterators/#remove-other-stage
     = note: covered by iterators::tests::totals_add_up (its 1 covering test still passes)
     = help: use inputs that .inspect(|value| log.push(**value)) makes a difference to, and assert what logged_total() does
 

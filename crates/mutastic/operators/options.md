@@ -59,6 +59,7 @@ which way the check went:
    │
    = mutant  - if nickname.is_none() {
              + if nickname.is_some() {
+   = operator  optional/swap-present · https://docs.mutastic.io/rust/operators/options/#swap-present
    = note: covered by options::tests::no_nickname (its 1 covering test still passes)
    = help: use inputs where is_none and is_some give different results, and assert what display_name() does
 
@@ -118,6 +119,7 @@ The test chose the size that's also the default:
     │
     = mutant  - let custom = if chosen > 0 { Some(chosen) } else { None };
               + let custom = if chosen > 0 { None } else { None };
+    = operator  optional/empty · https://docs.mutastic.io/rust/operators/options/#empty
     = note: inputs seen: chosen = 20
             covered by options::tests::a_chosen_page_size (its 1 covering test still passes)
     = help: use inputs where Some(chosen) and None differ, and assert what page_size() does
@@ -182,6 +184,7 @@ fn the_configured_port() {
     │
     = mutant  - configured.unwrap_or(8080)
               + 8080
+    = operator  optional/always-default · https://docs.mutastic.io/rust/operators/options/#always-default
     = also    ✗ tests pass even when configured.unwrap_or(8080) becomes configured.unwrap() in port() · ma9fa63c7
               + configured.unwrap()
     = note: covered by options::tests::the_configured_port (its 1 covering test still passes)
@@ -236,6 +239,7 @@ No test calls `largest` with no values, so nothing needs the 0:
     │
     = mutant  - values.iter().copied().max().unwrap_or(0)
               + values.iter().copied().max().unwrap()
+    = operator  optional/no-default · https://docs.mutastic.io/rust/operators/options/#no-default
     = note: covered by arguments::tests::the_best_comes_first (its 1 covering test still passes)
     = help: use inputs where values.iter().copied().max().unwrap_or(0) and values.iter().copied().max().unwrap() differ, and assert what largest() does
 
@@ -292,6 +296,7 @@ fn an_ordinary_age() {
     │
     = mutant  - age.filter(|years| *years < 150)
               + age
+    = operator  optional/remove-filter · https://docs.mutastic.io/rust/operators/options/#remove-filter
     = note: covered by options::tests::an_ordinary_age (its 1 covering test still passes)
     = help: use inputs that .filter(|years| *years < 150) makes a difference to, and assert what plausible_age() does
 

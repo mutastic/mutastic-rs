@@ -72,6 +72,7 @@ The test counts the items, so removing the first `push` is caught. Nothing reads
  15 │     }
     │
     = mutant  - self.history.push(format!("added {item}"));
+    = operator  mutastic/remove-void-call · https://docs.mutastic.io/rust/operators/calls/#remove-void-call
     = note: covered by calls::tests::adding_an_item_counts_it (its 1 covering test still passes)
     = help: assert what self.history.push(format!("added {item}")); changes, in a test of add()
 
@@ -142,6 +143,7 @@ No test visits twice, so nothing needs the name remembered:
  26 │     first
     │
     = mutant  - seen.insert(name.to_string(), 1);
+    = operator  mutastic/remove-discarded-call · https://docs.mutastic.io/rust/operators/calls/#remove-discarded-call
     = note: covered by calls::tests::a_first_visit (its 1 covering test still passes)
     = help: assert what seen.insert(name.to_string(), 1); changes, in a test of first_visit()
 
@@ -217,6 +219,7 @@ fn no_tip() {
     │
     = mutant  - total = total + tip;
               + let _ = total + tip;
+    = operator  mutastic/remove-assignment · https://docs.mutastic.io/rust/operators/calls/#remove-assignment
     = note: inputs seen: bill = 10; tip = 0
             covered by calls::tests::no_tip (its 1 covering test still passes)
     = help: assert what total = total + tip; changes, in a test of with_tip()
@@ -290,6 +293,7 @@ fn paying_gives_the_total() {
     │
     = mutant  - self.paid = true;
               + let _ = true;
+    = operator  mutastic/remove-field-write · https://docs.mutastic.io/rust/operators/calls/#remove-field-write
     = note: covered by calls::tests::paying_gives_the_total (its 1 covering test still passes)
     = help: assert what self.paid = true; changes, in a test of pay()
 
@@ -365,6 +369,7 @@ The test checks what muting keeps, but not that it mutes:
               + Settings {
               +     ..settings.clone()
               + }
+    = operator  mutastic/remove-struct-field · https://docs.mutastic.io/rust/operators/calls/#remove-struct-field
     = note: covered by calls::tests::muting_keeps_the_volume (its 1 covering test still passes)
     = help: use inputs that muted: true makes a difference to, and assert what muted() does
 

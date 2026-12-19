@@ -74,6 +74,7 @@ The only test spends too little to earn a point, so a function that always retur
    │
    = mutant  - spent / 10
              + 0
+   = operator  mutastic/return-value · https://docs.mutastic.io/rust/operators/returns/#return-value
    = note: tests reach this return, but none fails when it returns 0
            inputs seen: spent = 5
            covered by returns::tests::small_spends_earn_nothing (its 1 covering test still passes)
@@ -142,6 +143,7 @@ fn spaces_are_ignored() {
     │
     = mutant  - let quantity: u32 = text.trim().parse()?;
               + let quantity: u32 = text.trim().parse().unwrap();
+    = operator  mutastic/unwrap-try · https://docs.mutastic.io/rust/operators/returns/#unwrap-try
     = note: covered by returns::tests::spaces_are_ignored (its 1 covering test still passes)
     = help: add a test where the expression before ? fails, and assert that parse_quantity() returns the error
 
@@ -256,6 +258,7 @@ fn a_good_code() {
               - }
               + /// Six digits.
               + pub fn is_valid_code(code: &str) -> bool { true }
+    = operator  mutastic/replace-body · https://docs.mutastic.io/rust/operators/returns/#replace-body
     = note: covered by returns::tests::a_good_code (its 1 covering test still passes)
     = help: add a test where is_valid_code() returns something other than true, and assert it
 
@@ -321,6 +324,7 @@ Without the early return, `"".parse()` fails too, and the test still gets an err
  21 │     }
     │
     = mutant  - return Err("no quantity given".into());
+    = operator  mutastic/remove-throw · https://docs.mutastic.io/rust/operators/returns/#remove-throw
     = note: covered by returns::tests::an_empty_quantity_is_an_error (its 1 covering test still passes)
     = help: assert what return Err("no quantity given".into()); changes, in a test of quantity()
 
