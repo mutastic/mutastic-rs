@@ -93,25 +93,32 @@ prints() {
 }
 
 fresh
+stops "notes, a release with no notes" "1.2.0 has no release notes" notes 1.2.0
+mkdir -p "$work/project/release-notes"
+cat > "$work/project/release-notes/1.2.0.md" <<'EOF'
+Draws go further.
+
+- **Meet a new domain.** Now you can draw more.
+
+EOF
 passes "notes, a release" notes 1.2.0
 cat > "$work/expected" <<'EOF'
-### Scoring changes
+Draws go further.
 
-- **A new operator.** It finds more.
+- **Meet a new domain.** Now you can draw more.
 
-### Fixes
-
-- **A fix.** It works.
-  On two lines.
+Every change in 1.2.0 is in [the changelog](https://github.com/mutastic/mutastic-rs/blob/v1.2.0/CHANGELOG.md#120-20-nov-2026).
 EOF
-prints "notes, without its heading or the blank lines around it" "$work/expected"
-passes "notes, the oldest release" notes 1.1.0
-cat > "$work/expected" <<'EOF'
-### Fixes
-
-- **An older fix.** It works too.
-EOF
-prints "notes, up to the end of the file" "$work/expected"
+prints "notes, the file then a link to the section" "$work/expected"
+printf 'Only words.\n' > "$work/project/release-notes/1.1.0.md"
+stops "notes with no item" "has no item" notes 1.1.0
+printf -- '- **A fix.** Previously it broke (#123); now it works.\n' > "$work/project/release-notes/1.1.0.md"
+stops "notes naming a pull request" "a pull request or issue number" notes 1.1.0
+stops "check, notes naming a pull request" "a pull request or issue number" check
+printf -- '- **A fix.** As decision 12 says, it works.\n' > "$work/project/release-notes/1.1.0.md"
+stops "notes naming a decision" "a decision number" notes 1.1.0
+printf -- '- **A fix.** Previously it broke; now it works.\n' > "$work/project/release-notes/1.1.0.md"
+passes "check, notes as they should be" check
 stops "notes, a release there isn't" "has no section for 1.3.0" notes 1.3.0
 stops "notes, not a version" "isn't a version" notes v1.2.0
 stops "notes, Unreleased" "isn't a version" notes Unreleased

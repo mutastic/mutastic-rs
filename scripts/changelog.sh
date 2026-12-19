@@ -4,7 +4,7 @@
 #
 #   scripts/changelog.sh preview [X.Y.Z [date]]   prints the section, writes nothing
 #   scripts/changelog.sh release X.Y.Z [date]     writes it into CHANGELOG.md, deletes the files
-#   scripts/changelog.sh notes X.Y.Z              prints its section's body, for its GitHub release
+#   scripts/changelog.sh notes X.Y.Z              prints its release notes, for its GitHub release
 #   scripts/changelog.sh check [--for X.Y.Z] [base head [subject]]
 #
 # An entry is changes/<section>/<slug>.md, holding the entry as CHANGELOG.md shows it: "- **The
@@ -21,13 +21,21 @@
 # With --for X.Y.Z, check also fails when that release has nothing to say, or is a patch (Z isn't
 # 0) with scoring changes, which wait for a minor release; score corrections are fine in a patch.
 # Before the release commit it reads the entries waiting in changes/; after, the section in
-# CHANGELOG.md. notes fails when CHANGELOG.md has no section for X.Y.Z, or an empty one, so no
-# release goes out without its notes.
+# CHANGELOG.md.
+#
+# The notes a release publishes aren't its changelog section but release-notes/X.Y.Z.md, a few
+# items written for the reader in the release commit (RELEASING.md, "Release notes"); notes prints
+# that file, then a link to the section. It fails when CHANGELOG.md has no section for X.Y.Z or an
+# empty one, or the notes are missing or break the rules notes_problems holds them to, so no
+# release goes out without them. check holds every file in release-notes/ to the same rules.
 
 set -eu
 cd "$(dirname "$0")/.."
 
 date_format='%Y-%m-%d'
+
+# Where the notes' link to the changelog points, at the release's tag.
+changelog_url='https://github.com/mutastic/mutastic-rs/blob/v%s/CHANGELOG.md'
 
 # <directory>|<heading>, in the order they appear in a release.
 sections='breaking-changes|Breaking changes
@@ -146,6 +154,36 @@ release_notes() {
       exit !found
     }
   ' CHANGELOG.md > "$tmp/notes"
+}
+
+# What's wrong with a file of release notes, one line each; nothing when it's fine. Notes are items,
+# "- **A headline.** A sentence or two.", and name nothing a reader can't use: no pull request or
+# issue number, no decision number.
+notes_problems() {
+  if ! grep -q '^- \*\*' "$1"; then
+    echo "changelog: $1 has no item: \"- **A short headline.** A sentence or two.\""
+  fi
+  grep -n -E '(^|[^[:alnum:]&])#[0-9]+' "$1" | sed "s|^|changelog: $1:|; s|\$| (a pull request or issue number)|"
+  grep -n -i -E '(^|[^[:alnum:]])decisions? [0-9]+' "$1" | sed "s|^|changelog: $1:|; s|\$| (a decision number)|"
+  return 0
+}
+
+# Fails, saying why, if any file of release notes breaks notes_problems' rules.
+check_notes() {
+  for file in release-notes/*.md; do
+    [ -f "$file" ] || continue
+    notes_problems "$file"
+  done > "$tmp/problems"
+  [ ! -s "$tmp/problems" ] && return 0
+  cat "$tmp/problems" >&2
+  echo "changelog: release notes say what a reader gains, in their words (RELEASING.md, \"Release notes\")" >&2
+  return 1
+}
+
+# The anchor GitHub gives X.Y.Z's heading in CHANGELOG.md: "## 1.2.0 (13 Dec 2026)" is
+# 120-13-dec-2026.
+anchor() {
+  grep -m 1 "^## $1 " CHANGELOG.md | sed 's/^## //' | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9_-'
 }
 
 version_shape() {
@@ -270,7 +308,20 @@ case $command in
       echo "changelog: CHANGELOG.md's section for $1 is empty" >&2
       exit 1
     fi
-    cat "$tmp/notes"
+    file="release-notes/$1.md"
+    if [ ! -s "$file" ]; then
+      echo "changelog: $1 has no release notes: write $file from its changelog section" \
+        "(RELEASING.md, \"Release notes\"); a release publishes that, not the changelog" >&2
+      exit 1
+    fi
+    notes_problems "$file" > "$tmp/problems"
+    if [ -s "$tmp/problems" ]; then
+      cat "$tmp/problems" >&2
+      exit 1
+    fi
+    trim "$file"
+    printf '\nEvery change in %s is in [the changelog](%s#%s).\n' "$1" \
+      "$(printf "$changelog_url" "$1")" "$(anchor "$1")"
     ;;
   check)
     for_version=
@@ -283,6 +334,7 @@ case $command in
     [ "$#" -eq 0 ] || [ "$#" -eq 2 ] || [ "$#" -eq 3 ] || usage
     status=0
     check_files || status=1
+    check_notes || status=1
     if [ -n "$for_version" ]; then
       check_release "$for_version" || status=1
     fi

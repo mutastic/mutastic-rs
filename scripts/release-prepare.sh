@@ -47,8 +47,16 @@ trap 'rm -rf "$tmp"' EXIT
 body=$tmp/body
 branch=release-$version
 subject="chore(release): version $version"
-if [ -n "$(git status --porcelain)" ]; then
+# The release notes, written first (RELEASING.md, "Release notes"), are the one file the tree may
+# have that isn't committed: the release commit takes them.
+notes=release-notes/$version.md
+if [ -n "$(git status --porcelain -- . ":(exclude)$notes")" ]; then
   echo "release-prepare: the tree has changes: commit or stash them first" >&2
+  exit 1
+fi
+if [ ! -s "$notes" ]; then
+  echo "release-prepare: write $notes first, from scripts/changelog.sh preview $version" >&2
+  echo "  (RELEASING.md, \"Release notes\"): the GitHub release publishes it" >&2
   exit 1
 fi
 if git rev-parse --verify --quiet "refs/heads/$branch" > /dev/null; then
@@ -108,11 +116,12 @@ sh scripts/pin-contract.sh prune
 {
   echo "The $version release commit: the version in Cargo.toml and Cargo.lock,"
   echo "CHANGELOG.md's section, gathered from the $entries entries waiting in"
-  echo "changes/, the docs' kept outputs written again, the newest contract"
+  echo "changes/, its release notes, the docs' kept outputs written again, the"
   if [ "$major" -ge 1 ]; then
-    echo "pin alone, and what $version takes kept in tests/released."
+    echo "newest contract pin alone, and what $version takes kept in"
+    echo "tests/released."
   else
-    echo "pin alone."
+    echo "newest contract pin alone."
   fi
 } > "$body"
 git add -A
