@@ -57,7 +57,9 @@ jobs:
             scripts/changelog.sh
             scripts/java-paired.sh
           sparse-checkout-cone-mode: false
-      - name: The notes, from CHANGELOG.md
+      # release-notes/X.Y.Z.md, then a link to CHANGELOG.md's section (RELEASING.md, "Release
+      # notes"): a tag without them stops here, before anything is built.
+      - name: The notes, from release-notes/
         if: startsWith(github.ref, 'refs/tags/v')
         run: sh scripts/changelog.sh notes "${GITHUB_REF_NAME#v}"
       - id: paired

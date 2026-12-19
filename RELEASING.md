@@ -2,7 +2,8 @@
 
 A release is a version tag, `v<version>`, matching the version in `Cargo.toml`. The release
 workflow (`.github/workflows/release.yml`) builds the native `mutastic` for each target from it,
-drafts the release with a summary for its approver, and publishes it once they approve; the same
+drafts the release, with notes written for it ([Release notes](#release-notes)) and a summary
+for its approver, and publishes it once they approve; the same
 approved job then publishes the crates to crates.io ([crates.io](#cratesio)).
 
 From 1.0.0 the Rust and Java editions release each **minor** version together, **Java published
@@ -89,8 +90,8 @@ The release commit's pull request, then the tag, then the summary to read, one a
    pinned in `crates/mutastic/tests/schema/`), and, from 1.0.0, on a command, option, variable,
    exit status, `mutastic.yaml` or rules file the last 1.0+ release took and this one doesn't
    (`tests/compat.rs`). `scripts/release-check.sh X.Y.Z` checks what a release needs beyond that,
-   all at once, and lists what's wrong: the changelog's rules, the version, the contract's pins and
-   the ids. It writes nothing tracked and publishes nothing, so run it as often as you like; CI
+   all at once, and lists what's wrong: the changelog's rules, the release notes, the version, the
+   contract's pins and the ids. It writes nothing tracked and publishes nothing, so run it as often as you like; CI
    runs it on the release pull request too, the part that needs no build in Commits and the ids in
    CI. What it can't judge is left to you:
    - **Scores.** Read the *Scoring changes* and *Score corrections* that
@@ -119,8 +120,10 @@ The release commit's pull request, then the tag, then the summary to read, one a
    dated today, which deletes the files:
    ```sh
    scripts/changelog.sh preview X.Y.Z   # prints the section, writes nothing
+   $EDITOR release-notes/X.Y.Z.md       # the release notes, from it (Release notes, below)
    scripts/changelog.sh release X.Y.Z   # writes it below Unreleased, deletes the entries
    ```
+   The release notes go in the same commit.
    Edit the section if it needs it, a paragraph above a section's entries or one at the top. Only
    a commit with the `release` scope may edit `CHANGELOG.md`. From 1.0.0, keep what this release
    takes, so the next is held to it:
@@ -129,8 +132,8 @@ The release commit's pull request, then the tag, then the summary to read, one a
    ```
    Before 1.0.0 skip that: anything may change, and there's nothing to hold the next to. Then
    check the commit: `scripts/release-check.sh X.Y.Z` says it's ready, or lists what isn't.
-   `just release-prepare X.Y.Z` (`scripts/release-prepare.sh`) does all of this step, with the
-   pruning of step 1, on a branch, checks it with `release-check --no-build` and opens the pull
+   Once the notes are written, `just release-prepare X.Y.Z` (`scripts/release-prepare.sh`) does
+   the rest of this step, refusing without them, with the pruning of step 1, on a branch, checks it with `release-check --no-build` and opens the pull
    request; `--dry-run` does it all here and stops before the push.
 3. **Move the docs site's pin** (`docs/rust-edition.json` in the Java repository) to the release
    commit, with `main` green: in the Java repository, `scripts/docs-pin-rust.sh <release commit>`
@@ -153,11 +156,12 @@ The release commit's pull request, then the tag, then the summary to read, one a
    writes what its approver needs as the *draft* job's summary, in the run's page: the version and
    a link to the draft; each asset (each target's archive, `SHA256SUMS`, Scoop's `mutastic.json`
    and the SBOM) with its size and the digest GitHub took; each one's attestation, checked
-   ([Checking a download](#checking-a-download)); the notes, the release's section of
-   `CHANGELOG.md` (`scripts/changelog.sh notes X.Y.Z`); and the Java edition it pairs with.
+   ([Checking a download](#checking-a-download)); the notes, `release-notes/X.Y.Z.md` and a link
+   to the release's section of `CHANGELOG.md` (`scripts/changelog.sh notes X.Y.Z`); and the Java
+   edition it pairs with.
    `.github/release-summary.sh` writes it from the draft as it is on GitHub, so it's the
    workflow's account, not a person's or an agent's. A tag whose commit has no section in
-   `CHANGELOG.md` fails within a minute, before anything is built.
+   `CHANGELOG.md`, or no release notes, fails within a minute, before anything is built.
 6. **Approve once.** The *publish* job waits in the `release` environment: approve it (*Review
    deployments*). It checks again that the Java edition `X.Y.*` is published with its CLI
    (`scripts/java-paired.sh`), and refuses, saying so, if it isn't; then it publishes the draft as
@@ -179,6 +183,52 @@ The release commit's pull request, then the tag, then the summary to read, one a
    on. `scripts/test-release-prepare.sh`
    tests it against a stand-in for `gh`.
 7. **Check `release-verify.yml`** ([After a release](#after-a-release)).
+
+## Release notes
+
+The changelog is the complete record: every change, said plainly and exactly. The release notes are
+what a developer reads on the release's page: the few changes they'll feel, said warmly. So they're
+written for each release, as `release-notes/X.Y.Z.md` in the release commit, and the release
+publishes that file, never the changelog's section. `scripts/changelog.sh notes X.Y.Z` prints them,
+with a link to the changelog's section after, and fails when the file is missing, has no item, or
+names a pull request, an issue or a decision by number; `scripts/changelog.sh check` holds every
+file in `release-notes/` to the same.
+
+Write them from the changelog's section (`scripts/changelog.sh preview X.Y.Z`), for someone who
+uses mutastic and has never seen this repository:
+
+- **Benefit first, for something new.** Say what the reader can now do, not how it works, and vary
+  the voice: "Now you can …", "Meet …", "Your failing test now …".
+- **Before and after, for a fix.** "Previously …; now …".
+- **Only shipped bugs.** A fix is in the notes only if its bug was in a release someone could
+  install. A bug made and fixed between two releases gets no line, so compare with the release
+  before this one, not with `main` last week.
+- **Curated, not complete.** The changes a reader will feel, the most felt first; the changelog has
+  the rest. Leave out what only someone working on mutastic sees.
+- **Plain words.** No file names, issue or pull request numbers, decision numbers, contract ids or
+  card names. Name a type, setting or command where the reader needs it to use the change.
+- **Warm and short.** Each item is a bold headline of a few words, then one or two sentences. An
+  optional sentence above the items can say what the release is about.
+
+The same change, in both registers:
+
+Changelog, `changes/changes/every-test-flaky-is-a-red-baseline.md`:
+
+```markdown
+- **A run whose every test was left out as flaky says so, and names them.** A test that fails in
+  the coverage pass and passes when run again on its own is left out as likely flaky. When that
+  was every test, the run went on with none and said "Found no tests … write a #[test]". It now
+  stops as a red baseline, exit 3, as the Java edition does, naming each test and what it failed
+  with.
+```
+
+Release notes, `release-notes/X.Y.Z.md`:
+
+```markdown
+- **Flaky tests, named.** Previously, when every test was left out as flaky, a run carried on and
+  told you to write a test; now it stops as a red baseline, exit 3, and names each test and how it
+  failed.
+```
 
 ## crates.io
 

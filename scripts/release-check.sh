@@ -6,6 +6,8 @@
 #   scripts/release-check.sh [--no-build | --build] --subject <subject>
 #
 # - the changelog: X.Y.Z has entries, and a patch has no scoring changes (changelog.sh check --for);
+# - the release notes: release-notes/X.Y.Z.md, kept to their rules, and once CHANGELOG.md has
+#   X.Y.Z's section, as the release prints them (changelog.sh notes);
 # - the version: Cargo.toml and Cargo.lock say X.Y.Z, as the tag must;
 # - the contract's pins: only the newest is left (scripts/pin-contract.sh prune);
 # - the contract at that pin: Rust has no pending entry without an issue and a target, or with a
@@ -98,6 +100,13 @@ unchanged() {
 if [ "$checks" != build ]; then
   step "the changelog for $version"
   run changelog sh scripts/changelog.sh check --for "$version"
+
+  step "the release notes for $version"
+  if grep -q "^## $version " CHANGELOG.md; then
+    run changelog sh scripts/changelog.sh notes "$version"
+  elif [ ! -s "release-notes/$version.md" ]; then
+    problem "release-notes/$version.md: write the release's notes from scripts/changelog.sh preview $version (RELEASING.md, \"Release notes\")"
+  fi
 
   step "the version in Cargo.toml and Cargo.lock"
   cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
