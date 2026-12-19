@@ -87,13 +87,13 @@ The release commit's pull request, then the tag, then the summary to read, one a
 
 1. **Check the promises** ([Compatibility](docs/reference/compatibility.md)). The tests already fail
    on a moved mutant id (`tests/ids.rs`), on an event the schema doesn't describe (the schema is
-   pinned in `crates/mutastic/tests/schema/`), and, from 1.0.0, on a command, option, variable,
-   exit status, `mutastic.yaml` or rules file the last 1.0+ release took and this one doesn't
+   pinned in `crates/mutastic/tests/schema/`), and, from 1.0.0, on a command, option, variable, exit
+   status, `mutastic.yaml` or rules file the last 1.0+ release took and this one doesn't
    (`tests/compat.rs`). `scripts/release-check.sh X.Y.Z` checks what a release needs beyond that,
    all at once, and lists what's wrong: the changelog's rules, the release notes, the version, the
-   contract's pins and the ids. It writes nothing tracked and publishes nothing, so run it as often as you like; CI
-   runs it on the release pull request too, the part that needs no build in Commits and the ids in
-   CI. What it can't judge is left to you:
+   contract's pins and the ids. It writes nothing tracked and publishes nothing, so run it as often
+   as you like; CI runs it on the release pull request too, the part that needs no build in Commits
+   and the ids in CI. What it can't judge is left to you:
    - **Scores.** Read the *Scoring changes* and *Score corrections* that
      `scripts/changelog.sh preview` prints, the entries waiting in `changes/`. A patch release
      (`X.Y.Z+1`) may have score corrections, which only drop mutants that could never run, such as
@@ -130,11 +130,12 @@ The release commit's pull request, then the tag, then the summary to read, one a
    ```sh
    MUTASTIC_RELEASED_WRITE=1 cargo test --test compat   # writes crates/mutastic/tests/released/X.Y.Z
    ```
-   Before 1.0.0 skip that: anything may change, and there's nothing to hold the next to. Then
-   check the commit: `scripts/release-check.sh X.Y.Z` says it's ready, or lists what isn't.
-   Once the notes are written, `just release-prepare X.Y.Z` (`scripts/release-prepare.sh`) does
-   the rest of this step, refusing without them, with the pruning of step 1, on a branch, checks it with `release-check --no-build` and opens the pull
-   request; `--dry-run` does it all here and stops before the push.
+   Before 1.0.0 skip that: anything may change, and there's nothing to hold the next to. Then check
+   the commit: `scripts/release-check.sh X.Y.Z` says it's ready, or lists what isn't. Once the notes
+   are written, `just release-prepare X.Y.Z` (`scripts/release-prepare.sh`) does the rest of this
+   step, refusing without them, with the pruning of step 1, on a branch, checks it with
+   `release-check --no-build` and opens the pull request; `--dry-run` does it all here and stops
+   before the push.
 3. **Move the docs site's pin** (`docs/rust-edition.json` in the Java repository) to the release
    commit, with `main` green: in the Java repository, `scripts/docs-pin-rust.sh <release commit>`
    sets it and stamps the shared pages whose Rust sources changed (its `RELEASING.md` says what to
