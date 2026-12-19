@@ -1,17 +1,20 @@
-//! Internal to mutastic, not for direct use: published only so `cargo install cargo-mutastic`
-//! builds, with nothing in its API kept from one release to the next.
+//! The Tastic tools' shared internals, not for direct use: shared by
+//! [mutastic](https://github.com/mutastic/mutastic-rs) and
+//! [proptastic](https://github.com/proptastic/proptastic-rs), and published only so `cargo
+//! install cargo-mutastic` builds. Its API may change in any release of either tool, with nothing
+//! kept from one release to the next.
 //!
 //! What only the operating system can say about the terminal, and the one key and signal a run
 //! listens for: the terminal's width, so a live block fits it; `t`, Ctrl-T (SIGINFO, on macOS and
 //! the BSDs) or SIGUSR1, for what's running now; and every way out leaving the terminal as it was,
 //! its input in lines and its tab without progress.
 //!
-//! This is mutastic's one crate with unsafe code, and so where to audit it: it calls the C library
-//! directly rather than take a dependency for a handful of calls. The calls are in each platform's
-//! `ffi` module, one to an `unsafe` block, each saying why it's sound. Everything else is safe
-//! logic over a trait of those calls, which the tests run against a fake, under Miri too; and the
-//! tests hold each struct and constant declared for C to the `libc` crate's. Everything here
-//! degrades to nothing: no width, no key, no signal, never an error.
+//! This is mutastic-rs's one crate with unsafe code, and so where to audit it: it calls the C
+//! library directly rather than take a dependency for a handful of calls. The calls are in each
+//! platform's `ffi` module, one to an `unsafe` block, each saying why it's sound. Everything else
+//! is safe logic over a trait of those calls, which the tests run against a fake, under Miri too;
+//! and the tests hold each struct and constant declared for C to the `libc` crate's. Everything
+//! here degrades to nothing: no width, no key, no signal, never an error.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
