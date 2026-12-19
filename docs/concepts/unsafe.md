@@ -74,16 +74,16 @@ end of `mutastic run fixtures/unsafety`:
 
 <!-- output: concepts/unsafe-summary -->
 ```text
-   Mutants  ✓ 5 caught · ✗ 6 missed · ○ 2 not covered (13) · 2 skipped (2 twin) · 2 crashed where a crash proves nothing
-  Left out  not mutated: unsafe (4), in or around unsafe blocks; --unsafe=enclosing or --unsafe=all includes them
+   Mutants  ✓ 5 caught · ✗ 6 missed · ○ 2 not covered · 2 skipped (2 twin) · 2 crashed where a crash proves nothing (17)
   Worst at  raw::positive() 2 ✗ · raw::checked() 2 ✗ · plain::guarded() 2 ✗
    Crashes  1 caught only because the test process crashed, not by a test's check
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  13 (78 without coverage selection)
-  Start at  11:03:14
-  Duration  334ms (setup 20ms, build 279ms, coverage 3ms, mutants 10ms, checking 6ms)
+  Start at  18:54:26
+  Duration  514ms (setup 26ms, build 420ms, coverage 5ms, mutants 30ms, checking 9ms, reports 3ms)
      Tests  6 on rustc 1.99.1 · 4 workers
    Reports  fixtures/unsafety/target/mutastic/mutation.json · fixtures/unsafety/target/mutastic/mutation.html
+  Left out  not mutated: unsafe (4), in or around unsafe blocks; --unsafe=enclosing or --unsafe=all includes them
      Score  38.5%   FAIL  Below the threshold of 80: 6 missed, 2 not covered.  · 45.5% where tests reach
 ```
 

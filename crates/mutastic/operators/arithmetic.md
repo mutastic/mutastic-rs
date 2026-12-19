@@ -61,6 +61,7 @@ fn one_of_each() {
    │
    = mutant  - price * quantity
              + price / quantity
+   = operator  mutastic/math · https://docs.mutastic.io/rust/operators/arithmetic/#math
    = also    ✗ tests pass even when price * quantity becomes price in line_total() · m9fbcbdb2
              + price
    = note: inputs seen: price = 30; quantity = 1
@@ -128,6 +129,7 @@ fn a_fee_is_added() {
    │
    = mutant  - price + fee
              + price * fee
+   = operator  mutastic/arithmetic-replacement · https://docs.mutastic.io/rust/operators/arithmetic/#arithmetic-replacement
    = note: inputs seen: fee = 2; price = 2
            covered by arithmetic::tests::a_fee_is_added (its 1 covering test still passes)
    = help: use inputs where price + fee and price * fee differ, and assert the result
@@ -194,6 +196,7 @@ fn a_bill_is_shared() {
     │
     = mutant  - bill / people
               + bill - people
+    = operator  mutastic/other-arithmetic · https://docs.mutastic.io/rust/operators/arithmetic/#other-arithmetic
     = also    ✗ tests pass even when bill / people becomes people in per_person() · m82fdb48b
               + people
     = note: inputs seen: bill = 4; people = 2
@@ -265,6 +268,7 @@ is math's, with keep operand's under it:
     │
     = mutant  - paid - refund
               + paid + refund
+    = operator  mutastic/math · https://docs.mutastic.io/rust/operators/arithmetic/#math
     = also    ✗ tests pass even when paid - refund becomes paid in after_refund() · mb46190a0
               + paid
     = note: inputs seen: paid = 10; refund = 0
@@ -329,6 +333,7 @@ fn an_empty_balance_reversed() {
     │
     = mutant  - -balance
               + balance
+    = operator  mutastic/remove-negation · https://docs.mutastic.io/rust/operators/arithmetic/#remove-negation
     = note: inputs seen: balance = 0
             covered by arithmetic::tests::an_empty_balance_reversed (its 1 covering test still passes)
     = help: use inputs where -balance and balance differ, and assert what reversed() does
@@ -400,6 +405,7 @@ the test: the operator's, the constant's, and keep operand's, on one card:
     │
     = mutant  - kilos * 3 + 2
               + kilos / 3 + 2
+    = operator  mutastic/math · https://docs.mutastic.io/rust/operators/arithmetic/#math
     = also    ✗ tests pass even when * becomes % in postage() · mc5b1b361
               + kilos % 3 + 2
     = also    ✗ tests pass even when kilos * 3 becomes kilos in postage() · mebd4cb5e
@@ -477,6 +483,7 @@ fn a_flag_that_is_set() {
     │
     = mutant  - flags & flag != 0
               + flags | flag != 0
+    = operator  mutastic/bitwise · https://docs.mutastic.io/rust/operators/arithmetic/#bitwise
     = also    ✗ tests pass even when & becomes ^ in has_flag() · maace5f2b
               + flags ^ flag != 0
     = note: inputs seen: flag = 1; flags = 3
@@ -545,6 +552,7 @@ fn points_add_up() {
     │
     = mutant  - points.checked_add(more)
               + Some(points.wrapping_add(more))
+    = operator  library/unchecked-arithmetic · https://docs.mutastic.io/rust/operators/arithmetic/#unchecked-arithmetic
     = note: inputs seen: more = 2; points = 1
             covered by arithmetic::tests::points_add_up (its 1 covering test still passes)
     = help: use inputs where points.checked_add(more) and Some(points.wrapping_add(more)) differ, and assert what add_points() does
@@ -606,6 +614,7 @@ The test only moves forwards, where both agree:
     │
     = mutant  - steps.rem_euclid(count)
               + steps % count
+    = operator  library/plain-division · https://docs.mutastic.io/rust/operators/arithmetic/#plain-division
     = note: inputs seen: count = 3; steps = 4
             covered by arithmetic::tests::moving_past_the_last_slide_wraps_round (its 1 covering test still passes)
     = help: use inputs where steps.rem_euclid(count) and steps % count differ, and assert what slide() does

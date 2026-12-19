@@ -39,9 +39,9 @@ mutastic run fixtures/pricing
 mutastic: tests::loyal_customers_get_ten_off_from_100 fails without any mutant, so mutastic can't judge one.
 It panicked: assertion `left == right` failed: left: 5, right: 10
 mutastic runs each test alone: a test that passes with the others, but fails alone, leans on one of them.
+To run without it until it's fixed, list it under exclude-tests: in mutastic.yaml with a reason, or for this run add --exclude-tests=tests::loyal_customers_get_ten_off_from_100
 Its output is in fixtures/pricing/target/mutastic/tests.log. To run it alone:
   cargo test --manifest-path fixtures/pricing/Cargo.toml -p pricing --lib -- --exact tests::loyal_customers_get_ten_off_from_100
-To run without it until it's fixed, list it under exclude-tests: in mutastic.yaml with a reason, or for this run add --exclude-tests=tests::loyal_customers_get_ten_off_from_100
 ```
 
 The least code that passes is a second `if`, above the first, as the higher tier wins. In place of
@@ -84,9 +84,10 @@ mutastic run fixtures/pricing --since=HEAD
     │
     = mutant  - if total >= 100 {
               + if total > 100 {
+    = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     = note: every test calls loyalty_credit() away from the boundary
             inputs seen: 29, 30, 50, 150 (none is 100)
-            covered by tests::loyal_customers_get_five_off, tests::loyal_customers_get_ten_off_from_100, tests::loyalty_credit_at_the_total_edge, tests::loyalty_credit_just_below_the_total_edge (all 4 covering tests still pass)
+            covered by tests::loyal_customers_get_five_off, tests::loyal_customers_get_ten_off_from_100, tests::loyalty_credit_at_the_total_edge and 1 more (all 4 covering tests still pass)
     = help: test loyalty_credit() with total = 100 and assert the result
 
             // in mod tests
@@ -108,8 +109,8 @@ mutastic run fixtures/pricing --since=HEAD
   Worst at  Pricing::loyalty_credit() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  13 (28 without coverage selection)
-  Start at  12:17:40
-  Duration  418ms (setup 29ms, build 358ms, coverage 4ms, mutants 4ms, checking 6ms)
+  Start at  03:46:21
+  Duration  409ms (setup 7ms, build 358ms, coverage 4ms, mutants 19ms, checking 2ms, reports 2ms)
      Tests  7 on rustc 1.99.1 · 4 workers
    Reports  fixtures/pricing/target/mutastic/mutation.json · fixtures/pricing/target/mutastic/mutation.html
      Score  75.0%   FAIL  Below the threshold of 80: 1 missed, 0 not covered.
@@ -163,9 +164,9 @@ mutastic run fixtures/pricing
 mutastic: tests::loyal_customers_get_twenty_off_from_250 fails without any mutant, so mutastic can't judge one.
 It panicked: assertion `left == right` failed: left: 10, right: 20
 mutastic runs each test alone: a test that passes with the others, but fails alone, leans on one of them.
+To run without it until it's fixed, list it under exclude-tests: in mutastic.yaml with a reason, or for this run add --exclude-tests=tests::loyal_customers_get_twenty_off_from_250
 Its output is in fixtures/pricing/target/mutastic/tests.log. To run it alone:
   cargo test --manifest-path fixtures/pricing/Cargo.toml -p pricing --lib -- --exact tests::loyal_customers_get_twenty_off_from_250
-To run without it until it's fixed, list it under exclude-tests: in mutastic.yaml with a reason, or for this run add --exclude-tests=tests::loyal_customers_get_twenty_off_from_250
 ```
 
 A third `if`, above the others:
@@ -208,9 +209,10 @@ mutastic run fixtures/pricing --since=HEAD
     │
     = mutant  - if total >= 250 {
               + if total > 250 {
+    = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     = note: every test calls loyalty_credit() away from the boundary
             inputs seen: 29, 30, 50, 100, 150, 300 (none is 250)
-            covered by tests::loyal_customers_get_five_off, tests::loyal_customers_get_ten_off_from_100, tests::loyal_customers_get_twenty_off_from_250, tests::loyalty_credit_at_the_100_edge, tests::loyalty_credit_at_the_total_edge, tests::loyalty_credit_just_below_the_total_edge (all 6 covering tests still pass)
+            covered by tests::loyal_customers_get_five_off, tests::loyal_customers_get_ten_off_from_100, tests::loyal_customers_get_twenty_off_from_250 and 3 more (all 6 covering tests still pass)
     = help: test loyalty_credit() with total = 250 and assert the result
 
             // in mod tests
@@ -232,8 +234,8 @@ mutastic run fixtures/pricing --since=HEAD
   Worst at  Pricing::loyalty_credit() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  19 (36 without coverage selection)
-  Start at  12:17:42
-  Duration  339ms (setup 25ms, build 285ms, coverage 6ms, mutants 2ms, checking 6ms)
+  Start at  03:46:23
+  Duration  383ms (setup 7ms, build 327ms, coverage 7ms, mutants 19ms, checking 2ms, reports 1ms)
      Tests  9 on rustc 1.99.1 · 4 workers
    Reports  fixtures/pricing/target/mutastic/mutation.json · fixtures/pricing/target/mutastic/mutation.html
      Score  75.0%   FAIL  Below the threshold of 80: 1 missed, 0 not covered.
@@ -283,8 +285,8 @@ mutastic run fixtures/pricing --since=HEAD
    Changed  15 lines in 1 file since HEAD
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  23 (40 without coverage selection)
-  Start at  12:17:43
-  Duration  327ms (setup 21ms, build 283ms, coverage 6ms, mutants 2ms)
+  Start at  18:54:29
+  Duration  355ms (setup 23ms, build 296ms, coverage 6ms, mutants 6ms, reports 1ms)
      Tests  10 on rustc 1.99.1 · 4 workers
    Reports  fixtures/pricing/target/mutastic/mutation.json · fixtures/pricing/target/mutastic/mutation.html
      Score  100.0%   PASS  Every mutant was caught.
@@ -330,8 +332,8 @@ mutastic run fixtures/pricing --since=HEAD
    Changed  19 lines in 1 file since HEAD
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  27 (40 without coverage selection)
-  Start at  12:17:43
-  Duration  339ms (setup 22ms, build 291ms, coverage 6ms, mutants 4ms)
+  Start at  18:54:30
+  Duration  370ms (setup 22ms, build 316ms, coverage 6ms, mutants 4ms, reports 1ms)
      Tests  10 on rustc 1.99.1 · 4 workers
    Reports  fixtures/pricing/target/mutastic/mutation.json · fixtures/pricing/target/mutastic/mutation.html
      Score  100.0%   PASS  Every mutant was caught.

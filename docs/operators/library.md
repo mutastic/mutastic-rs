@@ -55,6 +55,7 @@ fn plain_lines_are_not_comments() {
    │
    = mutant  - line.starts_with('#')
              + line.ends_with('#')
+   = operator  library/swap-string · https://docs.mutastic.io/rust/operators/library/#swap-string
    = note: covered by library::tests::plain_lines_are_not_comments (its 1 covering test still passes)
    = help: use inputs where starts_with and ends_with give different results, and assert what is_comment() does
 
@@ -114,6 +115,7 @@ At exactly the cap, `min` and `max` agree:
     │
     = mutant  - percent.min(50)
               + percent.max(50)
+    = operator  library/swap-math · https://docs.mutastic.io/rust/operators/library/#swap-math
     = note: inputs seen: percent = 50
             covered by library::tests::half_off_at_most (its 1 covering test still passes)
     = help: use inputs where min and max give different results, and assert what capped_discount() does
@@ -182,6 +184,7 @@ apart:
     │
     = mutant  - file.find('.').map(|dot| &file[dot + 1..])
               + file.rfind('.').map(|dot| &file[dot + 1..])
+    = operator  library/swap-index-of · https://docs.mutastic.io/rust/operators/library/#swap-index-of
     = note: covered by library::tests::a_text_file (its 1 covering test still passes)
     = help: use inputs where find and rfind give different results, and assert what extension() does
 
@@ -241,6 +244,7 @@ fn sorting_keeps_every_name() {
     │
     = mutant  - names.sort_by(|a, b| a.cmp(b));
               + names.sort_by(|a, b| b.cmp(a));
+    = operator  library/reverse-ordering · https://docs.mutastic.io/rust/operators/library/#reverse-ordering
     = note: covered by library::tests::sorting_keeps_every_name (its 1 covering test still passes)
     = help: use inputs where a.cmp(b) and b.cmp(a) differ, and assert what sorted() does
 
@@ -304,6 +308,7 @@ With one reading, it's both the first and the last:
     │
     = mutant  - readings.last().copied()
               + readings.first().copied()
+    = operator  library/swap-ends · https://docs.mutastic.io/rust/operators/library/#swap-ends
     = note: covered by library::tests::one_reading (its 1 covering test still passes)
     = help: use inputs where last and first give different results, and assert what latest() does
 
@@ -367,6 +372,7 @@ With one column there's nothing to separate:
     │
     = mutant  - columns.join(", ")
               + columns.join("")
+    = operator  mutastic/string-constant · https://docs.mutastic.io/rust/operators/library/#string-constant
     = note: covered by library::tests::one_column (its 1 covering test still passes)
     = help: use inputs where ", " and "" differ, and assert what header() does
 

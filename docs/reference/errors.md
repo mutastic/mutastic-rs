@@ -45,8 +45,8 @@ mutastic run fixtures/pricing/nosuch
 
 <!-- output: errors/no-directory -->
 ```text
-mutastic: there's no directory fixtures/pricng in /home/you/project.
-There's a directory called fixtures/pricing. To test it:
+mutastic: there's no directory fixtures/pricing/nosuch in /home/you/project.
+The package there is pricing, in fixtures/pricing. To test it:
   mutastic run fixtures/pricing
 ```
 
@@ -111,8 +111,8 @@ mutastic verfiy mb2f8ae57 fixtures/pricing
 
 <!-- output: errors/unknown-command -->
 ```text
-mutastic: mutastic has no command rnu. There's one called run.
-  mutastic run fixtures/pricing
+mutastic: mutastic has no command verfiy. There's one called verify.
+  mutastic verify mb2f8ae57 fixtures/pricing
 ```
 
 ## `unknown-option`
@@ -143,8 +143,8 @@ mutastic run fixtures/pricing --format=agnt
 
 <!-- output: errors/option-value -->
 ```text
-mutastic: --vocabulary has no value clasic. There's one called classic.
-  mutastic run fixtures/pricing --vocabulary=classic
+mutastic: --format has no value agnt. There's one called agent.
+  mutastic run fixtures/pricing --format=agent
 ```
 
 ## `option-not-taken`
@@ -249,7 +249,9 @@ mutastic run configured
 
 <!-- output: errors/config -->
 ```text
-mutastic: mutastic.yaml line 1: expected extends:, rules:, plugins:, filters: or operators:, not rulez:. There's one called rules:.
+mutastic: mutastic.yaml line 3: strem isn't an operator mutastic has. There's one called stream.
+It takes a set (defaults, stronger, extended or all), a namespace (bigdecimal, library, mutastic, optional or stream) or an operator's id. To see each id:
+  mutastic mutants --operators=all
 ```
 
 ## `environment`

@@ -58,6 +58,7 @@ fn every_zone_within_a_week() {
  7 │         _ => 7,
    │
    = mutant  - 2 => 3,
+   = operator  mutastic/remove-switch-arm · https://docs.mutastic.io/rust/operators/control/#remove-switch-arm
    = note: inputs seen: zone = 1, 2, 3
            covered by control::tests::every_zone_within_a_week (its 1 covering test still passes)
    = help: add a test where delivery_days() takes the 2 arm, and assert what it does there
@@ -132,6 +133,7 @@ difference:
     │
     = mutant  - break;
               + continue;
+    = operator  mutastic/swap-break · https://docs.mutastic.io/rust/operators/control/#swap-break
     = note: covered by control::tests::finds_a_negative (its 1 covering test still passes)
     = help: use inputs where break and continue give different results, and assert what first_negative() does
 

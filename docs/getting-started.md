@@ -51,6 +51,7 @@ against the tests that reach it. One mutant gets past them:
     │
     = mutant  - if total >= 100 {
               + if total > 100 {
+    = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     = note: every test calls discount() away from the boundary
             inputs seen: 50, 250 (none is 100)
             covered by tests::small_orders_pay_full_price, pricing::big_orders_get_ten_percent_off (all 2 covering tests still pass)
@@ -74,8 +75,8 @@ against the tests that reach it. One mutant gets past them:
   Worst at  Pricing::discount() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  13 (33 without coverage selection)
-  Start at  11:03:14
-  Duration  355ms (setup 20ms, build 303ms, coverage 2ms, mutants 8ms, checking 6ms)
+  Start at  03:46:25
+  Duration  515ms (setup 22ms, build 447ms, coverage 3ms, mutants 21ms, checking 2ms, reports 2ms)
      Tests  3 on rustc 1.99.1 · 4 workers
    Reports  fixtures/pricing/target/mutastic/mutation.json · fixtures/pricing/target/mutastic/mutation.html
      Score  90.9%   PASS  1 missed, above the threshold of 80.
@@ -149,9 +150,9 @@ mutastic run fixtures/pricing
      Files  1 clean
    Mutants  ✓ 11 caught (11)
      Build  one build of every mutant, 2 rounds (check and build)
- Test runs  15 (44 without coverage selection)
-  Start at  11:04:49
-  Duration  368ms (setup 21ms, build 322ms, coverage 2ms, mutants 8ms)
+ Test runs  14 (44 without coverage selection)
+  Start at  18:54:27
+  Duration  416ms (setup 28ms, build 347ms, coverage 3ms, mutants 10ms, reports 2ms)
      Tests  4 on rustc 1.99.1 · 4 workers
    Reports  fixtures/pricing/target/mutastic/mutation.json · fixtures/pricing/target/mutastic/mutation.html
      Score  100.0%   PASS  Every mutant was caught.  ▲ 9.1 vs last run (code changed)

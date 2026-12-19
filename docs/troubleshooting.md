@@ -90,9 +90,9 @@ pub fn digits(mut n: u64) -> u64 {
   Worst at  digits() 6 ✗
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  27 (27 without coverage selection)
-  Start at  11:03:14
-  Duration  10.1s (setup 19ms, build 20ms, coverage 2ms, mutants 10.0s, checking 8ms)
-     Tests  1 on rustc 1.99.1 · 5 workers
+  Start at  02:20:21
+  Duration  10.4s (setup 15ms, build 84ms, coverage 29ms, mutants 10.3s, checking 5ms, reports 4ms)
+     Tests  1 on rustc 1.100.0 · 5 workers
    Reports  fixtures/loops/target/mutastic/mutation.json · fixtures/loops/target/mutastic/mutation.html
      Score  77.8%   FAIL  Below the threshold of 80: 6 missed, 0 not covered.
 ```
@@ -262,13 +262,13 @@ pub fn is_absolute(path: &str) -> bool {
 <!-- output: troubleshooting/platforms -->
 ```text
    Mutants  ✓ 9 caught (9)
-  Left out  not built here: `cfg(feature = "simd")` (2), `cfg(windows)` (15)
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  9 (18 without coverage selection)
-  Start at  11:04:59
-  Duration  62ms (setup 20ms, build 18ms, coverage 2ms, mutants 6ms)
+  Start at  18:54:37
+  Duration  66ms (setup 20ms, build 18ms, coverage 2ms, mutants 6ms, reports 1ms)
      Tests  2 on rustc 1.99.1 · 4 workers
    Reports  fixtures/platforms/target/mutastic/mutation.json · fixtures/platforms/target/mutastic/mutation.html
+  Left out  not built here: `cfg(feature = "simd")` (2), `cfg(windows)` (15)
      Score  100.0%   PASS  Every mutant was caught.
 ```
 
@@ -390,9 +390,9 @@ output is, and the command that runs it alone:
 mutastic: tests::shipping_is_free_from_the_threshold fails without any mutant, so mutastic can't judge one.
 It panicked: assertion `left == right` failed: left: 5, right: 4
 mutastic runs each test alone: a test that passes with the others, but fails alone, leans on one of them.
+To run without it until it's fixed, list it under exclude-tests: in mutastic.yaml with a reason, or for this run add --exclude-tests=tests::shipping_is_free_from_the_threshold
 Its output is in fixtures/pricing/target/mutastic/tests.log. To run it alone:
   cargo test --manifest-path fixtures/pricing/Cargo.toml -p pricing --lib -- --exact tests::shipping_is_free_from_the_threshold
-To run without it until it's fixed, list it under exclude-tests: in mutastic.yaml with a reason, or for this run add --exclude-tests=tests::shipping_is_free_from_the_threshold
 ```
 
 The run exits with status 3, and its last line is the way past the test while it's fixed: list it

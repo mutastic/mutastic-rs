@@ -299,3 +299,49 @@ fn every_variable_read_is_declared() {
         }
     }
 }
+
+/// Each block a page marks `<!-- output: name -->` is its capture, `docs/output/<name>.ansi`,
+/// without its colour: the site shows the capture itself, and GitHub the page's copy, so the two
+/// read the same. `just docs-output` writes the captures, then the copies from them.
+#[test]
+fn every_output_block_is_its_capture() {
+    let colour = regex::Regex::new(r"\x1b\[[0-9;]*m").unwrap();
+    let mut stale = Vec::new();
+    for page in pages() {
+        let text = std::fs::read_to_string(&page).unwrap();
+        let mut written = text.clone();
+        for block in blocks(&text).into_iter().rev() {
+            let Some((kind, name)) = &block.marker else {
+                continue;
+            };
+            if kind != "output" {
+                continue;
+            }
+            let file = docs().join("output").join(format!("{name}.ansi"));
+            let capture = std::fs::read_to_string(&file)
+                .unwrap_or_else(|_| panic!("{}: no capture {}", page.display(), file.display()));
+            let copy: String = colour
+                .replace_all(&capture, "")
+                .lines()
+                .map(|line| format!("{}\n", line.trim_end()))
+                .collect();
+            let shown: String = text[block.text.clone()]
+                .lines()
+                .map(|line| format!("{}\n", line.trim_end()))
+                .collect();
+            if shown != copy {
+                stale.push(format!("{}: {name}", page.display()));
+                written.replace_range(block.text, &copy);
+            }
+        }
+        if writing() && written != text {
+            std::fs::write(&page, written).unwrap();
+        }
+    }
+    assert!(
+        writing() || stale.is_empty(),
+        "a page's copy of its output isn't its capture: just docs-output \
+         (MUTASTIC_DOCS_WRITE=1 cargo test --test docs)\n{}",
+        stale.join("\n")
+    );
+}

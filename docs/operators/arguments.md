@@ -57,6 +57,7 @@ No test gives a name with spaces round it:
    │
    = mutant  - input.trim().to_lowercase()
              + input.to_lowercase()
+   = operator  mutastic/omit-call · https://docs.mutastic.io/rust/operators/arguments/#omit-call
    = note: covered by arguments::tests::usernames_are_lowercase (its 1 covering test still passes)
    = help: use inputs that .trim() makes a difference to, and assert what username() does
 
@@ -121,6 +122,7 @@ With the range turned round, nothing is a percent, and 150 still isn't:
     │
     = mutant  - between(value, 0, 100)
               + between(value, 100, 0)
+    = operator  mutastic/swap-arguments · https://docs.mutastic.io/rust/operators/arguments/#swap-arguments
     = note: inputs seen: value = 150
             covered by arguments::tests::too_much_is_not_a_percent (its 1 covering test still passes)
     = help: use inputs where 0, 100 and 100, 0 give different results, and assert what is_percent() does
@@ -178,7 +180,7 @@ fn full_price_without_a_coupon() {
   ✗ MISSED  tests pass even when coupon is None from the start of price_with()
     ┌─ src/arguments.rs:23
     │
- 22 │ 
+ 22 │
  23 │ pub fn price_with(base: u32, coupon: Option<u32>) -> u32 {
     │                              ^^^^^^ now None
  24 │     base - coupon.unwrap_or(0)
@@ -189,6 +191,7 @@ fn full_price_without_a_coupon() {
               + pub fn price_with(base: u32, coupon: Option<u32>) -> u32 { let coupon: Option<u32> = None;
               +     base - coupon.unwrap_or(0)
               + }
+    = operator  mutastic/null-parameter · https://docs.mutastic.io/rust/operators/arguments/#null-parameter
     = note: inputs seen: base = 10
             covered by arguments::tests::full_price_without_a_coupon (its 1 covering test still passes)
     = help: add a test where the coupon given changes what price_with() does, and assert it
@@ -252,6 +255,7 @@ fn the_best_comes_first() {
     │
     = mutant  - largest(&[a, b, c])
               + largest(&[a, b])
+    = operator  mutastic/drop-vararg · https://docs.mutastic.io/rust/operators/arguments/#drop-vararg
     = note: inputs seen: a = 9; b = 2; c = 1
             covered by arguments::tests::the_best_comes_first (its 1 covering test still passes)
     = help: use inputs that c makes a difference to, and assert what best_of_three() does
@@ -316,7 +320,7 @@ fn a_calm_greeting() {
   ✗ MISSED  tests pass even when excited is Default::default() from the start of greet()
     ┌─ src/arguments.rs:27
     │
- 26 │ 
+ 26 │
  27 │ pub fn greet(name: String, excited: bool) -> String {
     │                            ^^^^^^^ now Default::default()
  28 │     if excited {
@@ -335,6 +339,7 @@ fn a_calm_greeting() {
               +         format!("Hi {name}")
               +     }
               + …
+    = operator  mutastic/default-parameter · https://docs.mutastic.io/rust/operators/arguments/#default-parameter
     = note: covered by arguments::tests::a_calm_greeting (its 1 covering test still passes)
     = help: add a test where the excited given changes what greet() does, and assert it
 
@@ -394,6 +399,7 @@ The test's price has two decimal places already, so it reads the same either way
     │
     = mutant  - shown(amount, true)
               + shown(amount, false)
+    = operator  mutastic/boolean-constant · https://docs.mutastic.io/rust/operators/arguments/#boolean-constant
     = note: covered by arguments::tests::a_price_in_pence (its 1 covering test still passes)
     = help: use inputs where true and false differ, and assert what receipt() does
 
