@@ -233,6 +233,7 @@ words:
    │
    = mutant  - name.trim().to_lowercase()
              + name.to_lowercase()
+   = operator  acme/remove-trim
    = note: covered by tests::names_are_lower_case (its 1 covering test still passes)
    = help: add a test whose input has spaces around it, and assert they're gone
 
@@ -291,7 +292,7 @@ A test that never sets a port can't tell the fallback from the port set:
 
 <!-- output: reference/configured-kept-card -->
 ```text
-  ✗ MISSED  no test gives port() a value for .unwrap_or() to prefer to its fallback
+  ✗ MISSED  no test gives port() a value .unwrap_or() prefers to its fallback
     ┌─ src/lib.rs:20
     │
  19 │ pub fn port(set: Option<u16>) -> u16 {
@@ -301,6 +302,7 @@ A test that never sets a port can't tell the fallback from the port set:
     │
     = mutant  - set.unwrap_or(8080)
               + 8080
+    = operator  acme/always-fallback
     = note: covered by tests::a_port_is_8080_unless_set (its 1 covering test still passes)
     = help: add a test where the value is there, and assert it's the one used
 

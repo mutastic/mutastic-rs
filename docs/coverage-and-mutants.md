@@ -150,11 +150,11 @@ mutastic run fixtures/checkout --format=concise
   Worst at  discount() 3 ✗ · pay() 3 ✗
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  17 (20 without coverage selection)
-  Start at  12:04:30
-  Duration  1.1s (setup 408ms, build 625ms, coverage 4ms, mutants 12ms, checking 23ms)
-     Tests  2 on rustc 1.94.0 · 4 workers
+  Start at  03:46:25
+  Duration  542ms (setup 21ms, build 477ms, coverage 3ms, mutants 19ms, checking 1ms, reports 2ms)
+     Tests  2 on rustc 1.99.1 · 4 workers
    Reports  fixtures/checkout/target/mutastic/mutation.json · fixtures/checkout/target/mutastic/mutation.html
-     Score  40.0%  [FAIL] Below the threshold of 80: 6 missed, 0 not covered.
+     Score  40.0%   FAIL  Below the threshold of 80: 6 missed, 0 not covered.
 ```
 
 Each mutant under `Missed` is a bug those tests let through, on code that coverage counts as
@@ -180,7 +180,7 @@ mutastic run fixtures/checkout
 
  ❯ src/lib.rs  1 missed in 1 function
 
- [✗ MISSED] no test checks discount() at total == 100
+  ✗ MISSED  no test checks discount() at total == 100
    ┌─ src/lib.rs:6
    │
  5 │ pub fn discount(total: u32) -> u32 {
@@ -190,6 +190,7 @@ mutastic run fixtures/checkout
    │
    = mutant  - if total >= 100 {
              + if total > 100 {
+   = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    = note: every test calls discount() away from the boundary
            inputs seen: 50, 250 (none is 100)
            covered by checkout::big_orders_get_a_discount, checkout::small_orders_pay_full_price (all 2 covering tests still pass)
@@ -213,11 +214,11 @@ mutastic run fixtures/checkout
   Worst at  discount() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  17 (20 without coverage selection)
-  Start at  12:04:32
-  Duration  473ms (setup 228ms, build 174ms, coverage 4ms, mutants 18ms, checking 24ms)
-     Tests  2 on rustc 1.94.0 · 4 workers
+  Start at  03:46:26
+  Duration  321ms (setup 6ms, build 273ms, coverage 3ms, mutants 17ms, checking 2ms, reports 2ms)
+     Tests  2 on rustc 1.99.1 · 4 workers
    Reports  fixtures/checkout/target/mutastic/mutation.json · fixtures/checkout/target/mutastic/mutation.html
-     Score  90.0%  [PASS] 1 missed, above the threshold of 80.
+     Score  90.0%   PASS  1 missed, above the threshold of 80.
 ```
 
 The card asks for a test at 100. Here's that one, through `pay()` as the others go, and one just
@@ -249,11 +250,11 @@ mutastic run fixtures/checkout
    Mutants  ✓ 10 caught (10)
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  34 (40 without coverage selection)
-  Start at  12:04:33
-  Duration  454ms (setup 237ms, build 168ms, coverage 4ms, mutants 12ms)
-     Tests  4 on rustc 1.94.0 · 4 workers
+  Start at  18:54:28
+  Duration  307ms (setup 24ms, build 247ms, coverage 2ms, mutants 9ms, reports 1ms)
+     Tests  4 on rustc 1.99.1 · 4 workers
    Reports  fixtures/checkout/target/mutastic/mutation.json · fixtures/checkout/target/mutastic/mutation.html
-     Score  100.0%  [PASS] Every mutant was caught.
+     Score  100.0%   PASS  Every mutant was caught.
 ```
 
 ### Arithmetic
@@ -264,7 +265,7 @@ line; nothing checked what it worked out.
 
 <!-- output: coverage-and-mutants/arithmetic -->
 ```text
- [✗ MISSED] tests pass even when * becomes / in pay()
+  ✗ MISSED  tests pass even when * becomes / in pay()
     ┌─ src/lib.rs:14
     │
  13 │ pub fn pay(quantity: u32, price: u32, receipt: &mut Vec<String>) -> u32 {
@@ -274,6 +275,7 @@ line; nothing checked what it worked out.
     │
     = mutant  - let total = quantity * price;
               + let total = quantity / price;
+    = operator  mutastic/math · https://docs.mutastic.io/rust/operators/arithmetic/#math
     = note: inputs seen: price = 50, 250; quantity = 1
             covered by checkout::big_orders_get_a_discount, checkout::small_orders_pay_full_price (all 2 covering tests still pass)
     = help: use inputs where quantity * price and quantity / price differ, and assert the result
@@ -289,7 +291,7 @@ is less than 250:
 
 <!-- output: coverage-and-mutants/returns -->
 ```text
- [✗ MISSED] no test checks what pay() returns here
+  ✗ MISSED  no test checks what pay() returns here
     ┌─ src/lib.rs:17
     │
  16 │     receipt.push(format!("discount {off}"));
@@ -299,6 +301,7 @@ is less than 250:
     │
     = mutant  - total - off
               + 0
+    = operator  mutastic/return-value · https://docs.mutastic.io/rust/operators/returns/#return-value
     = note: tests reach this return, but none fails when it returns 0
             inputs seen: price = 50, 250; quantity = 1
             covered by checkout::big_orders_get_a_discount, checkout::small_orders_pay_full_price (all 2 covering tests still pass)
@@ -315,7 +318,7 @@ gone, both pass:
 
 <!-- output: coverage-and-mutants/calls -->
 ```text
- [✗ MISSED] no test checks what receipt.push(format!("discount {off}")); does in pay()
+  ✗ MISSED  no test checks what receipt.push(format!("discount {off}")); does in pay()
     ┌─ src/lib.rs:16
     │
  15 │     let off = discount(total);
@@ -324,6 +327,7 @@ gone, both pass:
  17 │     total - off
     │
     = mutant  - receipt.push(format!("discount {off}"));
+    = operator  mutastic/remove-void-call · https://docs.mutastic.io/rust/operators/calls/#remove-void-call
     = note: inputs seen: price = 50, 250; quantity = 1
             covered by checkout::big_orders_get_a_discount, checkout::small_orders_pay_full_price (all 2 covering tests still pass)
     = help: assert what receipt.push(format!("discount {off}")); changes, in a test of pay()
@@ -406,7 +410,7 @@ mutastic run fixtures/checkout --operators=stronger
 
  ❯ src/lib.rs  1 missed in 1 function
 
- [✗ MISSED] tests pass even when quantity * price becomes price in pay()
+  ✗ MISSED  tests pass even when quantity * price becomes price in pay()
     ┌─ src/lib.rs:14
     │
  13 │ pub fn pay(quantity: u32, price: u32, receipt: &mut Vec<String>) -> u32 {
@@ -416,8 +420,9 @@ mutastic run fixtures/checkout --operators=stronger
     │
     = mutant  - let total = quantity * price;
               + let total = price;
+    = operator  mutastic/keep-operand · https://docs.mutastic.io/rust/operators/arithmetic/#keep-operand
     = note: inputs seen: price = 50, 99, 100, 250; quantity = 1
-            covered by checkout::big_orders_get_a_discount, checkout::orders_just_under_100_pay_full_price, checkout::orders_of_100_get_a_discount, checkout::small_orders_pay_full_price (all 4 covering tests still pass)
+            covered by checkout::big_orders_get_a_discount, checkout::orders_just_under_100_pay_full_price, checkout::orders_of_100_get_a_discount and 1 more (all 4 covering tests still pass)
     = help: use inputs where quantity * price and price differ, and assert what pay() does
 
     done when  mutastic verify md6d95190 fixtures/checkout passes
@@ -431,11 +436,11 @@ mutastic run fixtures/checkout --operators=stronger
   Worst at  pay() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  126 (148 without coverage selection)
-  Start at  12:04:34
-  Duration  843ms (setup 396ms, build 368ms, coverage 4ms, mutants 42ms, checking 0ms)
-     Tests  4 on rustc 1.94.0 · 4 workers
+  Start at  03:46:28
+  Duration  400ms (setup 6ms, build 344ms, coverage 3ms, mutants 25ms, checking 2ms, reports 3ms)
+     Tests  4 on rustc 1.99.1 · 4 workers
    Reports  fixtures/checkout/target/mutastic/mutation.json · fixtures/checkout/target/mutastic/mutation.html
-     Score  97.3%  [PASS] 1 missed, above the threshold of 80.
+     Score  97.3%   PASS  1 missed, above the threshold of 80.  · not compared with the last run, which used other operators (defaults)
 ```
 
 Every test buys one item, so `quantity * price` and `price` are the same on every test: a bug that

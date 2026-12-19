@@ -58,6 +58,7 @@ fn small_orders_pay_for_delivery() {
    │
    = mutant  - total >= 50
              + total > 50
+   = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    = note: every test calls free_delivery() away from the boundary
            inputs seen: 20, 80 (none is 50)
            covered by conditions::tests::small_orders_pay_for_delivery (its 1 covering test still passes)
@@ -130,7 +131,7 @@ pub fn is_newer(
   "docs": "https://docs.mutastic.io/rust/operators/conditions/#boundary",
   "location": {
     "file": "src/conditions.rs",
-    "line": 44,
+    "line": 49,
     "column": 22,
     "class": "conditions",
     "method": "is_newer"
@@ -202,6 +203,7 @@ fn members_are_welcomed_back() {
     │
     = mutant  - if member {
               + if true {
+    = operator  mutastic/remove-conditional · https://docs.mutastic.io/rust/operators/conditions/#remove-conditional
     = note: covered by conditions::tests::members_are_welcomed_back (its 1 covering test still passes)
     = help: add a test where member is false, and assert what greeting() does then
 
@@ -331,6 +333,7 @@ fn ships_when_paid_and_in_stock() {
     │
     = mutant  - paid && in_stock
               + paid || in_stock
+    = operator  mutastic/logical-connector · https://docs.mutastic.io/rust/operators/conditions/#logical-connector
     = note: covered by conditions::tests::ships_when_paid_and_in_stock (its 1 covering test still passes)
     = help: add a test where one of paid and in_stock is true and the other false, and assert what can_ship() does then
 
@@ -410,6 +413,7 @@ fn restock_when_low() {
     │
     = mutant  - stock < low
               + stock != low
+    = operator  mutastic/comparison · https://docs.mutastic.io/rust/operators/conditions/#comparison
     = note: inputs seen: low = 5; stock = 2, 5
             covered by conditions::tests::restock_when_low (its 1 covering test still passes)
     = help: add a test where stock > low, and assert what needs_restock() does then
@@ -487,6 +491,7 @@ fn weekend_days_are_known() {
     │
     = mutant  - matches!(day, 6 | 7)
               + !matches!(day, 6 | 7)
+    = operator  mutastic/other-comparison · https://docs.mutastic.io/rust/operators/conditions/#other-comparison
     = note: inputs seen: day = 6
             covered by conditions::tests::weekend_days_are_known (its 1 covering test still passes)
     = help: use inputs where matches!(day, 6 | 7) and !matches!(day, 6 | 7) differ, and assert what is_weekend() does

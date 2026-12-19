@@ -8,11 +8,11 @@ once, with every mutant in it, and picks which one is live when the tests run. W
 ```text
 mutastic 1.5.4 · reading the Cargo package…
 building  11 mutants in one build · 4 workers
-built     11 mutants in 306ms · 2 rounds (check and build), none withdrawn
-coverage  3 tests on rustc 1.99.1 in 2ms · 11 mutants
- ❯  pricing  src/lib.rs (11 mutants | 1 missed) 26ms
+built     11 mutants in 861ms · 2 rounds (check and build), none withdrawn
+coverage  3 tests on rustc 1.100.0 in 32ms · 11 mutants
+ ❯  pricing  src/lib.rs (11 mutants | 1 missed) 45ms
    × discount() :26 >= becomes >
-ran       11 mutants in 8ms · ✓ 10 caught · ✗ 1 missed · ○ 0 not covered · ⏱ 0 timed out
+ran       11 mutants in 50ms · ✓ 10 caught · ✗ 1 missed · ○ 0 not covered · ⏱ 0 timed out
 checked   1 missed mutant in 4ms · a test to write for 1
 ```
 
@@ -159,7 +159,7 @@ mutastic run fixtures/pricing --since=HEAD
  Start at  19:31:48
  Duration  74ms (setup 74ms)
     Tests  none ran: no mutant to run
-    Score  none  [PASS] Nothing to measure: no mutants to score.
+    Score  none   PASS  Nothing to measure: no mutants to score.
 ```
 
 Such a run leaves the last run's record and report files as they were. `--force-coverage` builds

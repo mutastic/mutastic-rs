@@ -16,6 +16,7 @@ would catch it, found by running your code:
    │
    = mutant  - if days_late <= 7 {
              + if days_late < 7 {
+   = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    = note: every test calls late_fee() away from the boundary
            inputs seen: 2, 20 (none is 7)
            covered by rates::tests::late_fees_accrue_after_a_week (its 1 covering test still passes)

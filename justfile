@@ -141,12 +141,14 @@ pin-contract SLUG *REF:
 pin-report-page COMMIT:
     sh scripts/pin-report-page.sh "$@"
 
-# Writes the docs' copies of what mutastic prints and takes again: read the diff
+# Writes the docs' copies of what mutastic prints and takes again, then each page's copy of them:
+# read the diff
 [env('MUTASTIC_DOCS_WRITE', '1')]
 [group('docs')]
 docs-output:
     cargo test --locked --test docs --test operator_pages
     cargo test --locked --test e2e -- e2e::docs::
+    cargo test --locked --test docs -- every_output_block_is_its_capture
 
 # Writes the kept ids again, after a new operator or shape: lines are only added
 [env('MUTASTIC_IDS_WRITE', '1')]

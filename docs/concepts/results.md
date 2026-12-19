@@ -177,6 +177,7 @@ This is the unsafety fixture, which has one of each:
    │
    = mutant  - if x < 0 {
              + if x <= 0 {
+   = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    = also    ✗ no test needs x < 0 to be true in guarded() · m476f7baf
              + if false {
    = note: every test calls guarded() away from the boundary
@@ -188,7 +189,7 @@ This is the unsafety fixture, which has one of each:
    reproduce  mutastic run --only=mdb89abdf,m476f7baf fixtures/unsafety
    or ignore  mutastic ignore <id> --reason="<why>" fixtures/unsafety for each of mdb89abdf, m476f7baf
 
- ❯ src/raw.rs  5 missed in 2 functions
+ ❯ src/raw.rs  4 missed in 2 functions
 
   ✗ MISSED  no test checks positive() at x == 0 · m97f387f6
    ┌─ src/raw.rs:5
@@ -200,9 +201,8 @@ This is the unsafety fixture, which has one of each:
    │
    = mutant  - x > 0
              + x >= 0
+   = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    = also    ✗ no test checks positive() returning false here · m2fcb19d0
-             + true
-   = also    ✗ no test needs x > 0 to be false in positive() · mbff60c78
              + true
    = note: every test calls positive() away from the boundary
            inputs seen: 4 (none is 0)
@@ -210,9 +210,9 @@ This is the unsafety fixture, which has one of each:
            covered by run::halves (its 1 covering test still passes)
    = help: test positive() with x = 0 and assert the result
 
-   done when  mutastic verify m97f387f6,m2fcb19d0,mbff60c78 fixtures/unsafety passes
-   reproduce  mutastic run --only=m97f387f6,m2fcb19d0,mbff60c78 fixtures/unsafety
-   or ignore  mutastic ignore <id> --reason="<why>" fixtures/unsafety for each of m97f387f6, m2fcb19d0, mbff60c78
+   done when  mutastic verify m97f387f6,m2fcb19d0 fixtures/unsafety passes
+   reproduce  mutastic run --only=m97f387f6,m2fcb19d0 fixtures/unsafety
+   or ignore  mutastic ignore <id> --reason="<why>" fixtures/unsafety for each of m97f387f6, m2fcb19d0
 
   ✗ MISSED  no test checks checked() at x == 0 · m68f8c8e3
     ┌─ src/raw.rs:24
@@ -224,6 +224,7 @@ This is the unsafety fixture, which has one of each:
     │
     = mutant  - if x < 0 {
               + if x <= 0 {
+    = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     = also    ✗ no test needs x < 0 to be true in checked() · mbb05698b
               + if false {
     = note: every test calls checked() away from the boundary
@@ -243,17 +244,17 @@ This is the unsafety fixture, which has one of each:
  hint: mutastic next fixtures/unsafety   (the 6 missed mutants one at a time, the one most worth a test first)
 
      Files  0 clean | 2 with misses
-   Mutants  ✓ 5 caught · ✗ 7 missed · ○ 2 not covered (14) · 3 crashed where a crash proves nothing
-  Left out  not mutated: unsafe (4), in or around unsafe blocks; --unsafe=enclosing or --unsafe=all includes them
-  Worst at  raw::positive() 3 ✗ · raw::checked() 2 ✗ · plain::guarded() 2 ✗
+   Mutants  ✓ 5 caught · ✗ 6 missed · ○ 2 not covered · 2 skipped (2 twin) · 2 crashed where a crash proves nothing (17)
+  Worst at  raw::positive() 2 ✗ · raw::checked() 2 ✗ · plain::guarded() 2 ✗
    Crashes  1 caught only because the test process crashed, not by a test's check
      Build  one build of every mutant, 2 rounds (check and build)
- Test runs  15 (90 without coverage selection)
-  Start at  11:03:14
-  Duration  334ms (setup 20ms, build 279ms, coverage 3ms, mutants 10ms, checking 6ms)
+ Test runs  13 (78 without coverage selection)
+  Start at  03:46:32
+  Duration  558ms (setup 25ms, build 481ms, coverage 5ms, mutants 25ms, checking 2ms, reports 3ms)
      Tests  6 on rustc 1.99.1 · 4 workers
    Reports  fixtures/unsafety/target/mutastic/mutation.json · fixtures/unsafety/target/mutastic/mutation.html
-     Score  35.7%   FAIL  Below the threshold of 80: 7 missed, 2 not covered.  · 41.7% where tests reach
+  Left out  not mutated: unsafe (4), in or around unsafe blocks; --unsafe=enclosing or --unsafe=all includes them
+     Score  38.5%   FAIL  Below the threshold of 80: 6 missed, 2 not covered.  · 45.5% where tests reach
 ```
 
 ## A test that fails on its own
@@ -396,10 +397,11 @@ Nine digits always fit in a `u32`, so the fast way reads them exactly; past nine
    │
    = mutant  - if digits.len() > 9 {
              + if digits.len() >= 9 {
+   = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
    = also    ✗ no test needs digits.len() > 9 to be false in read() · m323add87
              + if true {
-   = note: covered by tests::reads_a_few_digits, tests::reads_more_than_a_u32_holds, tests::reads_nine_digits, tests::refuses_more_than_a_u64_holds (all 4 covering tests still pass)
-   = help: test read() with digits.len() = 9 and assert the result
+   = note: covered by tests::reads_a_few_digits, tests::reads_more_than_a_u32_holds, tests::reads_nine_digits and 1 more (all 4 covering tests still pass)
+   = help: add a test of read() where digits.len() equals 9, and assert the result
 
    done when  mutastic verify m67fc8fc1,m323add87 fixtures/fastpath passes
    reproduce  mutastic run --only=m67fc8fc1,m323add87 fixtures/fastpath

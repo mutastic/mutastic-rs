@@ -36,7 +36,7 @@ mutastic run fixtures/pricing --since=HEAD
  Start at  19:31:48
  Duration  74ms (setup 74ms)
     Tests  none ran: no mutant to run
-    Score  none  [PASS] Nothing to measure: no mutants to score.
+    Score  none   PASS  Nothing to measure: no mutants to score.
 ```
 
 `--force-coverage` builds the crate and runs the tests anyway, to check that they pass or to time
@@ -108,7 +108,7 @@ report and isn't kept as the last run.
 
  ❯ src/lib.rs  1 missed in 1 function
 
- [✗ MISSED] no test checks discount() at total == 100
+  ✗ MISSED  no test checks discount() at total == 100
     ┌─ src/lib.rs:26
     │
  25 │     pub fn discount(&self, total: u32) -> u32 {
@@ -118,6 +118,7 @@ report and isn't kept as the last run.
     │
     = mutant  - if total >= 100 {
               + if total > 100 {
+    = operator  mutastic/boundary · https://docs.mutastic.io/rust/operators/conditions/#boundary
     = note: every test calls discount() away from the boundary
             inputs seen: 50, 250 (none is 100)
             covered by tests::small_orders_pay_full_price, pricing::big_orders_get_ten_percent_off (all 2 covering tests still pass)
@@ -134,22 +135,24 @@ report and isn't kept as the last run.
     reproduce  mutastic run --only=mb2f8ae57 fixtures/pricing
     or ignore  mutastic ignore mb2f8ae57 --reason="<why>" fixtures/pricing
 
+ hint: mutastic explain mb2f8ae57 fixtures/pricing   (why no test catches it; then mutastic verify mb2f8ae57 fixtures/pricing once one does)
+
      Files  0 clean | 1 with misses
    Mutants  ✓ 5 caught · ✗ 1 missed (6)
   Worst at  Pricing::discount() 1 ✗
      Build  one build of every mutant, 2 rounds (check and build)
  Test runs  8 (18 without coverage selection)
-  Start at  02:35:01
-  Duration  3.1s (setup 1.1s, build 1.9s, coverage 12ms, mutants 48ms, checking 10ms)
-     Tests  3 on rustc 1.100.0 · 4 workers
+  Start at  03:46:26
+  Duration  514ms (setup 21ms, build 451ms, coverage 3ms, mutants 19ms, checking 2ms)
+     Tests  3 on rustc 1.99.1 · 4 workers
 
  lines 26–29 of lib.rs: 6 mutants, 5 caught, 1 missed
- [CAUGHT] mc9e13290 is caught by tests::small_orders_pay_full_price
- [MISSED] mb2f8ae57 is still missed · done when mutastic verify mb2f8ae57 fixtures/pricing passes
- [CAUGHT] md56e8c39 is caught by tests::small_orders_pay_full_price
- [CAUGHT] m1636f6d5 is caught by pricing::big_orders_get_ten_percent_off
- [CAUGHT] m6d05659f is caught by pricing::big_orders_get_ten_percent_off
- [CAUGHT] m95f96847 is caught by pricing::big_orders_get_ten_percent_off
+  CAUGHT  mc9e13290 is caught by tests::small_orders_pay_full_price
+  MISSED  mb2f8ae57 is still missed · done when mutastic verify mb2f8ae57 fixtures/pricing passes
+  CAUGHT  md56e8c39 is caught by tests::small_orders_pay_full_price
+  CAUGHT  m1636f6d5 is caught by pricing::big_orders_get_ten_percent_off
+  CAUGHT  m6d05659f is caught by pricing::big_orders_get_ten_percent_off
+  CAUGHT  m95f96847 is caught by pricing::big_orders_get_ten_percent_off
 ```
 
 The path is absolute, or from where you run mutastic, or from the workspace, as a card prints it.
