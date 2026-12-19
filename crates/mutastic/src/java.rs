@@ -17,7 +17,7 @@
 //!   from source. Nothing is fetched.
 //! - `MUTASTIC_JAVA_RELEASES`: where releases are downloaded from, for a mirror.
 //! - `MUTASTIC_JAVA_HOME`: the JDK the Java edition runs on. Otherwise the newest JDK 25 or later of
-//!   `JAVA_HOME` and those installed where JDKs are kept, else the `java` on the `PATH`: see [`jdk`].
+//!   `JAVA_HOME` and those installed where JDKs are kept, else the `java` on the `PATH`: see `jdk`.
 //!   The project's build keeps the `JAVA_HOME` and `PATH` it was given.
 
 #![expect(

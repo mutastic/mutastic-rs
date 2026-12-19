@@ -561,7 +561,7 @@ impl<E: Progressing> Progress<E> {
     }
 
     /// Keeps the run's `run-started` and each `mutant-finished` in `file` as they happen, for a
-    /// share (see [`Record`]). Nothing is kept when the file can't be made.
+    /// share (see `Record`). Nothing is kept when the file can't be made.
     pub fn keep_live(&self, file: &std::path::Path, events: Events<E::Started>) {
         let made = file
             .parent()

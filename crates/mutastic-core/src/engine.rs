@@ -899,7 +899,7 @@ fn steady(listed: Vec<Test>, covered: Covered) -> (Vec<Test>, Vec<Reach>) {
 
 /// `mutants --estimate`: builds every mutant `options.operators` make, runs the coverage pass
 /// over every test, and gives what a mutant at each site is expected to take, as
-/// [`measured`] has it.
+/// `measured` has it.
 pub fn estimate<E: Running>(
     edition: &E,
     project: &Project<E>,

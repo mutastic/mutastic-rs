@@ -33,7 +33,7 @@ pub fn listed<E: Commanding>(project: &Project<E>) -> Result<crate::gate::Names,
     )
 }
 
-/// `gate open`, `gate check` or `gate close`, as the Java edition's: see [`gate`].
+/// `gate open`, `gate check` or `gate close`, as the Java edition's: see `gate`.
 pub fn gate_command<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     // A hooked check's budget counts from here.
     let started = std::time::Instant::now();

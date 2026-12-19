@@ -8,6 +8,8 @@ ci
 clippy
 contract
 corpus
+doc
+docs-check
 docs-output
 fmt
 fuzz

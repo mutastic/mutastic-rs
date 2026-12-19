@@ -10,6 +10,7 @@
 # - the contract's pins: only the newest is left (scripts/pin-contract.sh prune);
 # - the contract at that pin: Rust has no pending entry without an issue and a target, or with a
 #   target gone by, and no dated one at its end (the shared docs/scripts/contract.mjs release);
+# - the docs: the contract's docs requirements at that pin (scripts/docs-check.sh);
 # - ids: MUTASTIC_IDS_WRITE=1 cargo test --test ids leaves tests/ids as committed.
 #
 # The ids build, so take minutes: --no-build skips them, --build runs only them. With --subject,
@@ -127,6 +128,10 @@ if [ "$checks" != build ]; then
       problem "node isn't on the PATH, and the contract's release rule needs it"
     fi
   fi
+
+  step "the docs, against the contract's docs requirements at the pin (scripts/docs-check.sh)"
+  # Its problems are the lines of a requirement that doesn't hold; the rest is what holds.
+  run "docs-check: D[0-9]+ doesn't hold" sh scripts/docs-check.sh
 fi
 
 if [ "$checks" != quick ]; then
