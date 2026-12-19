@@ -1,5 +1,8 @@
-//! Internal to mutastic, not for direct use: published only so `cargo install cargo-mutastic`
-//! builds, with nothing in its API kept from one release to the next.
+//! The Tastic tools' shared internals, not for direct use: shared by
+//! [mutastic](https://github.com/mutastic/mutastic-rs) and
+//! [proptastic](https://github.com/proptastic/proptastic-rs), and published only so `cargo
+//! install cargo-mutastic` builds. Its API may change in any release of either tool, with nothing
+//! kept from one release to the next.
 //!
 //! The family's command line, for any tool: its commands, options, environment and exit codes
 //! declared once ([`commands`]), with `--help` ([`help`]) and `commands.json` written from them;

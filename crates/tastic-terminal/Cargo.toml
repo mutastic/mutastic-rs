@@ -1,6 +1,6 @@
 [package]
 name = "tastic-terminal"
-description = "Internal to mutastic, not for direct use: the terminal's width, its input mode and signals; mutastic's one crate with unsafe code"
+description = "The Tastic tools' shared internals, for mutastic and proptastic; not for direct use, no stable API: the terminal's width, its input mode and signals; mutastic-rs's one crate with unsafe code"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

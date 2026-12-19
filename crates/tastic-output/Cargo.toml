@@ -1,6 +1,6 @@
 [package]
 name = "tastic-output"
-description = "Internal to mutastic, not for direct use: colour, glyphs, labels, escaping and the fence, close names, help's layout, progress's bar and the events' envelope"
+description = "The Tastic tools' shared internals, for mutastic and proptastic; not for direct use, no stable API: colour, glyphs, labels, escaping and the fence, close names, help's layout, progress's bar and the events' envelope"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

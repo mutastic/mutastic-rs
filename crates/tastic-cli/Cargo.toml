@@ -1,6 +1,6 @@
 [package]
 name = "tastic-cli"
-description = "Internal to mutastic, not for direct use: commands declared once, help written from them, close names for a mistyped word, the errors' shape and which edition reads a directory"
+description = "The Tastic tools' shared internals, for mutastic and proptastic; not for direct use, no stable API: commands declared once, help written from them, close names for a mistyped word, the errors' shape and which edition reads a directory"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
