@@ -1,0 +1,141 @@
+# mutastic on the lines a pull request changes: the tool held, on every change, to what it asks of
+# everyone else's. Every crate keeps a baseline of the mutants its tests missed when it was taken,
+# in crates/<crate>/.mutastic/baseline.yaml, and the gate is that no miss is new:
+#
+# - A pull request, or a merge queue entry, mutates only the lines it changed, in every crate, and
+#   fails on a miss that isn't in that crate's baseline (`--since` with `--fail-on-new`). A change
+#   with no mutant on its lines builds nothing and passes. A crate with many mutants on its
+#   changed lines runs them in shares (`--shard`), each held to the crate's baseline, and one job,
+#   `mutants`, passes only when every share did: that's the check a pull request needs.
+# - Every mutant of every crate runs weekly, in self.yml, as before.
+#
+# A new miss is fixed with a test, or for a case that can't happen, `mutastic ignore` with a reason.
+# The baseline is never rewritten to take one in. As tests catch its mutants, a whole run says how
+# many, and `mutastic baseline crates/<crate> --prune` drops them. A new crate takes its baseline
+# (`mutastic baseline crates/<crate>`) in the pull request that adds it.
+#
+# The mutastic that judges is the released one, installed by its installer at the version below,
+# not the one this checkout builds, as self.yml's is: a change to how mutastic finds or runs
+# mutants is judged by a mutastic that doesn't have it, so it can't pass itself. The baselines
+# were taken by this version. Move it forward on purpose, and prune or take the baselines again
+# with the new version in the same pull request, as a newer mutastic may find what an older one
+# didn't. Actions are pinned to a commit: a tag can be moved.
+name: Mutants
+
+on:
+  pull_request:
+  # The merge queue: each pull request merged with main and those ahead of it, before it lands.
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MUTASTIC_NATIVE_VERSION: 1.5.4
+  # The tests run mutastic many times over, as ci.yml's do: none of those runs is this job's, so
+  # none annotates it or adds to its summary, and none prints `::warning` lines among the events
+  # the samples tests read (self.yml).
+  MUTASTIC_GITHUB: "off"
+  # Where the tests keep their fixture copies, warm for the next mutant, as self.yml keeps them:
+  # in mutastic's own temporary directory, every fixture built cold for every mutant.
+  MUTASTIC_RS_TEST_SCRATCH: /tmp
+
+# A pull request's new push cancels the run for its last one, which no one will read. A merge
+# queue entry has a group of its own, so it is never cancelled nor kept waiting.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The shares the change's mutants run in, a crate at a time: none for a crate the change doesn't
+  # touch, and for one it does, a share for every 30 mutants on its changed lines, from 1 to 6, so
+  # each ends inside its job's 30 minutes (scripts/mutant-shards.sh says how it counts). Read from
+  # the tree, so a new crate is run without a change here.
+  crates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history back to where the change left main, which the changed lines are read from.
+          fetch-depth: 0
+      # mutastic reads each crate through cargo to list its mutants; it builds nothing.
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+      - run: |
+          curl -fsSL https://mutastic.io/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - id: shards
+        run: sh scripts/mutant-shards.sh "$BASE" >> "$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+
+  # The lines a pull request or a merge queue entry changed, one job a share of a crate's mutants,
+  # side by side, each judged on its crate's baseline, so one crate's new miss doesn't hide
+  # another's. A share builds the crate and runs its tests once for coverage, then only its own
+  # mutants, two at a time, as self.yml's shares do: each test process takes fixture copies no
+  # other holds, so two mutants at once share no folder.
+  changed:
+    needs: crates
+    if: needs.crates.outputs.shards != '[]'
+    name: mutants (${{ matrix.crate }} ${{ matrix.shard }}/${{ matrix.shards }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.crates.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history back to where the change left main, which --since diffs against.
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+      - run: |
+          curl -fsSL https://mutastic.io/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # No new miss in this share: --fail-on-new judges each share on the crate's baseline, so a
+      # miss fails the share that ran it. A crate in one share runs as a whole --since run does.
+      - run: >-
+          mutastic run "crates/${{ matrix.crate }}" --since="$BASE"
+          ${SHARD:+"--shard=$SHARD"} --fail-on-new --workers=2
+        env:
+          BASE: ${{ github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+          SHARD: ${{ matrix.shards > 1 && format('{0}/{1}', matrix.shard, matrix.shards) || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() || failure()
+        with:
+          name: mutation-report-${{ matrix.crate }}-${{ matrix.shard }}-of-${{ matrix.shards }}-${{ github.run_attempt }}
+          path: target/mutastic/mutation.*
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The check a pull request needs: it passes when every share passed, or when the change has no
+  # crate to run. A share that failed, was cut at its time or was cancelled fails it, as does a
+  # crates job that didn't finish. It runs whatever came before, so it's never skipped, which a
+  # required check would count as passing.
+  mutants:
+    needs: [crates, changed]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "crates: $CRATES; shares: $CHANGED; $SHARDS"
+          if [ "$CRATES" != success ]; then
+            echo "the crates job didn't finish ($CRATES), so no share was run" >&2
+            exit 1
+          fi
+          if [ "$SHARDS" = '[]' ]; then
+            echo "no crate has a changed line to mutate"
+          elif [ "$CHANGED" != success ]; then
+            echo "a share of the change's mutants didn't pass ($CHANGED): see its job" >&2
+            exit 1
+          fi
+        env:
+          CRATES: ${{ needs.crates.result }}
+          CHANGED: ${{ needs.changed.result }}
+          SHARDS: ${{ needs.crates.outputs.shards }}
