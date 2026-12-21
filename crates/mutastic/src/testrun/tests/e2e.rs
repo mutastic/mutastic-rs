@@ -37,6 +37,85 @@ fn a_stopped_test_takes_what_it_started_with_it() {
     assert!(!alive(), "the sleep {sleeper} still runs");
 }
 
+/// A test "binary", a script that leaves a `sleep` running with the run's stdout and stderr, out
+/// of the tree a kill reaches (its parent, a subshell, has ended), then does `then`. The sleep's
+/// pid is in `sleeper` once the script has run.
+#[cfg(unix)]
+fn leaves_a_sleeper(name: &str, then: &str) -> (Binary, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("mutastic-run-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("leaves.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nprintf '\\nrunning 1 test\\ntest a ... '\n\
+             ( sleep 60 & echo $! > sleeper )\n{then}\n"
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let binary = Binary {
+        target: name.into(),
+        kind: "test".into(),
+        path: script,
+        env: Vec::new(),
+    };
+    (binary, dir)
+}
+
+/// Ends the sleep a [`leaves_a_sleeper`] script left, and its directory.
+#[cfg(unix)]
+fn clear_sleeper(dir: &Path) {
+    if let Ok(pid) = std::fs::read_to_string(dir.join("sleeper")) {
+        let _ = Command::new("kill")
+            .args(["-KILL", pid.trim()])
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A test process that ends, its test passed, while a process it started runs on with its stdout
+/// and stderr: the run ends with the test process, passed, with what it printed, and doesn't wait
+/// on the pipes the other still holds. It waited for as long as that ran, forever for a process
+/// that never ends, so the mutant past it never started.
+#[cfg(unix)]
+#[test]
+fn a_run_ends_with_its_process_not_with_what_it_left() {
+    let (binary, dir) = leaves_a_sleeper(
+        "ends",
+        "printf 'ok\\n\\ntest result: ok. 1 passed\\n'\nexit 0",
+    );
+    let started = Instant::now();
+    let outcome = once_free(|| run(&binary, &dir, &["a"], &[], Duration::from_secs(30)));
+    let took = started.elapsed();
+    clear_sleeper(&dir);
+    assert!(outcome.passed && !outcome.timed_out, "{outcome:?}");
+    assert!(outcome.stdout.contains("test result: ok."), "{outcome:?}");
+    assert!(
+        took < Duration::from_secs(15),
+        "waited {took:?} on the sleep"
+    );
+}
+
+/// The same for a test process stopped for time: the run ends timed out at its limit, not when
+/// a process that escaped the kill lets go of the pipes.
+#[cfg(unix)]
+#[test]
+fn a_stopped_run_ends_at_its_limit_not_with_what_escaped() {
+    let (binary, dir) = leaves_a_sleeper("stops", "exec sleep 300");
+    let started = Instant::now();
+    let outcome = once_free(|| run(&binary, &dir, &["a"], &[], Duration::from_secs(1)));
+    let took = started.elapsed();
+    clear_sleeper(&dir);
+    assert!(outcome.timed_out && !outcome.passed, "{outcome:?}");
+    assert!(outcome.stdout.contains("test a ... "), "{outcome:?}");
+    assert!(
+        took < Duration::from_secs(15),
+        "waited {took:?} on the sleep"
+    );
+}
+
 /// One at a time, a test that runs past its own limit is stopped there and the run timed out,
 /// long before the group's limit; a test without a limit of its own keeps to the group's.
 #[cfg(unix)]
