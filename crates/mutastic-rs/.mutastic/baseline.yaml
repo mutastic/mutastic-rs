@@ -1,0 +1,5 @@
+# The mutants this project missed when its baseline was taken, written by `mutastic baseline`.
+# Commit it. A miss that isn't here is new: the gate holds only new misses. As tests
+# catch these, `mutastic baseline --prune` drops them; it never takes in new misses.
+operators: defaults
+baseline:

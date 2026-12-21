@@ -1,0 +1,169 @@
+# The mutants this project missed when its baseline was taken, written by `mutastic baseline`.
+# Commit it. A miss that isn't here is new: the gate holds only new misses. As tests
+# catch these, `mutastic baseline --prune` drops them; it never takes in new misses.
+operators: defaults
+baseline:
+  - id: m0f1c72aa
+    at: 'layout::example_lines, line 34'
+    change: '`+` becomes `-`'
+  - id: m6d82e206
+    at: 'layout::example_lines, line 35'
+    change: '`line.is_empty()` is always false'
+  - id: m7ed20e77
+    at: 'layout::example_lines, line 35'
+    change: '`>` becomes `>=`'
+  - id: m82e8ae91
+    at: 'layout::example_lines, line 27'
+    change: '`<=` becomes `<`'
+  - id: m9f8bf0c6
+    at: 'layout::example_lines, line 33'
+    change: '`lines.is_empty()` is always true'
+  - id: mb8952803
+    at: 'layout::example_lines, line 27'
+    change: '`INDENT.len() + example.chars().count() <= width` is always false'
+  - id: mbcf6e0d0
+    at: 'layout::example_lines, line 34'
+    change: '`+` becomes `-`'
+  - id: mc5c6d04e
+    at: 'layout::example_lines, line 28'
+    change: 'returns `Vec::new()` instead'
+  - id: m9c03587c
+    at: 'layout::shell_words, line 64'
+    change: '`quoted` is always false'
+  - id: me72f4a62
+    at: 'layout::shell_words, line 72'
+    change: '`words.retain(|word| !word.is_empty());` is removed'
+  - id: m59c58d28
+    at: 'layout::wrapped, line 81'
+    change: '`+` becomes `-`'
+  - id: m8d3ed172
+    at: 'layout::wrapped, line 81'
+    change: '`line.is_empty()` is always false'
+  - id: m60ec32c8
+    at: 'paint::Labels::parse, line 58'
+    change: 'returns `None` instead'
+  - id: mf5a31e62
+    at: 'paint::Labels::parse, line 56'
+    change: 'returns `None` instead'
+  - id: m70137fd3
+    at: 'progress::fit, line 53'
+    change: '`width(text) <= columns` is always false'
+  - id: m981272f7
+    at: 'progress::fit, line 64'
+    change: '`..=` becomes `..`'
+  - id: ma4967e8f
+    at: 'progress::fit, line 54'
+    change: 'returns `String::new()` instead'
+  - id: mb450bf1b
+    at: 'progress::fit, line 53'
+    change: '`<=` becomes `<`'
+  - id: m0c4729bf
+    at: 'progress::width, line 40'
+    change: '`||` becomes `&&`'
+  - id: m317382d1
+    at: 'progress::width, line 40'
+    change: '`chars.next().is_some()` is always false'
+  - id: m36564779
+    at: 'progress::width, line 39'
+    change: '`let Some(c) = chars.next()` is always false'
+  - id: m4233fec4
+    at: 'progress::width, line 40'
+    change: '`chars.next().is_some()` is always true'
+  - id: m583d66a2
+    at: 'progress::width, line 40'
+    change: '`c == ''\x07''` is always true'
+  - id: m59f80872
+    at: 'progress::width, line 40'
+    change: '`c == ''\x07''` is always false'
+  - id: m74866a6c
+    at: 'progress::width, line 40'
+    change: '`c == ''\x1b''` is always false'
+  - id: maa834f4e
+    at: 'progress::width, line 33'
+    change: '`..=` becomes `..`'
+  - id: med5052ba
+    at: 'progress::width, line 40'
+    change: '`&&` becomes `||`'
+  - id: mff22d314
+    at: 'progress::width, line 40'
+    change: '`c == ''\x1b''` is always true'
+  - id: m1620fef5
+    at: 'similar::edits, line 54'
+    change: '`from[i - 2] == to[j - 1]` is always true'
+  - id: m357957a1
+    at: 'similar::edits, line 54'
+    change: '`from[i - 1] == to[j - 2]` is always true'
+  - id: m3750b8b7
+    at: 'similar::offered, line 38'
+    change: 'returns `String::new()` instead'
+  - id: m18eaf0ad
+    at: 'untrusted::escape, line 85'
+    change: '`<=` becomes `<`'
+  - id: me000a8dd
+    at: 'untrusted::escape, line 75'
+    change: '`text.chars().any(hidden)` is always true'
+  - id: md9361d77
+    at: 'untrusted::is_id, line 126'
+    change: '`..=` becomes `..`'
+  - id: m699ee149
+    at: 'untrusted::random_token, line 138'
+    change: '`hasher.write_u128( std::time::SystemTime::now() .duration_since(std::time::UNIX_EPOCH) .map_or(0, |since| since.as_nanos()), );` is removed'
+  - id: m7902d176
+    at: 'untrusted::random_token, line 143'
+    change: '`hasher.write_u32(std::process::id());` is removed'
+  - id: m0614302b
+    at: 'untrusted::shell_word, line 194'
+    change: '`||` becomes `&&`'
+  - id: m2dc15c4f
+    at: 'untrusted::shell_word, line 193'
+    change: '`||` becomes `&&`'
+  - id: m31ce2ef5
+    at: 'untrusted::shell_word, line 196'
+    change: '`word.is_empty()` is always false'
+  - id: m38446691
+    at: 'untrusted::shell_word, line 196'
+    change: '`word.is_empty()` is always true'
+  - id: m3856dd89
+    at: 'untrusted::shell_word, line 196'
+    change: '`word.chars().all(plain)` is always true'
+  - id: m3bde8fad
+    at: 'untrusted::shell_word, line 194'
+    change: '`c == ''\\''` is always true'
+  - id: m474d0e17
+    at: 'untrusted::shell_word, line 196'
+    change: '`all` becomes `any`'
+  - id: m63e283e9
+    at: 'untrusted::shell_word, line 196'
+    change: '`&&` becomes `||`'
+  - id: m9ef88f47
+    at: 'untrusted::shell_word, line 199'
+    change: 'returns `String::new()` instead'
+  - id: m9f73143c
+    at: 'untrusted::shell_word, line 196'
+    change: '`word.chars().all(plain)` is always false'
+  - id: ma542f2ca
+    at: 'untrusted::shell_word, line 194'
+    change: '`||` becomes `&&`'
+  - id: ma623fae5
+    at: 'untrusted::shell_word, line 194'
+    change: '`c == ''\\''` is always false'
+  - id: madf35123
+    at: 'untrusted::shell_word, line 194'
+    change: '`c == ''~''` is always false'
+  - id: md5cde127
+    at: 'untrusted::shell_word, line 194'
+    change: '`&&` becomes `||`'
+  - id: medd91071
+    at: 'untrusted::shell_word, line 194'
+    change: '`c == ''~''` is always true'
+  - id: mfd459f66
+    at: 'untrusted::shell_word, line 197'
+    change: 'returns `String::new()` instead'
+# These timed out when the baseline was taken, which counts as caught: one missed now isn't new.
+timeouts:
+  - id: m2dcd3ac2
+    at: 'untrusted::fence, line 163'
+    change: '`token = random_token();` is removed'
+  - id: m3a3860cf
+    at: 'untrusted::fence, line 162'
+    change: '`content.contains(&token)` is always true'
