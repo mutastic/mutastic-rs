@@ -397,6 +397,7 @@ pub fn judged_on_new<E: Commanding>(parsed: &Parsed<E>) -> Option<baseline::Fail
     let dir = parsed.positional.first().map_or(".", String::as_str);
     parsed.fail_on_new.then(|| baseline::FailOnNew {
         baseline: baseline::ids(std::path::Path::new(dir)),
+        timeouts: baseline::timeouts(std::path::Path::new(dir)),
         floor: parsed.given_threshold,
     })
 }
@@ -792,7 +793,10 @@ pub fn baseline_command<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, F
         );
     } else {
         let entries = crate::baseline::entries::<E>(&report);
-        baseline::write(here, &parsed.operators_chosen, &entries).map_err(crate::failure::disk)?;
+        // The mutants that timed out too, which a faster machine may finish uncaught (decision 85).
+        let timeouts = crate::baseline::timeout_entries::<E>(&report);
+        baseline::write(here, &parsed.operators_chosen, &entries, &timeouts)
+            .map_err(crate::failure::disk)?;
         stdout_line!(
             "mutastic: {} no test catches {} in {}: commit it. A miss that isn't in it is new: the \
              gate holds only new misses, and next offers them first",

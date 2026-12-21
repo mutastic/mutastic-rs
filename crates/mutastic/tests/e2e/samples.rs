@@ -2376,6 +2376,40 @@ fn fail_on_new_judges_a_run_by_its_baseline() {
     assert_eq!(finished["passed"], false);
     assert_eq!(finished["newMisses"], serde_json::json!(["mb2f8ae57"]));
     assert_eq!(finished["inBaseline"], 0);
+
+    // Kept as a mutant that timed out when the baseline was taken, the miss isn't new: a faster
+    // machine finished it. It's said, and the run passes (decision 85).
+    std::fs::write(
+        &file,
+        format!(
+            "{BASELINE_HEADER}timeouts:\n  - id: mb2f8ae57\n    at: 'Pricing::discount, line 26'\n"
+        ),
+    )
+    .unwrap();
+    let (code, out) = with("--format=full");
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.lines().last().is_some_and(|last| last.starts_with(
+            "     Score  90.9%  [PASS] No new misses: 0 in the baseline; 1 timed out in the \
+             baseline and is missed now: mb2f8ae57."
+        )),
+        "{out}"
+    );
+    let (code, out) = with("--format=agent");
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.starts_with(
+            "mutastic: PASS · no new misses, 0 in the baseline; 1 timed out in the baseline and is \
+             missed now: mb2f8ae57 · score 90.9% (threshold not applied) · "
+        ),
+        "{out}"
+    );
+    let (code, out) = with("--format=jsonl");
+    assert_eq!(code, 0, "{out}");
+    let finished = run_finished(&out);
+    assert_eq!(finished["passed"], true);
+    assert_eq!(finished["newMisses"], serde_json::json!([]));
+    assert_eq!(finished["inBaseline"], 0);
 }
 
 /// A function no test checks, for a miss the baseline doesn't have: its return is a condition or

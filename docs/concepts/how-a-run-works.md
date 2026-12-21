@@ -441,6 +441,13 @@ As tests catch the baseline's mutants, a full run says how many, and `mutastic b
 drops them, so the file shrinks and a mutant caught once can't be missed again unnoticed. Commit
 the pruned file as you would any other change.
 
+A mutant whose tests ran out of time counts as caught, but on a faster machine the same mutant may
+finish with no test failing. So the baseline also keeps the mutants that timed out when it was
+taken, under `timeouts:`, and `--fail-on-new` doesn't fail on one of them missed now. It says it
+after the verdict instead, `; 1 timed out in the baseline and is missed now: …`, and leaves it out
+of `newMisses`. `--prune` leaves that list as it is: delete the file and take the baseline again to
+renew it.
+
 With `--since`, a run is judged on the new misses on the lines a pull request changed. A share of a
 [split run](#one-run-across-ci-jobs) is judged on its own mutants, and `--from-shards`, given
 `--fail-on-new`, judges the whole. `--fail-on-new` judges a run of the package, so it isn't taken

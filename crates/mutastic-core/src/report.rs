@@ -2707,7 +2707,8 @@ fn no_tests<E: Reporting>(report: &Report<E>, words: Vocabulary) -> Option<Strin
 }
 
 /// With `--fail-on-new`: PASS while every mutant no test catches is in the baseline, else FAIL with
-/// the new ones by id, as the Java edition says it.
+/// the new ones by id, as the Java edition says it. Either ends with those that timed out in the
+/// baseline and are missed now, which don't fail it (decision 85).
 fn on_new_misses<E: Reporting>(
     report: &Report<E>,
     judged: &crate::baseline::FailOnNew,
@@ -2715,11 +2716,14 @@ fn on_new_misses<E: Reporting>(
 ) -> String {
     let added = judged.new_misses(report);
     let known = judged.in_baseline(report);
+    let timeouts = judged.timeouts_said(report);
     if added.is_empty() && !judged.below_floor(report) {
         return format!(
             "{} {}",
             style.label("PASS", GREEN),
-            style.green(&format!("No new misses: {known} in the baseline."))
+            style.green(&format!(
+                "No new misses: {known} in the baseline{timeouts}."
+            ))
         );
     }
     let failed = judged.failed(report, &added, known);
@@ -2731,7 +2735,7 @@ fn on_new_misses<E: Reporting>(
     format!(
         "{} {}",
         style.label("FAIL", RED),
-        style.red(&format!("{capitalised}."))
+        style.red(&format!("{capitalised}{timeouts}."))
     )
 }
 
@@ -2937,7 +2941,7 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
     }
     let ranked = ranked(&view, view.entries());
     let entries = match &report.fail_on_new {
-        Some(judged) => new_first(&view, ranked, &judged.baseline),
+        Some(judged) => new_first(&view, ranked, &judged.known()),
         None => ranked,
     };
     // From here on, each line quotes the code or the test run: fenced, so none of it reads as
