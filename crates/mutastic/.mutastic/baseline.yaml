@@ -4806,3 +4806,2588 @@ baseline:
   - id: me135c937
     at: 'wrapper::run, line 32'
     change: '`arg == "--crate-name"` is always true'
+# These timed out when the baseline was taken, which counts as caught: one missed now isn't new.
+timeouts:
+  - id: ma8ca0f3c
+    at: 'build_args::check, line 275'
+    change: '`+=` becomes `-=`'
+  - id: me0104ce7
+    at: 'build_args::settle, line 64'
+    change: '`check(&words).map_err(|(at, why)| { let from = listed.get(at).map_or("mutastic.yaml", |(_, from)| from); Code::Config.with(format!("{from}: {why}")) })?;` is removed'
+  - id: m7a5a8208
+    at: 'build_args::variable, line 77'
+    change: 'returns `None` instead'
+  - id: mff770735
+    at: 'callrules::find, line 127'
+    change: 'returns `None` instead'
+  - id: m786da9b6
+    at: 'callrules::loaded, line 122'
+    change: 'returns `&[]` instead'
+  - id: ma20bc2a4
+    at: 'callrules::unchecked, line 74'
+    change: '`in_some` is always false'
+  - id: ma33fa831
+    at: 'cases::caught, line 93'
+    change: 'returns `None` instead'
+  - id: me89b85e3
+    at: 'cases::of, line 38'
+    change: '`?` becomes `.unwrap()`'
+  - id: m1e53a9cf
+    at: 'cfg::Cfg::built, line 101'
+    change: '`.filter(|(name, _)| name == "feature")` is left out'
+  - id: m6f30d988
+    at: 'cfg::deciding, line 331'
+    change: '`+=` becomes `-=`'
+  - id: m877d9b95
+    at: 'cfg::deciding, line 324'
+    change: '`+=` becomes `-=`'
+  - id: m58a3897d
+    at: 'cfg::parse, line 216'
+    change: '`.filter(|line| !line.is_empty())` is left out'
+  - id: m32ac82e4
+    at: 'cfg::recorded, line 230'
+    change: 'returns `None` instead'
+  - id: m1122ce70
+    at: 'cli::<Rust as Commanding>::build_key, line 356'
+    change: 'returns `Ok(String::new())` instead'
+  - id: m1d3c9f16
+    at: 'cli::<Rust as Commanding>::code, line 321'
+    change: 'returns `Ok(String::new())` instead'
+  - id: m2dc515d8
+    at: 'cli::<Rust as Commanding>::note, line 375'
+    change: 'returns `None` instead'
+  - id: mbb87bbef
+    at: 'cli::<Rust as Parsing>::configured, line 297'
+    change: 'returns `Ok(())` instead'
+  - id: m26f7c9e4
+    at: 'cli::<Rust as Parsing>::internal, line 272'
+    change: '`name == "fraction"` is always true'
+  - id: m5faf84a1
+    at: 'cli::<Rust as Parsing>::internal, line 272'
+    change: '`&&` becomes `||`'
+  - id: m7eef620e
+    at: 'cli::<Rust as Parsing>::internal, line 272'
+    change: 'returns `false` instead'
+  - id: mcef54546
+    at: 'cli::<Rust as Parsing>::internal, line 272'
+    change: '`name == "fraction"` is always false'
+  - id: m7433f3f0
+    at: 'cli::<Rust as Parsing>::project_dir, line 301'
+    change: 'returns `None` instead'
+  - id: mc537d110
+    at: 'cli::dispatch, line 395'
+    change: '`?` becomes `.unwrap()`'
+  - id: m3ee4bd53
+    at: 'cli::failed, line 91'
+    change: '`streams_events(args)` is always true'
+  - id: m13f1d7ef
+    at: 'cli::front_door, line 147'
+    change: '`let Some(command) = args.first()` is always false'
+  - id: m51d48be7
+    at: 'cli::front_door, line 166'
+    change: '`command == "run"` is always false'
+  - id: m6eb46422
+    at: 'cli::front_door, line 151'
+    change: '`matches!( command.as_str(), "--help" | "-h" | "help" | "--version" | "-V" | "init" )` is always false'
+  - id: m712f67aa
+    at: 'cli::front_door, line 167'
+    change: '`let Some(note) = edition::nested_note(&given, &route)` is always false'
+  - id: m723acfa2
+    at: 'cli::front_door, line 174'
+    change: '`route.edition == Edition::Swift` is always false'
+  - id: m866366c7
+    at: 'cli::front_door, line 151'
+    change: '`matches!( command.as_str(), "--help" | "-h" | "help" | "--version" | "-V" | "init" )` is always true'
+  - id: m9d0bc4e0
+    at: 'cli::front_door, line 174'
+    change: '`route.edition == Edition::Swift` is always true'
+  - id: mac30313e
+    at: 'cli::front_door, line 175'
+    change: '`route.edition == Edition::Rust` is always true'
+  - id: mb6905d33
+    at: 'cli::front_door, line 166'
+    change: '`command == "run"` is always true'
+  - id: md5dacd8e
+    at: 'cli::front_door, line 174'
+    change: '`&&` becomes `||`'
+  - id: me1110bfe
+    at: 'cli::front_door, line 175'
+    change: '`route.edition == Edition::Rust` is always false'
+  - id: mec8ff337
+    at: 'cli::front_door, line 174'
+    change: '`&&` becomes `||`'
+  - id: m4043de32
+    at: 'cli::hook_panics, line 66'
+    change: '`std::panic::set_hook(Box::new(move |panic| { let _ = failed(&args, &crate::failure::internal(panic)); std::process::exit(i32::from(FAILED)); }));` is removed'
+  - id: m0ea04583
+    at: 'cli::main, line 33'
+    change: '`args.first().is_some_and(|arg| arg == "mutastic")` is always false'
+  - id: m6e6de7c0
+    at: 'cli::main, line 42'
+    change: '`hook_panics(&args);` is removed'
+  - id: mafee4ca5
+    at: 'cli::main, line 33'
+    change: '`arg == "mutastic"` is always false'
+  - id: mc93b5a45
+    at: 'cli::main, line 21'
+    change: '`wrapper::active(&args)` is always false'
+  - id: mff6c38b2
+    at: 'cli::main, line 24'
+    change: '`gate_count::active()` is always false'
+  - id: m02a5c804
+    at: 'compile::binaries, line 673'
+    change: '`Path::new(path) == manifest` is always false'
+  - id: m30ead940
+    at: 'compile::binaries, line 669'
+    change: '`.filter(|message| message["reason"] == "compiler-artifact")` is left out'
+  - id: m508aa003
+    at: 'compile::binaries, line 679'
+    change: '`?` becomes `.unwrap()`'
+  - id: m7a3237c2
+    at: 'compile::binaries, line 677'
+    change: '`?` becomes `.unwrap()`'
+  - id: mae971292
+    at: 'compile::binaries, line 669'
+    change: '`message["reason"] == "compiler-artifact"` is always true'
+  - id: mc20c20d8
+    at: 'compile::binaries, line 666'
+    change: 'returns `Vec::new()` instead'
+  - id: mfdf8dc25
+    at: 'compile::binaries, line 678'
+    change: '`?` becomes `.unwrap()`'
+  - id: m4c3304e8
+    at: 'compile::blame, line 476'
+    change: '`message["reason"] != "compiler-message"` is always false'
+  - id: mfacc74db
+    at: 'compile::blame, line 476'
+    change: '`||` becomes `&&`'
+  - id: m15a8951f
+    at: 'compile::blame_one, line 573'
+    change: '`<` becomes `<=`'
+  - id: m2e2c70f5
+    at: 'compile::blame_one, line 573'
+    change: '`<` becomes `<=`'
+  - id: mb60836d3
+    at: 'compile::blame_one, line 573'
+    change: '`start < arm.end` is always false'
+  - id: mfb99140e
+    at: 'compile::blame_one, line 563'
+    change: '`?` becomes `.unwrap()`'
+  - id: m35d22264
+    at: 'compile::build, line 105'
+    change: '`?` becomes `.unwrap()`'
+  - id: m456e27ca
+    at: 'compile::build, line 130'
+    change: '`rounds.push(Round { phase, took, withdrawn: 0, by_function: 0, });` is removed'
+  - id: m7a88cca5
+    at: 'compile::build, line 136'
+    change: '`phase == "build"` is always false'
+  - id: m9c4f48db
+    at: 'compile::build, line 99'
+    change: '`.filter(|&function| found.functions[function].ext.callable.is_some())` is left out'
+  - id: m9fb0f9ae
+    at: 'compile::build, line 103'
+    change: '`rounds.len() < MAX_ROUNDS` is always true'
+  - id: ma6ee5ddb
+    at: 'compile::build, line 122'
+    change: '`live.remove(&mutant);` is removed'
+  - id: ma71c9f07
+    at: 'compile::build, line 103'
+    change: '`<` becomes `<=`'
+  - id: mb6dc8ce6
+    at: 'compile::build, line 110'
+    change: '`succeeded` is always true'
+  - id: mf891ba7b
+    at: 'compile::build, line 108'
+    change: '`?` becomes `.unwrap()`'
+  - id: mfcb29adb
+    at: 'compile::build, line 108'
+    change: '`+` becomes `-`'
+  - id: m11faf43f
+    at: 'compile::cargo, line 212'
+    change: '`+` becomes `-`'
+  - id: m5379a55a
+    at: 'compile::cargo, line 231'
+    change: '`line.contains("\"reason\":\"compiler-artifact\"")` is always false'
+  - id: m5b7e5d89
+    at: 'compile::cargo, line 240'
+    change: '`status.success()` is always true'
+  - id: m752c3fc9
+    at: 'compile::cargo, line 205'
+    change: '`?` becomes `.unwrap()`'
+  - id: m8586b05a
+    at: 'compile::cargo, line 232'
+    change: '`tell(Some(1), None);` is removed'
+  - id: m94012485
+    at: 'compile::cargo, line 193'
+    change: '`command .args(["--tests", "--keep-going", "--message-format=json", "-p"]) .arg(project.spec_at(&project.copy_dir())) .args(crate::build_args::words()) .args(profile_args()) .current_dir(project.copy_dir());` is removed'
+  - id: maeb1a856
+    at: 'compile::cargo, line 199'
+    change: '`environment(&mut command, project);` is removed'
+  - id: mb6fcb69d
+    at: 'compile::cargo, line 214'
+    change: '`progress(Compiling { step: phase, round, units: seen.0, last: &seen.1, });` is removed'
+  - id: mcc05b5c8
+    at: 'compile::cargo, line 231'
+    change: '`line.contains("\"reason\":\"compiler-artifact\"")` is always true'
+  - id: mdb7615f7
+    at: 'compile::cargo, line 226'
+    change: '`tell(None, Some(last));` is removed'
+  - id: mfad4c9d2
+    at: 'compile::cargo, line 239'
+    change: '`?` becomes `.unwrap()`'
+  - id: m488c9b8d
+    at: 'compile::environment, line 440'
+    change: '`crate::instrumented::leave_out(command);` is removed'
+  - id: m8ea8d140
+    at: 'compile::environment, line 441'
+    change: '`command .env("CARGO_TARGET_DIR", project.build_dir()) .env("RUSTC_WORKSPACE_WRAPPER", wrapper) .env(crate::wrapper::MARKER, "1") .env(crate::cfg::RECORD, project.cfg_record()) .env( crate::cfg::PACKAGE, project.copy_dir().join(&project.package_dir), ) .env("CARGO_INCREMENTAL", crate::incremental::of(project).value) .env("CARGO_TERM_COLOR", "never") .env_remove("MUTASTIC_ACTIVE") .env_remove("MUTASTIC_COVERAGE");` is removed'
+  - id: m4521c3bc
+    at: 'compile::in_probes, line 526'
+    change: '`?` becomes `.unwrap()`'
+  - id: m484453c6
+    at: 'compile::in_probes, line 529'
+    change: '`?` becomes `.unwrap()`'
+  - id: m83bf0212
+    at: 'compile::own_errors, line 332'
+    change: '`crate::instrumented::leave_out(&mut command);` is removed'
+  - id: m00b0cbe0
+    at: 'compile::profile, line 654'
+    change: '`Path::new(path) == manifest` is always true'
+  - id: m32dd3902
+    at: 'compile::profile, line 654'
+    change: '`Path::new(path) == manifest` is always false'
+  - id: m6ab1e25f
+    at: 'compile::profile, line 650'
+    change: '`message["reason"] == "compiler-artifact"` is always true'
+  - id: m8c4a130a
+    at: 'compile::profile, line 650'
+    change: '`.filter(|message| message["reason"] == "compiler-artifact")` is left out'
+  - id: m762440ab
+    at: 'compile::profile_args, line 417'
+    change: 'returns `Vec::new()` instead'
+  - id: md475427e
+    at: 'compile::read_lines, line 395'
+    change: '`text.push(''\n'');` is removed'
+  - id: m4093b2c8
+    at: 'compile::rewrite, line 168'
+    change: '`out.text .push_str(&schema::runtime(found.mutants.len(), &project.ext.edition));` is removed'
+  - id: mcc17e236
+    at: 'compile::rewrite, line 174'
+    change: '`emitted.insert(file.path.clone(), out);` is removed'
+  - id: mcfd8fc8e
+    at: 'compile::rewrite, line 171'
+    change: '`out.text != file.text` is always true'
+  - id: mc3b7aaaf
+    at: 'compile::started, line 406'
+    change: '`starts_with` becomes `ends_with`'
+  - id: md2149a4d
+    at: 'compile::started, line 408'
+    change: 'returns `None` instead'
+  - id: me224be44
+    at: 'compile::started, line 407'
+    change: '`?` becomes `.unwrap()`'
+  - id: meeb22b54
+    at: 'compile::started, line 407'
+    change: '`trim_end` becomes `trim_start`'
+  - id: m3e406704
+    at: 'compile::unbuilt, line 256'
+    change: '`errors.is_empty()` is always true'
+  - id: m3d5f7d0c
+    at: 'config::<Rust as Configuring>::set, line 40'
+    change: '`name == "all"` is always true'
+  - id: m7d92c526
+    at: 'config::<Rust as Configuring>::set, line 40'
+    change: '`name == "all"` is always false'
+  - id: m14ce5ff8
+    at: 'edition::nested, line 160'
+    change: '`..` becomes `..=`'
+  - id: m4bac9069
+    at: 'edition::nested, line 172'
+    change: '`&&` becomes `||`'
+  - id: m8fa5f530
+    at: 'edition::nested, line 176'
+    change: '`dirs.sort();` is removed'
+  - id: ma9503981
+    at: 'edition::nested_note, line 220'
+    change: '`?` becomes `.unwrap()`'
+  - id: m1384ad45
+    at: 'edition::pointed_at, line 148'
+    change: '`.filter(|arg| !arg.starts_with(''-'') && !arg.starts_with('':''))` is left out'
+  - id: ma067684e
+    at: 'edition::pointed_at, line 149'
+    change: '`.skip(action)` is left out'
+  - id: mb2763a61
+    at: 'edition::pointed_at, line 148'
+    change: '`starts_with` becomes `ends_with`'
+  - id: mbbf5bc12
+    at: 'edition::pointed_at, line 148'
+    change: '`starts_with` becomes `ends_with`'
+  - id: mbf90a837
+    at: 'edition::pointed_at, line 145'
+    change: '`command == "gate"` is always false'
+  - id: md70069a8
+    at: 'edition::pointed_at, line 148'
+    change: '`&&` becomes `||`'
+  - id: m1431a489
+    at: 'engine::<Rust as Running>::crashed, line 346'
+    change: '`output.contains("panic in a function that cannot unwind")` is always false'
+  - id: m114497cd
+    at: 'engine::<Rust as Running>::judge, line 137'
+    change: '`record.exists()` is always true'
+  - id: m17250bf5
+    at: 'engine::<Rust as Running>::judge, line 149'
+    change: '`judged == Some(seen.as_str())` is always true'
+  - id: m228e231b
+    at: 'engine::<Rust as Running>::judge, line 149'
+    change: '`judged == Some(seen.as_str())` is always false'
+  - id: m387f9b4e
+    at: 'engine::<Rust as Running>::judge, line 146'
+    change: '`let Some(seen) = crate::cfg::recorded(&record)` is always false'
+  - id: mc323707c
+    at: 'engine::<Rust as Running>::judge, line 137'
+    change: '`record.exists()` is always false'
+  - id: mc35d8494
+    at: 'engine::<Rust as Running>::judge, line 137'
+    change: '`&&` becomes `||`'
+  - id: mc78b1e86
+    at: 'engine::<Rust as Running>::judge, line 155'
+    change: '`ids(&refound) == ids(found)` is always false'
+  - id: m18b81576
+    at: 'engine::<Rust as Running>::judged, line 120'
+    change: 'returns `None` instead'
+  - id: m1129558f
+    at: 'engine::<Rust as Running>::listed, line 375'
+    change: '`listed(&function.module, tests);` is removed'
+  - id: m631b70b9
+    at: 'engine::<Rust as Running>::properties, line 175'
+    change: 'returns `None` instead'
+  - id: m6be1e3d0
+    at: 'engine::<Rust as Running>::rank, line 309'
+    change: '`built.kind != "lib"` is always false'
+  - id: m8d4f37f8
+    at: 'engine::<Rust as Running>::rule_paths, line 165'
+    change: 'returns `Vec::new()` instead'
+  - id: mee96ad28
+    at: 'engine::<Rust as Running>::suggester, line 385'
+    change: '`?` becomes `.unwrap()`'
+  - id: mfad9e702
+    at: 'engine::<Rust as Running>::suggester, line 386'
+    change: 'returns `None` instead'
+  - id: m84474342
+    at: 'engine::<Rust as Running>::test_threads, line 304'
+    change: 'returns `0` instead'
+  - id: m12726860
+    at: 'engine::<Rust as Running>::tests_fail, line 253'
+    change: '`seeded` is always true'
+  - id: me31845a5
+    at: 'engine::<Rust as Running>::tests_fail, line 246'
+    change: '`&&` becomes `||`'
+  - id: mb85d7b2d
+    at: 'engine::<Rust as Running>::toolchain, line 300'
+    change: 'returns `String::new()` instead'
+  - id: m2f58045e
+    at: 'engine::Suggestions<''a>::new, line 482'
+    change: '`built.ext.probes.is_empty()` is always false'
+  - id: m6da90a9a
+    at: 'engine::Suggestions<''a>::new, line 482'
+    change: '`||` becomes `&&`'
+  - id: mcc591d33
+    at: 'engine::Suggestions<''a>::new, line 487'
+    change: '`std::fs::create_dir_all(&dir).ok()?;` is removed'
+  - id: mfdd94577
+    at: 'engine::Suggestions<''a>::new, line 482'
+    change: '`options.suggestions` is always true'
+  - id: mfdf45fa4
+    at: 'engine::Suggestions<''a>::new, line 482'
+    change: '`options.suggestions` is always false'
+  - id: m04d2ad5e
+    at: 'engine::Suggestions<''a>::suggest, line 511'
+    change: '`result.status == Status::NoCoverage` is always false'
+  - id: m218f3042
+    at: 'engine::Suggestions<''a>::suggest, line 506'
+    change: '`self.built.ext.probes.contains(&mutant.function)` is always false'
+  - id: m277af507
+    at: 'engine::Suggestions<''a>::suggest, line 514'
+    change: '`?` becomes `.unwrap()`'
+  - id: m37a376e6
+    at: 'engine::Suggestions<''a>::suggest, line 511'
+    change: '`&&` becomes `||`'
+  - id: m3b1d54b6
+    at: 'engine::Suggestions<''a>::suggest, line 501'
+    change: '`matches!(result.status, Status::Survived | Status::NoCoverage)` is always true'
+  - id: m7899c484
+    at: 'engine::Suggestions<''a>::suggest, line 511'
+    change: '`result.status == Status::NoCoverage` is always true'
+  - id: m83c50567
+    at: 'engine::Suggestions<''a>::suggest, line 521'
+    change: '`file.path == mutant.file` is always false'
+  - id: m9efc09f1
+    at: 'engine::Suggestions<''a>::suggest, line 511'
+    change: '`function.public` is always true'
+  - id: ma9704e1b
+    at: 'engine::Suggestions<''a>::suggest, line 506'
+    change: '`self.built.ext.probes.contains(&mutant.function)` is always true'
+  - id: mc181c5f6
+    at: 'engine::Suggestions<''a>::suggest, line 535'
+    change: '`candidates.extend(crate::suggest::candidates( &callable.types(), &constants, &result.inputs, ));` is removed'
+  - id: mfcea84e6
+    at: 'engine::Suggestions<''a>::suggest, line 545'
+    change: 'returns `None` instead'
+  - id: ma8afeedb
+    at: 'engine::rerun, line 459'
+    change: 'returns `String::new()` instead'
+  - id: m914ae2d6
+    at: 'engine::rustc_version, line 555'
+    change: 'returns `String::new()` instead'
+  - id: m87ae33ba
+    at: 'flaky::failed_message, line 338'
+    change: '`.take(RED_SHOWN)` is left out'
+  - id: mfdbbd60e
+    at: 'flaky::failed_message, line 362'
+    change: '`.take(RED_SHOWN)` is left out'
+  - id: m4a33a196
+    at: 'flaky::failing_tests, line 388'
+    change: '`?` becomes `.unwrap()`'
+  - id: m5a592318
+    at: 'flaky::failing_tests, line 384'
+    change: '`?` becomes `.unwrap()`'
+  - id: m73fdfd7e
+    at: 'flaky::listed, line 409'
+    change: '`rest.is_empty()` is always false'
+  - id: mbea7c1af
+    at: 'flaky::listed, line 423'
+    change: '`rest = close.map_or("", |at| &inside[at + 1..]);` is removed'
+  - id: mee2b08ad
+    at: 'flaky::listed, line 426'
+    change: '`rest = rest .strip_prefix(", ") .unwrap_or(rest.get(1..).unwrap_or(""));` is removed'
+  - id: m1178e844
+    at: 'flaky::panic_message, line 459'
+    change: '`>` becomes `>=`'
+  - id: mbbb46da2
+    at: 'flaky::panic_message, line 459'
+    change: '`said.chars().count() > MOST` is always false'
+  - id: mcc72cef3
+    at: 'flaky::panic_message, line 441'
+    change: '`&&` becomes `||`'
+  - id: mec61e329
+    at: 'flaky::panic_message, line 452'
+    change: '`?` becomes `.unwrap()`'
+  - id: m15a8b109
+    at: 'flaky::seeded, line 375'
+    change: 'returns `false` instead'
+  - id: mf9d61da5
+    at: 'flaky::seeded, line 375'
+    change: '`&&` becomes `||`'
+  - id: mc2c331af
+    at: 'flaky::stopped, line 268'
+    change: '`outcome.passed` is always false'
+  - id: m8281f892
+    at: 'flaky::varying_fields, line 219'
+    change: '`name.text() != owner` is always false'
+  - id: m3e1f2896
+    at: 'gate::<Rust as TestCode>::marked, line 32'
+    change: '`+=` becomes `-=`'
+  - id: mb00829ba
+    at: 'gate::<Rust as TestCode>::marked, line 33'
+    change: '`starts_with` becomes `ends_with`'
+  - id: mec0ee5b9
+    at: 'gate::<Rust as TestCode>::marked, line 33'
+    change: '`attribute == "ignore"` is always true'
+  - id: m0266141a
+    at: 'gate::<Rust as TestCode>::took_out_a_check, line 41'
+    change: 'returns `true` instead'
+  - id: m41fbafe0
+    at: 'gate::attributes, line 102'
+    change: '`rest = &after[end..];` is removed'
+  - id: m84686a7d
+    at: 'gate::body, line 162'
+    change: '`quoted = true;` is removed'
+  - id: m9100e749
+    at: 'gate::body, line 159'
+    change: '`ch != ''"''` is always false'
+  - id: mf68c6d0a
+    at: 'gate::listed, line 81'
+    change: '`?` becomes `.unwrap()`'
+  - id: m7de3aea9
+    at: 'gate::tests, line 121'
+    change: '`+` becomes `-`'
+  - id: m852e0a45
+    at: 'gate::tests, line 129'
+    change: '`rest = end;` is removed'
+  - id: m8e702e64
+    at: 'gate::took_out_a_check, line 180'
+    change: '`removed.starts_with(''*'')` is always false'
+  - id: m523aba64
+    at: 'gate_count::<Rust as Counting>::environment, line 19'
+    change: 'returns `Vec::new()` instead'
+  - id: m0517da97
+    at: 'instrumented::flags_separator, line 92'
+    change: '`name == "CARGO_ENCODED_RUSTFLAGS"` is always true'
+  - id: md4ea5c70
+    at: 'instrumented::flags_separator, line 92'
+    change: '`name == "CARGO_ENCODED_RUSTDOCFLAGS"` is always true'
+  - id: me1783858
+    at: 'instrumented::flags_separator, line 92'
+    change: '`name == "CARGO_ENCODED_RUSTDOCFLAGS"` is always false'
+  - id: m87310ebd
+    at: 'instrumented::inherited, line 50'
+    change: '`?` becomes `.unwrap()`'
+  - id: mf7621071
+    at: 'instrumented::inherited, line 49'
+    change: 'returns `Vec::new()` instead'
+  - id: mfd504f5c
+    at: 'instrumented::inherited, line 50'
+    change: '`?` becomes `.unwrap()`'
+  - id: m855358f3
+    at: 'instrumented::uninstrumented, line 109'
+    change: '`+=` becomes `-=`'
+  - id: m3e173ad7
+    at: 'instrumented::var, line 43'
+    change: 'returns `None` instead'
+  - id: mfdaaa195
+    at: 'java::found_engine, line 407'
+    change: '`let Some(given) = std::env::var_os("MUTASTIC_JAVA_ENGINE").filter(|g| !g.is_empty())` is always false'
+  - id: m6ba54051
+    at: 'limits::test_threads, line 14'
+    change: 'returns `0` instead'
+  - id: m9c157ceb
+    at: 'locate::any_above, line 94'
+    change: '`any` becomes `all`'
+  - id: mb1fff8de
+    at: 'locate::any_above, line 93'
+    change: 'returns `true` instead'
+  - id: m398d70a6
+    at: 'locate::is_package, line 100'
+    change: '`any` becomes `all`'
+  - id: m49cc4493
+    at: 'locate::is_package, line 100'
+    change: '`line.trim() == "[package]"` is always false'
+  - id: m68306443
+    at: 'locate::is_package, line 99'
+    change: 'returns `true` instead'
+  - id: mef7b67d7
+    at: 'locate::is_package, line 99'
+    change: 'returns `false` instead'
+  - id: mfd339823
+    at: 'locate::missing, line 221'
+    change: '`base == Path::new(".")` is always true'
+  - id: m242efe95
+    at: 'locate::resolve, line 56'
+    change: '`Path::new(given).is_dir()` is always true'
+  - id: m72a46704
+    at: 'locate::resolve, line 51'
+    change: '`?` becomes `.unwrap()`'
+  - id: m972a938d
+    at: 'locate::resolve, line 60'
+    change: '`?` becomes `.unwrap()`'
+  - id: ma23f9298
+    at: 'locate::resolve, line 69'
+    change: '`is_package(&here)` is always false'
+  - id: mb5a70493
+    at: 'locate::resolve, line 69'
+    change: '`is_package(&here)` is always true'
+  - id: m1c24e885
+    at: 'origin::line_start, line 62'
+    change: '`line == 1` is always false'
+  - id: m205e41e7
+    at: 'origin::panic, line 47'
+    change: '`?` becomes `.unwrap()`'
+  - id: m8dc3bebe
+    at: 'origin::panic, line 55'
+    change: '`?` becomes `.unwrap()`'
+  - id: ma1c72671
+    at: 'origin::panic, line 56'
+    change: '`?` becomes `.unwrap()`'
+  - id: ma6955bad
+    at: 'origin::panic, line 55'
+    change: '`?` becomes `.unwrap()`'
+  - id: mb8f010df
+    at: 'origin::panic, line 54'
+    change: '`?` becomes `.unwrap()`'
+  - id: mc08eb318
+    at: 'progress::<Tty as Terminal>::asked, line 77'
+    change: 'returns `false` instead'
+  - id: m77a96552
+    at: 'progress::<Tty as Terminal>::listen_for_signals, line 69'
+    change: '`terminal::listen_for_signals();` is removed'
+  - id: mca5081a7
+    at: 'progress::<Tty as Terminal>::tab_shown, line 65'
+    change: '`terminal::tab_shown(shown);` is removed'
+  - id: m9feef0c0
+    at: 'properties::Framework::name, line 54'
+    change: 'returns `""` instead'
+  - id: m74e27eaa
+    at: 'properties::hex_seed, line 108'
+    change: '`digits.chars().all(|c| c.is_ascii_hexdigit())` is always true'
+  - id: m938c8e22
+    at: 'properties::hex_seed, line 108'
+    change: '`digits.len() > 16` is always false'
+  - id: mb9fecd08
+    at: 'properties::hex_seed, line 108'
+    change: '`digits.is_empty()` is always false'
+  - id: m2fb8a6be
+    at: 'properties::in_use, line 217'
+    change: '`links( lock, &project.package, &project.ext.version, Framework::Proptastic.name(), )` is always true'
+  - id: m6c160237
+    at: 'properties::in_use, line 225'
+    change: 'returns `BTreeSet::new()` instead'
+  - id: me4236a75
+    at: 'properties::in_use, line 217'
+    change: '`links( lock, &project.package, &project.ext.version, Framework::Proptastic.name(), )` is always false'
+  - id: m15849080
+    at: 'properties::lock, line 316'
+    change: 'returns `String::new()` instead'
+  - id: mab6986fe
+    at: 'properties::locked, line 253'
+    change: '`lines.next();` is removed'
+  - id: mb476c13d
+    at: 'properties::locked, line 241'
+    change: '`line != "[[package]]"` is always false'
+  - id: mfa30352a
+    at: 'properties::note, line 380'
+    change: 'returns `None` instead'
+  - id: m3aceae00
+    at: 'properties::old_proptest, line 336'
+    change: '`min` becomes `max`'
+  - id: m2f201a24
+    at: 'properties::proptastic_seed, line 96'
+    change: 'returns `None` instead'
+  - id: mb7261a1c
+    at: 'properties::quoted, line 276'
+    change: '`?` becomes `.unwrap()`'
+  - id: mbbfb47d4
+    at: 'properties::section, line 499'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m9664bca9
+    at: 'properties::seeds, line 118'
+    change: '`std::env::var_os("PROPTEST_RNG_SEED").is_none()` is always false'
+  - id: md60d9c61
+    at: 'properties::seeds, line 118'
+    change: '`std::env::var_os("PROPTEST_RNG_SEED").is_none()` is always true'
+  - id: m7319bd27
+    at: 'properties::started, line 344'
+    change: '`frameworks.is_empty()` is always true'
+  - id: md67b959f
+    at: 'properties::unseeded, line 184'
+    change: 'returns `Vec::new()` instead'
+  - id: m89abe00a
+    at: 'report::<Rust as Reporting>::build_args, line 133'
+    change: 'returns `String::new()` instead'
+  - id: m00bc5369
+    at: 'report::<Rust as Reporting>::call_shape, line 216'
+    change: '`?` becomes `.unwrap()`'
+  - id: m253be614
+    at: 'report::<Rust as Reporting>::call_shape, line 220'
+    change: 'returns `None` instead'
+  - id: m2d3d4a08
+    at: 'report::<Rust as Reporting>::caught_case, line 137'
+    change: 'returns `None` instead'
+  - id: m619fe3dc
+    at: 'report::<Rust as Reporting>::crate_name, line 162'
+    change: 'returns `""` instead'
+  - id: m1c16faa0
+    at: 'report::<Rust as Reporting>::inputs, line 115'
+    change: 'returns `Vec::new()` instead'
+  - id: m3fbd6402
+    at: 'report::<Rust as Reporting>::named, line 181'
+    change: 'returns `None` instead'
+  - id: m68745cbd
+    at: 'report::<Rust as Reporting>::named, line 180'
+    change: '`?` becomes `.unwrap()`'
+  - id: md78349f0
+    at: 'report::<Rust as Reporting>::property_tests, line 141'
+    change: 'returns `None` instead'
+  - id: m421b1d3e
+    at: 'report::<Rust as Reporting>::starting_point, line 207'
+    change: 'returns `None` instead'
+  - id: mcabce3b1
+    at: 'report::<Rust as Reporting>::starting_point, line 206'
+    change: '`?` becomes `.unwrap()`'
+  - id: ma11d2a1a
+    at: 'report::<Rust as Reporting>::suggested_test, line 194'
+    change: 'returns `None` instead'
+  - id: mc888985b
+    at: 'report::<Rust as Reporting>::suggested_test, line 192'
+    change: '`?` becomes `.unwrap()`'
+  - id: m4cef2b79
+    at: 'report::is_main, line 297'
+    change: '`&&` becomes `||`'
+  - id: m3824ff93
+    at: 'report::started, line 74'
+    change: '`profile[setting].is_null()` is always false'
+  - id: m7253ac01
+    at: 'report::started, line 74'
+    change: '`profile[setting].is_null()` is always true'
+  - id: mb51c09a8
+    at: 'report::started, line 78'
+    change: '`own.insert("profile".into(), settings);` is removed'
+  - id: mcc29c3b9
+    at: 'report::started, line 79'
+    change: '`own.insert("unsafe".into(), json!(unsafe_mode.name()));` is removed'
+  - id: m4b36d1e8
+    at: 'report::statement_extent, line 257'
+    change: '`found.syntax() == &ancestor` is always true'
+  - id: m8747a60a
+    at: 'report::statement_extent, line 239'
+    change: '`<` becomes `<=`'
+  - id: mc8d64307
+    at: 'report::statement_extent, line 238'
+    change: '`max` becomes `min`'
+  - id: md0e2efad
+    at: 'report::statement_extent, line 262'
+    change: '`parent.kind() == SyntaxKind::STMT_LIST` is always false'
+  - id: md1a8851a
+    at: 'report::statement_extent, line 239'
+    change: '`file.syntax().text_range().end() < target.end()` is always false'
+  - id: m1ef6a3f0
+    at: 'schema::Emitter<''_>::site, line 352'
+    change: '`self.emitted .guards .push((start..self.emitted.text.len(), site.mutants.clone()));` is removed'
+  - id: m99d7c382
+    at: 'schema::Emitter<''_>::site, line 350'
+    change: '`-=` becomes `+=`'
+  - id: m09bd5942
+    at: 'schema::Emitter<''_>::verbatim, line 278'
+    change: '`insert.probe.is_some()` is always false'
+  - id: m343f5ef0
+    at: 'schema::Emitter<''_>::verbatim, line 292'
+    change: '`self.emitted.probes.push((range, function));` is removed'
+  - id: m35ff1e6d
+    at: 'schema::Emitter<''_>::verbatim, line 278'
+    change: '`>` becomes `>=`'
+  - id: m5de5f475
+    at: 'schema::Emitter<''_>::verbatim, line 290'
+    change: '`let Some(function) = insert.probe` is always false'
+  - id: m7d121330
+    at: 'schema::Emitter<''_>::verbatim, line 277'
+    change: '`>` becomes `>=`'
+  - id: md6ed2928
+    at: 'schema::Emitter<''_>::verbatim, line 276'
+    change: '`insert.offset < at` is always false'
+  - id: m1ed1facc
+    at: 'schema::emit, line 91'
+    change: '`function.file == file` is always false'
+  - id: m24890aa0
+    at: 'schema::emit, line 105'
+    change: '`mutant.file == file` is always true'
+  - id: ma50a8f9a
+    at: 'schema::emit, line 139'
+    change: '`.filter(|(_, function)| function.file == file)` is left out'
+  - id: me2b8ab30
+    at: 'schema::emit, line 95'
+    change: '`inserts.push(Insert { offset: callable.after, text: probe(function.ordinal, callable), mutant: None, probe: Some(index), });` is removed'
+  - id: me56fda81
+    at: 'schema::emit, line 117'
+    change: '`inserts.sort_by_key(|insert| { ( insert.offset, insert.mutant.is_some(), insert.mutant, insert.probe, ) });` is removed'
+  - id: me7784e47
+    at: 'schema::emit, line 139'
+    change: '`function.file == file` is always true'
+  - id: m6023a8ac
+    at: 'schema::insert, line 253'
+    change: '`last.range.start <= site.range.start` is always true'
+  - id: mfa6f5c77
+    at: 'schema::nest, line 227'
+    change: '`mutant.file != file` is always false'
+  - id: m10a305f7
+    at: 'schema::probe, line 215'
+    change: 'returns `String::new()` instead'
+  - id: m39a3efc7
+    at: 'schema::quieted, line 175'
+    change: '`function.file == file` is always true'
+  - id: mbd4e0231
+    at: 'schema::runtime, line 381'
+    change: '`edition >= "2024"` is always false'
+  - id: m02596a3a
+    at: 'sites::Facts::defaults, line 356'
+    change: '`last_segment(&plain(tr.syntax())) == "Default"` is always true'
+  - id: m09de86ba
+    at: 'sites::Facts::defaults, line 358'
+    change: '`self.default_types.insert(type_head(&plain(ty.syntax())));` is removed'
+  - id: m236e649b
+    at: 'sites::Facts::defaults, line 356'
+    change: '`last_segment(&plain(tr.syntax())) == "Default"` is always false'
+  - id: m924fde4e
+    at: 'sites::Facts::defaults, line 361'
+    change: '`any` becomes `all`'
+  - id: mc8c77850
+    at: 'sites::Facts::defaults, line 360'
+    change: '`let Some(adt) = ast::Adt::cast(node)` is always false'
+  - id: me4a966fa
+    at: 'sites::Facts::defaults, line 353'
+    change: '`let Some(imp) = ast::Impl::cast(node.clone())` is always false'
+  - id: m2d257d06
+    at: 'sites::Facts::of, line 417'
+    change: '`callable::receivers(&parsed.module, &parsed.tree, &mut facts.receivers);` is removed'
+  - id: m38bfd3be
+    at: 'sites::Facts::of, line 416'
+    change: '`facts.defaults(&parsed.tree);` is removed'
+  - id: m61280e2b
+    at: 'sites::Facts::of, line 421'
+    change: '`opens_unsafe(&node)` is always true'
+  - id: m07115629
+    at: 'sites::Facts::signature, line 394'
+    change: '`self.same_type_fns.insert(name.clone());` is removed'
+  - id: m0c1ea75e
+    at: 'sites::Facts::signature, line 397'
+    change: '`before == last` is always true'
+  - id: m22d9f5d5
+    at: 'sites::Facts::signature, line 398'
+    change: '`self.swappable.insert((name, method));` is removed'
+  - id: m3fcb2d56
+    at: 'sites::Facts::signature, line 393'
+    change: '`returns.as_ref() == types.first()` is always false'
+  - id: m40eb48f8
+    at: 'sites::Facts::signature, line 390'
+    change: '`&&` becomes `||`'
+  - id: m53d034a2
+    at: 'sites::Facts::signature, line 397'
+    change: '`&&` becomes `||`'
+  - id: m57549b67
+    at: 'sites::Facts::signature, line 389'
+    change: '`&&` becomes `||`'
+  - id: m62230f6a
+    at: 'sites::Facts::signature, line 393'
+    change: '`&&` becomes `||`'
+  - id: m8545faac
+    at: 'sites::Facts::signature, line 397'
+    change: '`before.contains("impl ")` is always false'
+  - id: m884e4848
+    at: 'sites::Facts::signature, line 393'
+    change: '`&&` becomes `||`'
+  - id: m89525922
+    at: 'sites::Facts::signature, line 393'
+    change: '`types.len() == 1` is always false'
+  - id: m92cad18d
+    at: 'sites::Facts::signature, line 393'
+    change: '`method` is always true'
+  - id: m97d81b43
+    at: 'sites::Facts::signature, line 393'
+    change: '`method` is always false'
+  - id: mcdc1aeae
+    at: 'sites::Facts::signature, line 397'
+    change: '`before.contains("impl ")` is always true'
+  - id: me156b33e
+    at: 'sites::Facts::signature, line 390'
+    change: '`by_value_self` is always true'
+  - id: me32bd6ca
+    at: 'sites::Facts::signature, line 393'
+    change: '`returns.as_ref() == types.first()` is always true'
+  - id: m067e99ad
+    at: 'sites::Finder<''_>::binary, line 1420'
+    change: '`any` becomes `all`'
+  - id: m0735aa13
+    at: 'sites::Finder<''_>::function, line 1062'
+    change: '`tier == Tier::Safe` is always false'
+  - id: m2dffddb0
+    at: 'sites::Finder<''_>::function, line 1073'
+    change: '`||` becomes `&&`'
+  - id: m45e48786
+    at: 'sites::Finder<''_>::function, line 1110'
+    change: '`self.parameters(function, context);` is removed'
+  - id: m6185ce85
+    at: 'sites::Finder<''_>::function, line 1046'
+    change: '`?` becomes `.unwrap()`'
+  - id: m77af0a5d
+    at: 'sites::Finder<''_>::function, line 1043'
+    change: '`?` becomes `.unwrap()`'
+  - id: m84de5065
+    at: 'sites::Finder<''_>::function, line 1020'
+    change: '`is_naked(function)` is always false'
+  - id: m94617ba0
+    at: 'sites::Finder<''_>::function, line 1101'
+    change: '`self.returned.clear();` is removed'
+  - id: ma17fd66f
+    at: 'sites::Finder<''_>::function, line 1021'
+    change: '`self .damaged .iter() .any(|damaged| damaged.contains_range(range))` is always false'
+  - id: mde8d3c56
+    at: 'sites::Finder<''_>::function, line 1075'
+    change: '`visibility.syntax().text() == "pub"` is always false'
+  - id: me814c783
+    at: 'sites::Finder<''_>::function, line 1108'
+    change: '`self.mark_returns(body.syntax());` is removed'
+  - id: meb60936c
+    at: 'sites::Finder<''_>::function, line 1047'
+    change: '`?` becomes `.unwrap()`'
+  - id: mee0a9f7a
+    at: 'sites::Finder<''_>::function, line 1062'
+    change: '`tier == Tier::Safe` is always true'
+  - id: mf31de78d
+    at: 'sites::Finder<''_>::function, line 1075'
+    change: '`visibility.syntax().text() == "pub"` is always true'
+  - id: m674ef02c
+    at: 'sites::Finder<''_>::make, line 1622'
+    change: '`literal_fits(&replacement, ty)` is always true'
+  - id: m3be5d19e
+    at: 'sites::Finder<''_>::returned, line 1548'
+    change: '`diverges(call)` is always false'
+  - id: m9c23afaf
+    at: 'sites::Finder<''_>::returned, line 1507'
+    change: '`block.label().is_some()` is always false'
+  - id: mbf1702fd
+    at: 'sites::Finder<''_>::returned, line 1543'
+    change: '`let Some(tail) = arm.expr()` is always false'
+  - id: mddc52543
+    at: 'sites::Finder<''_>::returned, line 1556'
+    change: '`self.returned.insert(other.syntax().text_range());` is removed'
+  - id: m00eeae84
+    at: 'sites::Finder<''_>::tier, line 1171'
+    change: '`any` becomes `all`'
+  - id: m44b080f8
+    at: 'sites::Finder<''_>::tier, line 1188'
+    change: '`of_marked_type` is always false'
+  - id: m8fe7494b
+    at: 'sites::Finder<''_>::tier, line 1164'
+    change: '`in_unsafe_impl` is always false'
+  - id: m94322a3d
+    at: 'sites::Finder<''_>::tier, line 1172'
+    change: '`holds_unsafe` is always false'
+  - id: m054b5657
+    at: 'sites::Finder<''_>::walk, line 1258'
+    change: '`self.returned(&value, returns, context);` is removed'
+  - id: m228ed9ed
+    at: 'sites::Finder<''_>::walk, line 1227'
+    change: '`ast::ClosureExpr::can_cast(node.kind())` is always false'
+  - id: m244d38e6
+    at: 'sites::Finder<''_>::walk, line 1263'
+    change: '`array.semicolon_token().is_some()` is always true'
+  - id: m577ebf60
+    at: 'sites::Finder<''_>::walk, line 1213'
+    change: '`ast::Pat::can_cast(node.kind())` is always false'
+  - id: m725af1c0
+    at: 'sites::Finder<''_>::walk, line 1212'
+    change: '`ast::Type::can_cast(node.kind())` is always false'
+  - id: ma58b6179
+    at: 'sites::Finder<''_>::walk, line 1264'
+    change: '`let Some(first) = array.syntax().children().next()` is always false'
+  - id: mf8716b12
+    at: 'sites::Finder<''_>::walk, line 1254'
+    change: '`let Some(expr) = ast::ReturnExpr::cast(node.clone())` is always false'
+  - id: mff84143e
+    at: 'sites::Finder<''_>::walk, line 1227'
+    change: '`ast::ClosureExpr::can_cast(node.kind())` is always true'
+  - id: m64319f06
+    at: 'sites::ModuleAt<''_>::child, line 669'
+    change: '`declared.item_list().is_some()` is always false'
+  - id: m6f642c9b
+    at: 'sites::ModuleAt<''_>::child, line 669'
+    change: '`||` becomes `&&`'
+  - id: mab2f764d
+    at: 'sites::UnsafeMode::name, line 251'
+    change: 'returns `""` instead'
+  - id: m6f531af8
+    at: 'sites::arid_sites::is_duration_new, line 287'
+    change: 'returns `false` instead'
+  - id: mdac50ca8
+    at: 'sites::arid_sites::is_duration_new, line 287'
+    change: 'returns `true` instead'
+  - id: mf9c0b35f
+    at: 'sites::arid_sites::is_duration_new, line 292'
+    change: '`ends_with` becomes `starts_with`'
+  - id: m0bd47c8f
+    at: 'sites::arid_sites::local_used_once, line 230'
+    change: '`?` becomes `.unwrap()`'
+  - id: m0fd0e9b5
+    at: 'sites::arid_sites::local_used_once, line 233'
+    change: '`?` becomes `.unwrap()`'
+  - id: ma2677339
+    at: 'sites::arid_sites::local_used_once, line 229'
+    change: '`?` becomes `.unwrap()`'
+  - id: mf0117afa
+    at: 'sites::arid_sites::local_used_once, line 230'
+    change: '`local.initializer()?.syntax() != &value` is always false'
+  - id: m8e5c2a48
+    at: 'sites::arid_sites::message, line 123'
+    change: '`given = parent;` is removed'
+  - id: mab6a2ae7
+    at: 'sites::arid_sites::message, line 130'
+    change: '`given = call;` is removed'
+  - id: md5f3ce7a
+    at: 'sites::arid_sites::message, line 129'
+    change: '`name == "from"` is always true'
+  - id: m443fe173
+    at: 'sites::arid_sites::number, line 163'
+    change: '`is_sleep(&call)` is always false'
+  - id: madf39a92
+    at: 'sites::arid_sites::number, line 167'
+    change: '`duration` is always true'
+  - id: m5807e456
+    at: 'sites::arid_sites::reason, line 63'
+    change: '`operator == STRING_CONSTANT` is always true'
+  - id: m78c4a60c
+    at: 'sites::arid_sites::reason, line 58'
+    change: '`operator == REMOVE_DISCARDED_CALL` is always true'
+  - id: mdb6f74a5
+    at: 'sites::arid_sites::reason, line 58'
+    change: '`operator == REMOVE_VOID_CALL` is always false'
+  - id: mdc8d90c0
+    at: 'sites::arid_sites::reason, line 58'
+    change: '`operator == REMOVE_VOID_CALL` is always true'
+  - id: mbe11ad89
+    at: 'sites::arid_sites::representation, line 81'
+    change: '`?` becomes `.unwrap()`'
+  - id: me2119373
+    at: 'sites::arid_sites::representation, line 80'
+    change: '`?` becomes `.unwrap()`'
+  - id: m42620132
+    at: 'sites::arid_sites::sleeps, line 102'
+    change: '`&&` becomes `||`'
+  - id: mccbb3ef7
+    at: 'sites::arid_sites::sleeps, line 102'
+    change: '`last_segment(&path) == "sleep"` is always true'
+  - id: m8c240ddd
+    at: 'sites::arid_sites::taken_by, line 191'
+    change: '`?` becomes `.unwrap()`'
+  - id: mf167a189
+    at: 'sites::arid_sites::taken_by, line 192'
+    change: '`?` becomes `.unwrap()`'
+  - id: mfb04aa21
+    at: 'sites::arid_sites::taken_by, line 191'
+    change: '`arg.syntax() == &value` is always true'
+  - id: m16b0af05
+    at: 'sites::arid_sites::worked_out, line 210'
+    change: '`value = parent;` is removed'
+  - id: m31bea8bc
+    at: 'sites::c_results::c_check, line 46'
+    change: '`?` becomes `.unwrap()`'
+  - id: m450cc6b4
+    at: 'sites::callable::Callable::probe_name, line 107'
+    change: '`self.scope.is_empty()` is always false'
+  - id: m490387e5
+    at: 'sites::callable::Callable::probe_name, line 108'
+    change: 'returns `String::new()` instead'
+  - id: m4ae8c2c0
+    at: 'sites::callable::constructor, line 212'
+    change: '`||` becomes `&&`'
+  - id: m850bd5d1
+    at: 'sites::callable::constructor, line 216'
+    change: '`returns != "Self"` is always false'
+  - id: m979d9083
+    at: 'sites::callable::constructor, line 215'
+    change: '`?` becomes `.unwrap()`'
+  - id: ma1aeb328
+    at: 'sites::callable::constructor, line 212'
+    change: '`plain_signature(function)` is always true'
+  - id: mb681af27
+    at: 'sites::callable::constructor, line 215'
+    change: '`?` becomes `.unwrap()`'
+  - id: mf08c0f08
+    at: 'sites::callable::constructor, line 212'
+    change: '`list.self_param().is_some()` is always false'
+  - id: mc9b49b45
+    at: 'sites::callable::is_identifier, line 206'
+    change: '`all` becomes `any`'
+  - id: mfcd50e0d
+    at: 'sites::callable::is_identifier, line 206'
+    change: 'returns `true` instead'
+  - id: mfe84d91d
+    at: 'sites::callable::is_identifier, line 206'
+    change: '`&&` becomes `||`'
+  - id: m01cf51f9
+    at: 'sites::callable::literal, line 235'
+    change: '`?` becomes `.unwrap()`'
+  - id: m2bc0e913
+    at: 'sites::callable::literal, line 234'
+    change: '`?` becomes `.unwrap()`'
+  - id: m216a2e85
+    at: 'sites::callable::of, line 310'
+    change: '`?` becomes `.unwrap()`'
+  - id: m24b2d21c
+    at: 'sites::callable::of, line 345'
+    change: '`?` becomes `.unwrap()`'
+  - id: m7eb567b0
+    at: 'sites::callable::of, line 306'
+    change: '`?` becomes `.unwrap()`'
+  - id: mbce3ff89
+    at: 'sites::callable::of, line 333'
+    change: '`me.ty().is_some()` is always false'
+  - id: md1e4733b
+    at: 'sites::callable::of, line 318'
+    change: '`?` becomes `.unwrap()`'
+  - id: mdc53c853
+    at: 'sites::callable::of, line 307'
+    change: '`function.abi().is_some()` is always false'
+  - id: m03cd979d
+    at: 'sites::callable::plain_type, line 197'
+    change: '`||` becomes `&&`'
+  - id: m4238da05
+    at: 'sites::callable::plain_type, line 201'
+    change: '`?` becomes `.unwrap()`'
+  - id: m72e5075d
+    at: 'sites::callable::plain_type, line 197'
+    change: '`imp.unsafe_token().is_some()` is always false'
+  - id: m77db13af
+    at: 'sites::callable::plain_type, line 197'
+    change: '`||` becomes `&&`'
+  - id: m9700cd5f
+    at: 'sites::callable::plain_type, line 197'
+    change: '`imp.trait_().is_some()` is always false'
+  - id: maa1f6fd4
+    at: 'sites::callable::plain_type, line 197'
+    change: '`imp.generic_param_list().is_some()` is always false'
+  - id: m51b57b54
+    at: 'sites::callable::receivers, line 149'
+    change: '`is_test_only(&node)` is always false'
+  - id: mb3c1cb7e
+    at: 'sites::callable::scope_of, line 290'
+    change: '`inline.reverse();` is removed'
+  - id: m00096e1b
+    at: 'sites::callable::test_module, line 392'
+    change: '`name.text() == "tests"` is always false'
+  - id: m06dd6d41
+    at: 'sites::callable::test_module, line 404'
+    change: '`?` becomes `.unwrap()`'
+  - id: m793241e2
+    at: 'sites::callable::test_module, line 388'
+    change: '`.filter(|module| is_test_only(module.syntax()))` is left out'
+  - id: m7f179552
+    at: 'sites::callable::test_module, line 392'
+    change: '`name.text() == "tests"` is always true'
+  - id: mbee822e1
+    at: 'sites::callable::test_module, line 378'
+    change: '`?` becomes `.unwrap()`'
+  - id: m1f51f119
+    at: 'sites::callable::whole_numbers, line 276'
+    change: '`?` becomes `.unwrap()`'
+  - id: m6f1798b0
+    at: 'sites::callable::whole_numbers, line 272'
+    change: '`?` becomes `.unwrap()`'
+  - id: m46851907
+    at: 'sites::callee, line 468'
+    change: '`?` becomes `.unwrap()`'
+  - id: m89104d0c
+    at: 'sites::callee, line 468'
+    change: '`?` becomes `.unwrap()`'
+  - id: ma0633227
+    at: 'sites::callee, line 468'
+    change: '`?` becomes `.unwrap()`'
+  - id: maafa25d8
+    at: 'sites::callee, line 465'
+    change: '`?` becomes `.unwrap()`'
+  - id: m23e32c4d
+    at: 'sites::child_modules, line 605'
+    change: '`is_root` is always true'
+  - id: m348c7a70
+    at: 'sites::damaged_items, line 819'
+    change: '`damaged.dedup();` is removed'
+  - id: m8fb8ce2d
+    at: 'sites::damaged_items, line 818'
+    change: '`damaged.sort_by_key(|range| (range.start(), range.end()));` is removed'
+  - id: m53fff7cd
+    at: 'sites::declared_by_macros, line 733'
+    change: '`rules.is_empty()` is always false'
+  - id: m119bf316
+    at: 'sites::diverges, line 1868'
+    change: 'returns `true` instead'
+  - id: m51bf4b4d
+    at: 'sites::edge::decided_by, line 80'
+    change: 'returns `None` instead'
+  - id: m665a5628
+    at: 'sites::edge::decided_by, line 80'
+    change: '`branch.condition()?.syntax() == &condition` is always false'
+  - id: md2043371
+    at: 'sites::edge::decided_by, line 77'
+    change: '`condition = paren;` is removed'
+  - id: me8bf7545
+    at: 'sites::edge::decided_by, line 80'
+    change: '`?` becomes `.unwrap()`'
+  - id: me91f67a9
+    at: 'sites::edge::decided_by, line 73'
+    change: '`let Some(paren) = condition .parent() .filter(|p| ast::ParenExpr::can_cast(p.kind()))` is always false'
+  - id: m20247cfd
+    at: 'sites::edge::only_expression, line 88'
+    change: '`statements.next().is_some()` is always false'
+  - id: m8c7a1d14
+    at: 'sites::edge::only_expression, line 93'
+    change: 'returns `None` instead'
+  - id: ma3a2bfe0
+    at: 'sites::edge::only_expression, line 85'
+    change: '`?` becomes `.unwrap()`'
+  - id: mecdd5239
+    at: 'sites::edge::only_expression, line 88'
+    change: '`statements.next().is_some()` is always true'
+  - id: m07d44d17
+    at: 'sites::edge::same_at_edge, line 47'
+    change: '`same` is always false'
+  - id: m1956cb76
+    at: 'sites::edge::same_at_edge, line 36'
+    change: '`?` becomes `.unwrap()`'
+  - id: m714e68d1
+    at: 'sites::edge::same_at_edge, line 32'
+    change: '`?` becomes `.unwrap()`'
+  - id: m7958749f
+    at: 'sites::edge::same_at_edge, line 39'
+    change: '`?` becomes `.unwrap()`'
+  - id: m986a5c25
+    at: 'sites::edge::same_at_edge, line 29'
+    change: '`matches!(change, Change::Boundary { .. })` is always false'
+  - id: m9fc69b73
+    at: 'sites::edge::same_at_edge, line 36'
+    change: '`?` becomes `.unwrap()`'
+  - id: md0d24408
+    at: 'sites::edge::same_at_edge, line 33'
+    change: '`let Some(BinaryOp::CmpOp(CmpOp::Ord { .. })) = expr.op_kind()` is always false'
+  - id: md3bdc9c5
+    at: 'sites::edge::same_at_edge, line 29'
+    change: '`matches!(change, Change::Boundary { .. })` is always true'
+  - id: mf5d77b25
+    at: 'sites::edge::same_at_edge, line 43'
+    change: '`?` becomes `.unwrap()`'
+  - id: m32e0f7c1
+    at: 'sites::extended::Finder<''_>::default_parameters, line 175'
+    change: '`pat.mut_token().is_some()` is always true'
+  - id: mdcf8a995
+    at: 'sites::extended::Finder<''_>::default_parameters, line 175'
+    change: '`pat.mut_token().is_some()` is always false'
+  - id: maa1feeaf
+    at: 'sites::extended::Finder<''_>::drop_vararg, line 397'
+    change: '`let Some(removed) = last_element(arg)` is always false'
+  - id: m658936cc
+    at: 'sites::extended::Finder<''_>::extended_function_call, line 323'
+    change: '`callee_path == *constructor` is always false'
+  - id: mb37b7caf
+    at: 'sites::extended::Finder<''_>::extended_function_call, line 323'
+    change: '`callee_path == *constructor` is always true'
+  - id: mb75d0fad
+    at: 'sites::extended::Finder<''_>::extended_function_call, line 323'
+    change: '`||` becomes `&&`'
+  - id: mc1e2f571
+    at: 'sites::extended::Finder<''_>::extended_function_call, line 323'
+    change: '`ends_with` becomes `starts_with`'
+  - id: md73617e4
+    at: 'sites::extended::Finder<''_>::extended_function_call, line 322'
+    change: '`any` becomes `all`'
+  - id: m8aa22ca1
+    at: 'sites::extended::Finder<''_>::extended_method_call, line 297'
+    change: '`name == "filter"` is always true'
+  - id: m0769c9e1
+    at: 'sites::extended::Finder<''_>::extended_returns, line 75'
+    change: '`head.ends_with("Result")` is always true'
+  - id: m19ea6132
+    at: 'sites::extended::Finder<''_>::extended_returns, line 71'
+    change: '`&&` becomes `||`'
+  - id: ma6dc13b9
+    at: 'sites::extended::Finder<''_>::extended_returns, line 64'
+    change: '`self.operators.contains(&RETURN_VALUE_EXTENDED)` is always true'
+  - id: m57571caf
+    at: 'sites::extended::Finder<''_>::harvest_errors, line 96'
+    change: '`plain(path.syntax()) != "Err"` is always false'
+  - id: mb2ccf985
+    at: 'sites::extended::Finder<''_>::harvest_errors, line 107'
+    change: '`closed(error)` is always true'
+  - id: m17914887
+    at: 'sites::extended::Finder<''_>::replace_body, line 124'
+    change: '`matches!(returns, "()" | "")` is always true'
+  - id: m19b3c0f2
+    at: 'sites::extended::Finder<''_>::replace_body, line 121'
+    change: '`body.async_token().is_some()` is always false'
+  - id: m289f3cf5
+    at: 'sites::extended::Finder<''_>::replace_body, line 121'
+    change: '`||` becomes `&&`'
+  - id: m2f72075b
+    at: 'sites::extended::Finder<''_>::replace_body, line 131'
+    change: '`||` becomes `&&`'
+  - id: m4e328dd5
+    at: 'sites::extended::Finder<''_>::replace_body, line 131'
+    change: '`value.is_empty()` is always true'
+  - id: m8e0b9255
+    at: 'sites::extended::Finder<''_>::replace_body, line 131'
+    change: '`original == format!("{{ {value} }}")` is always false'
+  - id: md9416426
+    at: 'sites::extended::Finder<''_>::replace_body, line 131'
+    change: '`value.is_empty()` is always false'
+  - id: mea24224f
+    at: 'sites::extended::Finder<''_>::replace_body, line 121'
+    change: '`trivial_getter(body)` is always false'
+  - id: m359a0749
+    at: 'sites::extended::Finder<''_>::swap_break, line 207'
+    change: '`brk.expr().is_some()` is always false'
+  - id: m8b378af9
+    at: 'sites::extended::Finder<''_>::swap_break, line 219'
+    change: '`let Some(token) = token` is always false'
+  - id: m013557ee
+    at: 'sites::extended::trivial_getter, line 593'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m5ef8f715
+    at: 'sites::extended::trivial_getter, line 588'
+    change: '`let Some(tail) = list.tail_expr()` is always false'
+  - id: m5fdf04c8
+    at: 'sites::extended::trivial_getter, line 592'
+    change: '`trim_start_matches` becomes `trim_end_matches`'
+  - id: m705d0a7b
+    at: 'sites::extended::trivial_getter, line 585'
+    change: '`list.statements().next().is_some()` is always true'
+  - id: m8329dd39
+    at: 'sites::extended::trivial_getter, line 585'
+    change: '`list.statements().next().is_some()` is always false'
+  - id: mb6dd3461
+    at: 'sites::extended::trivial_getter, line 582'
+    change: '`let Some(list) = body.stmt_list()` is always false'
+  - id: mc1946f65
+    at: 'sites::extended::trivial_getter, line 592'
+    change: '`trim_end_matches` becomes `trim_start_matches`'
+  - id: mc6eec80d
+    at: 'sites::extended::trivial_getter, line 593'
+    change: 'returns `false` instead'
+  - id: m66b6119a
+    at: 'sites::find_with, line 500'
+    change: '`seen.insert(file.clone())` is always true'
+  - id: m82dd7b73
+    at: 'sites::find_with, line 578'
+    change: '`found.files.sort_by(|a, b| a.path.cmp(&b.path));` is removed'
+  - id: mbc2669e5
+    at: 'sites::find_with, line 579'
+    change: '`twins::mark(&mut found.mutants);` is removed'
+  - id: m46d998d2
+    at: 'sites::form_of, line 1755'
+    change: '`node.kind() == SyntaxKind::LET_STMT` is always false'
+  - id: m5801b88a
+    at: 'sites::form_of, line 1756'
+    change: '`&&` becomes `||`'
+  - id: m5da2addc
+    at: 'sites::form_of, line 1756'
+    change: '`standing` is always false'
+  - id: m87c5819d
+    at: 'sites::form_of, line 1744'
+    change: '`parent.kind() == SyntaxKind::EXPR_STMT` is always true'
+  - id: me1b63041
+    at: 'sites::form_of, line 1744'
+    change: '`parent.kind() == SyntaxKind::EXPR_STMT` is always false'
+  - id: m0fd159c2
+    at: 'sites::generic_parts, line 2054'
+    change: '`&&` becomes `||`'
+  - id: m4213a539
+    at: 'sites::guarded::guard, line 166'
+    change: '`ast::Fn::can_cast(parent.kind())` is always false'
+  - id: m17cc48b2
+    at: 'sites::guarded::guard_at, line 194'
+    change: '`?` becomes `.unwrap()`'
+  - id: m175ae2ca
+    at: 'sites::guarded::index, line 26'
+    change: '`all` becomes `any`'
+  - id: m4d99514c
+    at: 'sites::guarded::index, line 45'
+    change: '`untouched_by_macros(declared.syntax())` is always true'
+  - id: m700b0951
+    at: 'sites::guarded::index, line 45'
+    change: '`&&` becomes `||`'
+  - id: mcb57edd1
+    at: 'sites::guarded::index, line 35'
+    change: '`in_items` is always true'
+  - id: mdde8d998
+    at: 'sites::guarded::index, line 44'
+    change: '`declared.generic_param_list().is_none()` is always true'
+  - id: me03ec397
+    at: 'sites::guarded::index, line 49'
+    change: '`?` becomes `.unwrap()`'
+  - id: m068549f5
+    at: 'sites::guarded::module_at, line 575'
+    change: '`inline.reverse();` is removed'
+  - id: m233b6ce4
+    at: 'sites::guarded::module_at, line 578'
+    change: '`.filter(|part| !part.is_empty())` is left out'
+  - id: m00888dd5
+    at: 'sites::guarded::never_equal, line 99'
+    change: '`matches!(value.as_str(), "true" | "false")` is always false'
+  - id: m4f7a0818
+    at: 'sites::guarded::never_equal, line 93'
+    change: '`?` becomes `.unwrap()`'
+  - id: m966101ea
+    at: 'sites::guarded::never_equal, line 119'
+    change: '`?` becomes `.unwrap()`'
+  - id: md1966fc9
+    at: 'sites::guarded::never_equal, line 119'
+    change: '`?` becomes `.unwrap()`'
+  - id: me18a7639
+    at: 'sites::guarded::never_equal, line 108'
+    change: '`?` becomes `.unwrap()`'
+  - id: m054e4795
+    at: 'sites::inner_values, line 2024'
+    change: '`base.starts_with("Vec<")` is always false'
+  - id: m18a637d9
+    at: 'sites::inner_values, line 2023'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m2987f999
+    at: 'sites::inner_values, line 2023'
+    change: '`text != "None"` is always true'
+  - id: m453f7246
+    at: 'sites::inner_values, line 2024'
+    change: '`base.starts_with("Vec<")` is always true'
+  - id: m4cbd63e6
+    at: 'sites::inner_values, line 2012'
+    change: '`WHOLE_NUMBERS.contains(&base)` is always true'
+  - id: m82829fa3
+    at: 'sites::inner_values, line 2025'
+    change: 'returns `Vec::new()` instead'
+  - id: ma045fe34
+    at: 'sites::inner_values, line 2023'
+    change: '`&&` becomes `||`'
+  - id: ma39d31e0
+    at: 'sites::inner_values, line 2010'
+    change: '`&&` becomes `||`'
+  - id: mced894ed
+    at: 'sites::inner_values, line 2009'
+    change: '`trim_end_matches` becomes `trim_start_matches`'
+  - id: mdb8c4846
+    at: 'sites::inner_values, line 2023'
+    change: '`base.starts_with("Option<")` is always false'
+  - id: me9d280b6
+    at: 'sites::inner_values, line 2022'
+    change: '`text != "String::new()"` is always true'
+  - id: mfae15f4f
+    at: 'sites::inner_values, line 2023'
+    change: '`base.starts_with("Option<")` is always true'
+  - id: m4f04c7c3
+    at: 'sites::inputs, line 940'
+    change: '`trim_start_matches` becomes `trim_end_matches`'
+  - id: m4f9c398d
+    at: 'sites::inputs, line 934'
+    change: '`?` becomes `.unwrap()`'
+  - id: m95836033
+    at: 'sites::inputs, line 952'
+    change: '`pat.mut_token().is_none()` is always true'
+  - id: mc1a8f667
+    at: 'sites::inputs, line 951'
+    change: '`?` becomes `.unwrap()`'
+  - id: mfa4d417a
+    at: 'sites::inputs, line 953'
+    change: '`?` becomes `.unwrap()`'
+  - id: m21aa83c9
+    at: 'sites::integer_literal, line 1894'
+    change: '`min` becomes `max`'
+  - id: mcd04c552
+    at: 'sites::integer_literal, line 1897'
+    change: '`trim_end_matches` becomes `trim_start_matches`'
+  - id: m5edf537a
+    at: 'sites::is_naked, line 1848'
+    change: 'returns `false` instead'
+  - id: m755e8763
+    at: 'sites::is_slice_ref, line 2031'
+    change: '`let Some(rest) = ty.strip_prefix(''&'')` is always false'
+  - id: mbfa54910
+    at: 'sites::is_slice_ref, line 2031'
+    change: '`strip_prefix` becomes `strip_suffix`'
+  - id: m3b168e54
+    at: 'sites::is_test_attribute, line 865'
+    change: '`strip_prefix` becomes `strip_suffix`'
+  - id: m7926a443
+    at: 'sites::is_test_attribute, line 879'
+    change: '`path == "cfg"` is always true'
+  - id: m029a3593
+    at: 'sites::item_path, line 2072'
+    change: '`let Some(tr) = ast::Trait::cast(ancestor.clone())` is always false'
+  - id: m89a8e5da
+    at: 'sites::item_path, line 2080'
+    change: '`parts.reverse();` is removed'
+  - id: m499757a7
+    at: 'sites::logged::bound_by, line 101'
+    change: '`?` becomes `.unwrap()`'
+  - id: m709b3f8b
+    at: 'sites::logged::bound_by, line 103'
+    change: '`statement.let_else().is_some()` is always false'
+  - id: ma3c4e642
+    at: 'sites::logged::bound_by, line 120'
+    change: '`child = parent;` is removed'
+  - id: ma5999c13
+    at: 'sites::logged::bound_by, line 110'
+    change: '`||` becomes `&&`'
+  - id: m0dbafe6c
+    at: 'sites::logged::passes_on_a_value, line 128'
+    change: 'returns `true` instead'
+  - id: m0ff9723a
+    at: 'sites::logged::passes_on_a_value, line 152'
+    change: '`ast::CallExpr::can_cast(call.kind())` is always true'
+  - id: m3c592d89
+    at: 'sites::logged::plain_argument, line 278'
+    change: '`after = next(&NodeOrToken::Node(arguments));` is removed'
+  - id: m77176045
+    at: 'sites::logged::reason, line 86'
+    change: '`VALUES.contains(&operator)` is always true'
+  - id: m17e257b7
+    at: 'sites::nonzero::never_zero, line 40'
+    change: '`?` becomes `.unwrap()`'
+  - id: m2c04626c
+    at: 'sites::nonzero::never_zero, line 39'
+    change: '`?` becomes `.unwrap()`'
+  - id: m76a6fecd
+    at: 'sites::nonzero::never_zero, line 40'
+    change: '`?` becomes `.unwrap()`'
+  - id: m1d5423b7
+    at: 'sites::opens_unsafe, line 453'
+    change: '`let Some(function) = ast::Fn::cast(node.clone())` is always false'
+  - id: m3c7f7ffa
+    at: 'sites::opens_unsafe, line 456'
+    change: 'returns `false` instead'
+  - id: m6e9700a9
+    at: 'sites::opens_unsafe, line 454'
+    change: 'returns `true` instead'
+  - id: ma11749a8
+    at: 'sites::opens_unsafe, line 454'
+    change: 'returns `false` instead'
+  - id: mb9514b1e
+    at: 'sites::opens_unsafe, line 451'
+    change: 'returns `true` instead'
+  - id: m061f06ea
+    at: 'sites::operators::Finder<''_>::checked_call, line 346'
+    change: '`checked = checked_value(&call);` is removed'
+  - id: m1fa48287
+    at: 'sites::operators::Finder<''_>::function_call, line 662'
+    change: '`self.extended_function_call(call, context);` is removed'
+  - id: m222aff90
+    at: 'sites::operators::Finder<''_>::function_call, line 674'
+    change: '`matches!(qualifier, "" | "cmp::" | "std::cmp::" | "core::cmp::")` is always true'
+  - id: m2a89b2ba
+    at: 'sites::operators::Finder<''_>::function_call, line 674'
+    change: '`matches!(qualifier, "" | "cmp::" | "std::cmp::" | "core::cmp::")` is always false'
+  - id: m38fff0ab
+    at: 'sites::operators::Finder<''_>::function_call, line 666'
+    change: '`let Some(segment) = path.path().and_then(|path| path.segment())` is always false'
+  - id: m94acf6ea
+    at: 'sites::operators::Finder<''_>::function_call, line 663'
+    change: '`let Some(ast::Expr::PathExpr(path)) = call.expr()` is always false'
+  - id: mb0403f04
+    at: 'sites::operators::Finder<''_>::function_call, line 660'
+    change: '`self.some_made_none(call, context);` is removed'
+  - id: mcf8bfa8d
+    at: 'sites::operators::Finder<''_>::function_call, line 661'
+    change: '`self.rollback_function_call(call, context);` is removed'
+  - id: mdcb6684d
+    at: 'sites::operators::Finder<''_>::function_call, line 673'
+    change: '`strip_suffix` becomes `strip_prefix`'
+  - id: mf176087d
+    at: 'sites::operators::Finder<''_>::function_call, line 669'
+    change: '`let Some(name) = segment.name_ref()` is always false'
+  - id: mbc411709
+    at: 'sites::operators::Finder<''_>::let_statement, line 490'
+    change: '`statement.let_else().is_some()` is always false'
+  - id: ma9565c07
+    at: 'sites::operators::Finder<''_>::method_call, line 650'
+    change: '`STAGES.contains(&text.as_str())` is always false'
+  - id: mffb78945
+    at: 'sites::operators::Finder<''_>::method_call, line 651'
+    change: '`self.stage(call, &text, REMOVE_STAGE, context);` is removed'
+  - id: m19dc42c3
+    at: 'sites::operators::Finder<''_>::range_end, line 792'
+    change: '`outer = parent;` is removed'
+  - id: m5fa8bc1b
+    at: 'sites::operators::Finder<''_>::statement, line 303'
+    change: '`statement.semicolon_token().is_none()` is always false'
+  - id: m5a53c01e
+    at: 'sites::operators::Finder<''_>::stored_then_checked, line 544'
+    change: '`checks_only(&check, &name)` is always true'
+  - id: m3e94e651
+    at: 'sites::operators::Finder<''_>::visit, line 271'
+    change: '`self.function_call(&call, context);` is removed'
+  - id: m477d3c7d
+    at: 'sites::operators::Finder<''_>::visit, line 288'
+    change: '`matches!( node.kind(), SyntaxKind::BREAK_EXPR | SyntaxKind::CONTINUE_EXPR )` is always true'
+  - id: m6b0efed3
+    at: 'sites::operators::Finder<''_>::visit, line 293'
+    change: '`let Some(guard) = ast::MatchGuard::cast(node.clone())` is always false'
+  - id: m6ff279aa
+    at: 'sites::operators::Finder<''_>::visit, line 272'
+    change: '`let Some(range) = ast::RangeExpr::cast(node.clone())` is always false'
+  - id: m75e9474d
+    at: 'sites::operators::Finder<''_>::visit, line 288'
+    change: '`matches!( node.kind(), SyntaxKind::BREAK_EXPR | SyntaxKind::CONTINUE_EXPR )` is always false'
+  - id: m881c1c2f
+    at: 'sites::operators::Finder<''_>::visit, line 279'
+    change: '`self.struct_fields(&record, context);` is removed'
+  - id: mae973856
+    at: 'sites::operators::Finder<''_>::visit, line 270'
+    change: '`let Some(call) = ast::CallExpr::cast(node.clone())` is always false'
+  - id: mb4747891
+    at: 'sites::operators::Finder<''_>::visit, line 276'
+    change: '`let Some(prefix) = ast::PrefixExpr::cast(node.clone())` is always false'
+  - id: mb81db80b
+    at: 'sites::operators::Finder<''_>::visit, line 278'
+    change: '`let Some(record) = ast::RecordExpr::cast(node.clone())` is always false'
+  - id: m0c96f75d
+    at: 'sites::operators::checks_only, line 923'
+    change: '`checked = checked_value(&call);` is removed'
+  - id: mef846191
+    at: 'sites::operators::consumer_of, line 1007'
+    change: '`chain = parent;` is removed'
+  - id: m4601153e
+    at: 'sites::operators::counterpart, line 940'
+    change: '`*b == name` is always true'
+  - id: m4c456990
+    at: 'sites::output_fns::OutputFns::block_only_output, line 199'
+    change: '`||` becomes `&&`'
+  - id: m81900504
+    at: 'sites::output_fns::OutputFns::block_only_output, line 215'
+    change: '`&&` becomes `||`'
+  - id: m86ba8ea7
+    at: 'sites::output_fns::OutputFns::block_only_output, line 198'
+    change: '`||` becomes `&&`'
+  - id: m883718c7
+    at: 'sites::output_fns::OutputFns::block_only_output, line 214'
+    change: '`&&` becomes `||`'
+  - id: m9ecf2f1a
+    at: 'sites::output_fns::OutputFns::block_only_output, line 199'
+    change: '`block.label().is_some()` is always false'
+  - id: mfabab9ae
+    at: 'sites::output_fns::OutputFns::block_only_output, line 198'
+    change: '`block.async_token().is_some()` is always false'
+  - id: m12563c5d
+    at: 'sites::output_fns::OutputFns::of, line 87'
+    change: '`poisoned.insert(key.clone());` is removed'
+  - id: m131987a9
+    at: 'sites::output_fns::OutputFns::of, line 77'
+    change: '`modules.extend(module.name().map(|name| name.text().to_string()));` is removed'
+  - id: m160047e7
+    at: 'sites::output_fns::OutputFns::of, line 118'
+    change: '`found.qualifying.len() == before` is always false'
+  - id: m667fed25
+    at: 'sites::output_fns::OutputFns::of, line 86'
+    change: '`candidate(&function)` is always true'
+  - id: m780bf72f
+    at: 'sites::output_fns::OutputFns::of, line 110'
+    change: '`all` becomes `any`'
+  - id: m9faefd91
+    at: 'sites::output_fns::OutputFns::of, line 76'
+    change: '`let Some(module) = ast::Module::cast(node.clone())` is always false'
+  - id: md922512a
+    at: 'sites::output_fns::OutputFns::of, line 107'
+    change: '`found.qualifying.contains(key)` is always false'
+  - id: me2a51591
+    at: 'sites::output_fns::OutputFns::of, line 94'
+    change: '`imported.retain(|name| !modules.contains(name));` is removed'
+  - id: mca93da7e
+    at: 'sites::output_fns::OutputFns::reason, line 128'
+    change: '`self.qualifying.is_empty()` is always false'
+  - id: m31475273
+    at: 'sites::output_fns::candidate, line 372'
+    change: 'returns `true` instead'
+  - id: m8c1457f8
+    at: 'sites::output_fns::candidate, line 372'
+    change: '`&&` becomes `||`'
+  - id: m917c7ea4
+    at: 'sites::output_fns::candidate, line 375'
+    change: '`&&` becomes `||`'
+  - id: me0bc01dd
+    at: 'sites::output_fns::candidate, line 374'
+    change: '`&&` becomes `||`'
+  - id: m24789141
+    at: 'sites::output_fns::from_outside, line 355'
+    change: '`trim_start_matches` becomes `trim_end_matches`'
+  - id: mef50d30d
+    at: 'sites::output_fns::from_outside, line 359'
+    change: '`matches!(first, "crate" | "self" | "super")` is always false'
+  - id: m16a19bf0
+    at: 'sites::output_fns::impl_type, line 293'
+    change: '`||` becomes `&&`'
+  - id: m24fe10da
+    at: 'sites::output_fns::impl_type, line 297'
+    change: '`all` becomes `any`'
+  - id: m7c8fbcbe
+    at: 'sites::output_fns::impl_type, line 297'
+    change: '`&&` becomes `||`'
+  - id: m8a4efeb7
+    at: 'sites::output_fns::impl_type, line 293'
+    change: '`imp.generic_param_list().is_some()` is always false'
+  - id: macd6ea4b
+    at: 'sites::output_fns::impl_type, line 293'
+    change: '`imp.unsafe_token().is_some()` is always false'
+  - id: m1b2500f1
+    at: 'sites::output_fns::key_of, line 269'
+    change: '`ast::Trait::can_cast(ancestor.kind())` is always false'
+  - id: m526206dc
+    at: 'sites::output_fns::key_of, line 279'
+    change: '`?` becomes `.unwrap()`'
+  - id: mae0f16dc
+    at: 'sites::output_fns::key_of, line 272'
+    change: '`ast::Fn::can_cast(ancestor.kind())` is always false'
+  - id: mcd49247e
+    at: 'sites::output_fns::pure, line 450'
+    change: 'returns `true` instead'
+  - id: md19af7c7
+    at: 'sites::output_fns::pure, line 435'
+    change: 'returns `false` instead'
+  - id: m07309327
+    at: 'sites::plain, line 971'
+    change: '`out.ends_with('' '')` is always false'
+  - id: ma1fd619c
+    at: 'sites::plain, line 971'
+    change: '`ends_with` becomes `starts_with`'
+  - id: m50689628
+    at: 'sites::plain_replacing, line 1786'
+    change: '`out.ends_with('' '')` is always true'
+  - id: md039817b
+    at: 'sites::plain_replacing, line 1793'
+    change: 'returns `String::new()` instead'
+  - id: m62c5801c
+    at: 'sites::profile::decided_by_profile, line 19'
+    change: '`?` becomes `.unwrap()`'
+  - id: m09f612c7
+    at: 'sites::returned_instead, line 1946'
+    change: '`all` becomes `any`'
+  - id: m12afa91c
+    at: 'sites::returned_instead, line 1963'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m1b6b4faf
+    at: 'sites::returned_instead, line 1962'
+    change: '`base.starts_with("Option<")` is always false'
+  - id: m2d46451f
+    at: 'sites::returned_instead, line 1946'
+    change: '`c == ''.''` is always true'
+  - id: m45b4fdc1
+    at: 'sites::returned_instead, line 1946'
+    change: '`c == ''.''` is always false'
+  - id: m55963487
+    at: 'sites::returned_instead, line 1945'
+    change: '`&&` becomes `||`'
+  - id: m69df2e99
+    at: 'sites::returned_instead, line 1963'
+    change: '`base.starts_with("Vec<")` is always false'
+  - id: mab694e5c
+    at: 'sites::returned_instead, line 1962'
+    change: '`starts_with` becomes `ends_with`'
+  - id: mad1834ba
+    at: 'sites::returned_instead, line 1962'
+    change: 'returns `Vec::new()` instead'
+  - id: mc88a2da4
+    at: 'sites::returned_instead, line 1946'
+    change: '`c == ''0''` is always true'
+  - id: mcc86a71f
+    at: 'sites::returned_instead, line 1966'
+    change: 'returns `Vec::new()` instead'
+  - id: m06fb1801
+    at: 'sites::rollback::Finder<''_>::arithmetic, line 60'
+    change: '`matches!(op, "+" | "-" | "*" | "/" | "%")` is always false'
+  - id: m2be342a1
+    at: 'sites::rollback::Finder<''_>::arithmetic, line 75'
+    change: '`steps_by_one` is always false'
+  - id: m50972529
+    at: 'sites::rollback::Finder<''_>::arithmetic, line 74'
+    change: '`value == 1` is always false'
+  - id: m7887c535
+    at: 'sites::rollback::Finder<''_>::arithmetic, line 74'
+    change: '`&&` becomes `||`'
+  - id: mc5750483
+    at: 'sites::rollback::Finder<''_>::arithmetic, line 72'
+    change: '`compound` is always false'
+  - id: mdbc3bc11
+    at: 'sites::rollback::Finder<''_>::arithmetic, line 107'
+    change: '`compound` is always false'
+  - id: mfe9b8bec
+    at: 'sites::rollback::Finder<''_>::arithmetic, line 72'
+    change: '`compound` is always true'
+  - id: m33a82453
+    at: 'sites::rollback::Finder<''_>::keep_operand, line 168'
+    change: '`constant(&rhs)` is always true'
+  - id: m46a2982d
+    at: 'sites::rollback::Finder<''_>::keep_operand, line 161'
+    change: '`constant(&lhs)` is always false'
+  - id: md48f52c0
+    at: 'sites::rollback::Finder<''_>::keep_operand, line 162'
+    change: '`is_pure(&rhs)` is always true'
+  - id: m51638e5e
+    at: 'sites::rollback::Finder<''_>::operator_change, line 130'
+    change: '`ends_with` becomes `starts_with`'
+  - id: ma0901b9c
+    at: 'sites::rollback::Finder<''_>::operator_change, line 130'
+    change: '`multiplies(before) != multiplies(after)` is always true'
+  - id: md83aaef3
+    at: 'sites::rollback::Finder<''_>::operator_change, line 130'
+    change: '`multiplies(before) != multiplies(after)` is always false'
+  - id: m7f6d047a
+    at: 'sites::rollback::Finder<''_>::rollback_function_call, line 299'
+    change: '`self.replaced( OMIT_CALL, call.syntax(), caret, plain(call.syntax()), plain(arg.syntax()), context, );` is removed'
+  - id: maad868c6
+    at: 'sites::rollback::Finder<''_>::rollback_function_call, line 308'
+    change: '`self.facts.swappable.contains(&(name, false))` is always true'
+  - id: mc61b3be3
+    at: 'sites::rollback::Finder<''_>::rollback_function_call, line 308'
+    change: '`self.facts.swappable.contains(&(name, false))` is always false'
+  - id: mec63d41c
+    at: 'sites::rollback::Finder<''_>::rollback_function_call, line 288'
+    change: '`let Some(name) = callee(call.syntax())` is always false'
+  - id: m04133293
+    at: 'sites::rollback::Finder<''_>::rollback_method_call, line 219'
+    change: '`self.swap_name(SWAP_ENDS, call.syntax(), name_range, name, after, context);` is removed'
+  - id: m0fa2aba8
+    at: 'sites::rollback::Finder<''_>::rollback_method_call, line 240'
+    change: '`&&` becomes `||`'
+  - id: m2a50bd0a
+    at: 'sites::rollback::Finder<''_>::rollback_method_call, line 207'
+    change: '`let Some(after) = counterpart(INDEX_OF, name)` is always false'
+  - id: m646ad3ea
+    at: 'sites::rollback::Finder<''_>::rollback_method_call, line 204'
+    change: '`OMITTABLE.contains(&name)` is always true'
+  - id: ma4f34baa
+    at: 'sites::rollback::Finder<''_>::rollback_method_call, line 240'
+    change: '`name == "reverse"` is always true'
+  - id: mcd0f655b
+    at: 'sites::rollback::catches_all, line 472'
+    change: '`c == ''_''` is always false'
+  - id: m0f57c366
+    at: 'sites::rollback::grouped, line 437'
+    change: '`matches!(side, ast::Expr::BinExpr(_) | ast::Expr::RangeExpr(_))` is always false'
+  - id: m16d97153
+    at: 'sites::rollback::grouped, line 458'
+    change: 'returns `None` instead'
+  - id: m76dd6099
+    at: 'sites::rollback::grouped, line 437'
+    change: '`matches!(side, ast::Expr::BinExpr(_) | ast::Expr::RangeExpr(_))` is always true'
+  - id: m989ad486
+    at: 'sites::rollback::grouped, line 457'
+    change: '`nested` is always true'
+  - id: mcb96c516
+    at: 'sites::rollback::grouped, line 457'
+    change: '`nested` is always false'
+  - id: m19cb7db5
+    at: 'sites::stronger::Finder<''_>::comparisons, line 130'
+    change: '`is_size(a)` is always false'
+  - id: m6268ca4e
+    at: 'sites::stronger::Finder<''_>::comparisons, line 130'
+    change: '`||` becomes `&&`'
+  - id: madcc1bc9
+    at: 'sites::stronger::Finder<''_>::comparisons, line 130'
+    change: '`is_size(b)` is always false'
+  - id: m054fcf6a
+    at: 'sites::stronger::Finder<''_>::constant_value, line 413'
+    change: '`values.retain(|candidate| !(*candidate == value + 1 && is_type_max(value)));` is removed'
+  - id: m442d80a4
+    at: 'sites::stronger::Finder<''_>::constant_value, line 413'
+    change: '`+` becomes `-`'
+  - id: m472401db
+    at: 'sites::stronger::Finder<''_>::constant_value, line 406'
+    change: '`negated.is_some()` is always false'
+  - id: m602ccf45
+    at: 'sites::stronger::Finder<''_>::constant_value, line 414'
+    change: '`-` becomes `+`'
+  - id: m76b68f13
+    at: 'sites::stronger::Finder<''_>::constant_value, line 400'
+    change: '`self.returned.contains(&site.text_range())` is always false'
+  - id: m7ac3948a
+    at: 'sites::stronger::Finder<''_>::constant_value, line 413'
+    change: '`*candidate == value + 1` is always true'
+  - id: m8ba151b4
+    at: 'sites::stronger::Finder<''_>::constant_value, line 414'
+    change: '`values.retain(|candidate| !(*candidate == value - 1 && is_type_min(value)));` is removed'
+  - id: ma9a97130
+    at: 'sites::stronger::Finder<''_>::constant_value, line 414'
+    change: '`*candidate == value - 1` is always false'
+  - id: md0d2278e
+    at: 'sites::stronger::Finder<''_>::constant_value, line 410'
+    change: '`suffix.is_empty()` is always false'
+  - id: md35ae65f
+    at: 'sites::stronger::Finder<''_>::constant_value, line 413'
+    change: '`*candidate == value + 1` is always false'
+  - id: mdad19b50
+    at: 'sites::stronger::Finder<''_>::constant_value, line 407'
+    change: '`||` becomes `&&`'
+  - id: mef893af8
+    at: 'sites::stronger::Finder<''_>::constant_value, line 410'
+    change: '`suffix.is_empty()` is always true'
+  - id: mf7d0c05e
+    at: 'sites::stronger::Finder<''_>::constant_value, line 407'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m60984894
+    at: 'sites::stronger::Finder<''_>::defaults, line 530'
+    change: '`matches!(name, "unwrap_or" | "unwrap_or_default" | "unwrap_or_else")` is always true'
+  - id: m899e08af
+    at: 'sites::stronger::Finder<''_>::defaults, line 530'
+    change: '`matches!(name, "unwrap_or" | "unwrap_or_default" | "unwrap_or_else")` is always false'
+  - id: m592e9bc7
+    at: 'sites::stronger::Finder<''_>::mark_returns, line 684'
+    change: '`a != body` is always false'
+  - id: m6d96ce8c
+    at: 'sites::stronger::Finder<''_>::mark_returns, line 684'
+    change: '`a != body` is always true'
+  - id: m8706e312
+    at: 'sites::stronger::Finder<''_>::mark_returns, line 684'
+    change: '`any` becomes `all`'
+  - id: mc656e729
+    at: 'sites::stronger::Finder<''_>::mark_returns, line 691'
+    change: '`returned_leaves(&value, &mut self.returned);` is removed'
+  - id: me9f743f4
+    at: 'sites::stronger::Finder<''_>::mark_returns, line 685'
+    change: '`||` becomes `&&`'
+  - id: m5198f319
+    at: 'sites::stronger::Finder<''_>::overflow_methods, line 556'
+    change: '`self.swap_name(MATH, call.syntax(), name_range, name, &after, context);` is removed'
+  - id: mf66cb2e0
+    at: 'sites::stronger::Finder<''_>::overflow_methods, line 551'
+    change: '`let Some(operation) = name.strip_prefix(family)` is always false'
+  - id: m3f14cbaa
+    at: 'sites::stronger::Finder<''_>::parameters, line 641'
+    change: '`ty.starts_with("Option<")` is always false'
+  - id: m77747a06
+    at: 'sites::stronger::Finder<''_>::parameters, line 641'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m92fb55fa
+    at: 'sites::stronger::Finder<''_>::parameters, line 632'
+    change: '`let Some(list) = function.param_list()` is always false'
+  - id: md3abc1cb
+    at: 'sites::stronger::Finder<''_>::some_made_none, line 601'
+    change: '`let Some(ast::Expr::PathExpr(path)) = call.expr()` is always false'
+  - id: md93982ea
+    at: 'sites::stronger::Finder<''_>::some_made_none, line 604'
+    change: '`plain(path.syntax()) != "Some"` is always true'
+  - id: m30667247
+    at: 'sites::stronger::Finder<''_>::struct_fields, line 279'
+    change: '`list.dotdot_token().is_none()` is always false'
+  - id: ma15e29ed
+    at: 'sites::stronger::Finder<''_>::struct_fields, line 276'
+    change: '`let Some(list) = record.record_expr_field_list()` is always false'
+  - id: md54580ae
+    at: 'sites::stronger::Finder<''_>::struct_fields, line 279'
+    change: '`list.dotdot_token().is_none()` is always true'
+  - id: m3b998e5a
+    at: 'sites::stronger::Finder<''_>::unchecked, line 586'
+    change: '`self.replaced(operator, call.syntax(), name_range, before, after, context);` is removed'
+  - id: m904ff420
+    at: 'sites::stronger::given_as_a_value, line 796'
+    change: 'returns `false` instead'
+  - id: m35ae913a
+    at: 'sites::stronger::is_size, line 752'
+    change: '`any` becomes `all`'
+  - id: md97f4f95
+    at: 'sites::stronger::is_size, line 750'
+    change: 'returns `false` instead'
+  - id: mf7dd249a
+    at: 'sites::stronger::is_size, line 752'
+    change: '`ends_with` becomes `starts_with`'
+  - id: me04f0d17
+    at: 'sites::stronger::is_type_max, line 782'
+    change: '`-` becomes `+`'
+  - id: mf1bda5d9
+    at: 'sites::stronger::is_type_max, line 780'
+    change: 'returns `false` instead'
+  - id: mf963e18f
+    at: 'sites::stronger::is_type_max, line 782'
+    change: '`value == (1i128 << bits) - 1` is always false'
+  - id: m60211d75
+    at: 'sites::stronger::is_type_min, line 786'
+    change: 'returns `false` instead'
+  - id: ma7e187e9
+    at: 'sites::stronger::is_type_min, line 786'
+    change: '`any` becomes `all`'
+  - id: mec757db6
+    at: 'sites::stronger::is_type_min, line 786'
+    change: '`value == -(1i128 << bits)` is always false'
+  - id: m09456f1e
+    at: 'sites::stronger::orderable, line 762'
+    change: 'returns `true` instead'
+  - id: m1b067b08
+    at: 'sites::stronger::orderable, line 764'
+    change: '`&&` becomes `||`'
+  - id: m331542a5
+    at: 'sites::stronger::orderable, line 763'
+    change: '`||` becomes `&&`'
+  - id: ma516ab47
+    at: 'sites::stronger::orderable, line 764'
+    change: '`&&` becomes `||`'
+  - id: mc7bb856f
+    at: 'sites::stronger::orderable, line 764'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m6ff470fb
+    at: 'sites::stronger::returned_leaves, line 732'
+    change: '`out.insert(other.syntax().text_range());` is removed'
+  - id: md340c667
+    at: 'sites::threads::reads_names, line 86'
+    change: '`name.text() == "name"` is always true'
+  - id: m793f5f44
+    at: 'sites::threads::reason, line 57'
+    change: '`VALUES.contains(&operator)` is always true'
+  - id: m2fd8ce02
+    at: 'sites::threads::setting_of, line 108'
+    change: '`?` becomes `.unwrap()`'
+  - id: mc2cceb17
+    at: 'sites::twins::mark, line 20'
+    change: '`mutastic_core::twins::mark(mutants, DEFAULTS, STRONGER);` is removed'
+  - id: m020177ab
+    at: 'sites::unsigned::answers, line 42'
+    change: '`?` becomes `.unwrap()`'
+  - id: m38abeb32
+    at: 'sites::unsigned::answers, line 43'
+    change: '`?` becomes `.unwrap()`'
+  - id: me2a86f7c
+    at: 'sites::unsigned::answers, line 43'
+    change: '`?` becomes `.unwrap()`'
+  - id: mcf81e1f4
+    at: 'sites::wider_instead, line 2003'
+    change: '`.filter(|value| value != text && format!("{head}::default()") != text)` is left out'
+  - id: me1c4f5a5
+    at: 'sites::wider_instead, line 1998'
+    change: '`is_slice_ref(ty)` is always false'
+  - id: m9cd3ffb2
+    at: 'suggest::<Rust as mutastic_core::suggest::Numbers>::literal, line 29'
+    change: 'returns `None` instead'
+  - id: m9eaef97c
+    at: 'suggest::built, line 87'
+    change: '`?` becomes `.unwrap()`'
+  - id: m11ff3924
+    at: 'suggest::candidates, line 43'
+    change: 'returns `Vec::new()` instead'
+  - id: m0d21dc99
+    at: 'suggest::constant, line 578'
+    change: '`all` becomes `any`'
+  - id: m1cc1363f
+    at: 'suggest::constant, line 580'
+    change: '`||` becomes `&&`'
+  - id: m347a5d5b
+    at: 'suggest::constant, line 579'
+    change: '`&&` becomes `||`'
+  - id: m3d8b3976
+    at: 'suggest::constant, line 580'
+    change: '`is_constant` is always false'
+  - id: m45b6b8a1
+    at: 'suggest::constant, line 578'
+    change: '`||` becomes `&&`'
+  - id: m47655909
+    at: 'suggest::constant, line 574'
+    change: '`?` becomes `.unwrap()`'
+  - id: mb01a91fb
+    at: 'suggest::constant, line 578'
+    change: '`||` becomes `&&`'
+  - id: mb08154dd
+    at: 'suggest::constant, line 580'
+    change: '`is_constant` is always true'
+  - id: m14a5ef6a
+    at: 'suggest::constants, line 58'
+    change: 'returns `Vec::new()` instead'
+  - id: m12a1bb74
+    at: 'suggest::edge, line 63'
+    change: 'returns `None` instead'
+  - id: m6e29b1e6
+    at: 'suggest::free_name, line 634'
+    change: '`taken(&free)` is always true'
+  - id: md1a11f00
+    at: 'suggest::free_name, line 635'
+    change: '`free = format!("{name}_{count}");` is removed'
+  - id: m448d1970
+    at: 'suggest::joined, line 407'
+    change: 'returns `String::new()` instead'
+  - id: me03b37c7
+    at: 'suggest::joined, line 406'
+    change: '`scope.is_empty()` is always false'
+  - id: m347c7e74
+    at: 'suggest::named, line 511'
+    change: '`found.is_some()` is always true'
+  - id: m634a1f4e
+    at: 'suggest::named, line 509'
+    change: '`+` becomes `-`'
+  - id: m79479705
+    at: 'suggest::named, line 504'
+    change: '`+` becomes `-`'
+  - id: m188a2026
+    at: 'suggest::named_constants, line 177'
+    change: '`.filter(|word| word.starts_with(|c: char| c.is_ascii_uppercase()))` is left out'
+  - id: m64a9d43f
+    at: 'suggest::named_constants, line 176'
+    change: '`c == ''_''` is always true'
+  - id: m7f598d56
+    at: 'suggest::named_constants, line 177'
+    change: '`starts_with` becomes `ends_with`'
+  - id: md0466121
+    at: 'suggest::named_constants, line 176'
+    change: '`c == ''_''` is always false'
+  - id: mfc39baf6
+    at: 'suggest::named_constants, line 176'
+    change: 'returns `Vec::new()` instead'
+  - id: m5e207cd8
+    at: 'suggest::prefix, line 338'
+    change: '`tests.glob` is always true'
+  - id: m3e9805fe
+    at: 'suggest::run, line 214'
+    change: '`let _ = std::fs::remove_file(output);` is removed'
+  - id: me3c1a537
+    at: 'suggest::run, line 223'
+    change: 'returns `false` instead'
+  - id: mff9048b6
+    at: 'suggest::starting_call, line 363'
+    change: 'returns `String::new()` instead'
+  - id: mea2f6e45
+    at: 'suggest::starting_point, line 357'
+    change: 'returns `String::new()` instead'
+  - id: m09c4b41e
+    at: 'suggest::test, line 267'
+    change: '`let Some(named) = named` is always false'
+  - id: m07d8c1f9
+    at: 'suggest::where_it_sits, line 432'
+    change: '`<=` becomes `<`'
+  - id: m1992ae25
+    at: 'suggest::where_it_sits, line 436'
+    change: '`&edge.parameter == parameter` is always true'
+  - id: m228af161
+    at: 'suggest::where_it_sits, line 428'
+    change: '`>` becomes `>=`'
+  - id: m4c8945c5
+    at: 'suggest::where_it_sits, line 436'
+    change: '`&edge.parameter == parameter` is always false'
+  - id: m54d3aea8
+    at: 'suggest::where_it_sits, line 428'
+    change: '`taken > 0` is always false'
+  - id: m65247c28
+    at: 'suggest::where_it_sits, line 443'
+    change: 'returns `None` instead'
+  - id: mab91fdf0
+    at: 'suggest::where_it_sits, line 424'
+    change: '`min` becomes `max`'
+  - id: md85c380b
+    at: 'suggest::where_it_sits, line 437'
+    change: '`-` becomes `+`'
+  - id: m7e37d03c
+    at: 'testrun::<RunTemp as Drop>::drop, line 383'
+    change: '`let _ = std::fs::remove_dir_all(&self.0);` is removed'
+  - id: m75d1940a
+    at: 'testrun::<Rust as TestRunner>::list, line 32'
+    change: 'returns `Ok(Vec::new())` instead'
+  - id: mabfce71a
+    at: 'testrun::RunTemp::create, line 365'
+    change: '`let _ = std::fs::remove_dir_all(&dir);` is removed'
+  - id: m5edb2be9
+    at: 'testrun::RunTemp::set_on, line 375'
+    change: '`cfg!(windows)` is always true'
+  - id: m0b23d136
+    at: 'testrun::Running<''a>::follow, line 542'
+    change: '`end < self.read` is always false'
+  - id: m52cd0c9c
+    at: 'testrun::Running<''a>::follow, line 549'
+    change: '`line.starts_with("running ")` is always true'
+  - id: m6279208b
+    at: 'testrun::Running<''a>::follow, line 546'
+    change: '`+` becomes `-`'
+  - id: mbe7e4621
+    at: 'testrun::Running<''a>::follow, line 555'
+    change: '`self.since.len() < order.len()` is always true'
+  - id: md96a6024
+    at: 'testrun::Running<''a>::follow, line 539'
+    change: '`byte == b''\n''` is always true'
+  - id: me0666071
+    at: 'testrun::Running<''a>::follow, line 549'
+    change: '`self.since.is_empty()` is always true'
+  - id: m11ddab42
+    at: 'testrun::Running<''a>::new, line 482'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m2a71f16f
+    at: 'testrun::Running<''a>::new, line 479'
+    change: '`threads <= 1` is always false'
+  - id: m490cc840
+    at: 'testrun::Running<''a>::new, line 482'
+    change: '`.filter(|name| !name.starts_with("--"))` is left out'
+  - id: m9cd4a351
+    at: 'testrun::Running<''a>::new, line 479'
+    change: '`||` becomes `&&`'
+  - id: mf8c9ec07
+    at: 'testrun::Running<''a>::new, line 490'
+    change: '`tests.dedup();` is removed'
+  - id: m6c67aa9e
+    at: 'testrun::Running<''a>::over, line 514'
+    change: '`&&` becomes `||`'
+  - id: m78e57d59
+    at: 'testrun::Running<''a>::over, line 514'
+    change: '`>=` becomes `>`'
+  - id: ma168d72e
+    at: 'testrun::Running<''a>::over, line 507'
+    change: '`self.each.is_empty()` is always false'
+  - id: me375f09b
+    at: 'testrun::Running<''a>::over, line 508'
+    change: 'returns `true` instead'
+  - id: mee340c29
+    at: 'testrun::Running<''a>::over, line 514'
+    change: '`started.elapsed() >= self.floor` is always true'
+  - id: mf15109ba
+    at: 'testrun::Running<''a>::over, line 511'
+    change: '`self.order.is_some()` is always true'
+  - id: m8811c9f6
+    at: 'testrun::descendants, line 441'
+    change: '`ppid == parent` is always true'
+  - id: m29e0a06e
+    at: 'testrun::exited, line 332'
+    change: '`stdout.lines().any(|line| line.starts_with("test result:"))` is always false'
+  - id: m42a4e918
+    at: 'testrun::exited, line 332'
+    change: '`any` becomes `all`'
+  - id: m5262f7f5
+    at: 'testrun::exited, line 332'
+    change: '`||` becomes `&&`'
+  - id: m86862813
+    at: 'testrun::exited, line 332'
+    change: '`signal_of(status).is_some()` is always true'
+  - id: maeb32141
+    at: 'testrun::exited, line 332'
+    change: '`signal_of(status).is_some()` is always false'
+  - id: mc1e4db2f
+    at: 'testrun::exited, line 332'
+    change: '`stdout.lines().any(|line| line.starts_with("test result:"))` is always true'
+  - id: m66be7d0b
+    at: 'testrun::is_probe, line 144'
+    change: 'returns `false` instead'
+  - id: m53e62a45
+    at: 'testrun::kill_tree, line 395'
+    change: '`let _ = Command::new("kill") .arg("-KILL") .args(descendants.iter().map(u32::to_string)) .stderr(Stdio::null()) .status();` is removed'
+  - id: m7a32476f
+    at: 'testrun::kill_tree, line 393'
+    change: '`let _ = child.kill();` is removed'
+  - id: mfbadf440
+    at: 'testrun::kill_tree, line 394'
+    change: '`descendants.is_empty()` is always true'
+  - id: m38b0c225
+    at: 'testrun::list, line 77'
+    change: '`?` becomes `.unwrap()`'
+  - id: m6a13a711
+    at: 'testrun::list, line 79'
+    change: '`is_probe(&name)` is always true'
+  - id: m82ba2f76
+    at: 'testrun::list, line 78'
+    change: '`?` becomes `.unwrap()`'
+  - id: m883fbaa7
+    at: 'testrun::list, line 79'
+    change: '`ignored.contains(&name)` is always false'
+  - id: mc643f7d1
+    at: 'testrun::list, line 89'
+    change: 'returns `Ok(Vec::new())` instead'
+  - id: mf67c613d
+    at: 'testrun::list, line 79'
+    change: '`is_probe(&name)` is always false'
+  - id: mfc7c3440
+    at: 'testrun::list, line 79'
+    change: '`||` becomes `&&`'
+  - id: m81290b5d
+    at: 'testrun::listed, line 118'
+    change: '`crate::instrumented::leave_out(&mut command);` is removed'
+  - id: mc6a1f264
+    at: 'testrun::names_of, line 101'
+    change: '`is_probe(&name)` is always false'
+  - id: md89d4eac
+    at: 'testrun::names_of, line 100'
+    change: '`?` becomes `.unwrap()`'
+  - id: mdb1f86d1
+    at: 'testrun::names_of, line 105'
+    change: '`ignored.contains(&name)` is always true'
+  - id: m15865b92
+    at: 'testrun::probes, line 163'
+    change: '`let Some(name) = line.strip_suffix(": test").filter(|name| is_probe(name))` is always false'
+  - id: m1d1b788b
+    at: 'testrun::probes, line 168'
+    change: 'returns `std::collections::BTreeMap::new()` instead'
+  - id: m88bf4c8b
+    at: 'testrun::probes, line 163'
+    change: '`strip_suffix` becomes `strip_prefix`'
+  - id: mb0d71134
+    at: 'testrun::probes, line 154'
+    change: '`crate::instrumented::leave_out(&mut command);` is removed'
+  - id: mfd9b0d94
+    at: 'testrun::probes, line 164'
+    change: '`found.entry(name.to_string()).or_insert(index);` is removed'
+  - id: m70c9c169
+    at: 'testrun::read_shared, line 612'
+    change: '`read == 0` is always false'
+  - id: m06361b03
+    at: 'testrun::run_watched, line 296'
+    change: '`status.success()` is always false'
+  - id: m1cc4744c
+    at: 'testrun::run_watched, line 254'
+    change: '`>` becomes `>=`'
+  - id: m1ec95a48
+    at: 'testrun::run_watched, line 298'
+    change: '`failed.is_some()` is always true'
+  - id: m4bdb66e1
+    at: 'testrun::run_watched, line 296'
+    change: '`status.success()` is always true'
+  - id: m634a7179
+    at: 'testrun::run_watched, line 255'
+    change: '`kill_tree(&mut child);` is removed'
+  - id: m64a1819c
+    at: 'testrun::run_watched, line 271'
+    change: '`drop(temp);` is removed'
+  - id: m6cf265bf
+    at: 'testrun::run_watched, line 254'
+    change: '`started.elapsed() > timeout` is always false'
+  - id: m7ed561c8
+    at: 'testrun::run_watched, line 290'
+    change: '`strip_suffix` becomes `strip_prefix`'
+  - id: m84c8d9f9
+    at: 'testrun::run_watched, line 261'
+    change: '`pause = (pause * 2).min(Duration::from_millis(5));` is removed'
+  - id: m9a85504d
+    at: 'testrun::run_watched, line 261'
+    change: '`*` becomes `/`'
+  - id: mc4f5e032
+    at: 'testrun::run_watched, line 231'
+    change: '`temp.set_on(&mut command);` is removed'
+  - id: mcfdc9d73
+    at: 'testrun::run_watched, line 298'
+    change: '`failed.is_some()` is always false'
+  - id: me5223acb
+    at: 'testrun::run_watched, line 261'
+    change: '`min` becomes `max`'
+  - id: m95ee7d1c
+    at: 'testrun::shown, line 134'
+    change: '`binary.kind == "lib"` is always true'
+  - id: mb26ec00a
+    at: 'testrun::shown, line 135'
+    change: 'returns `String::new()` instead'
+  - id: md2e72f54
+    at: 'testrun::shown, line 134'
+    change: '`binary.kind == "lib"` is always false'
+  - id: mff4b18f6
+    at: 'testrun::shown, line 137'
+    change: 'returns `String::new()` instead'
+  - id: m442fa58e
+    at: 'testrun::signal_of, line 635'
+    change: 'returns `None` instead'
+  - id: ma54219f8
+    at: 'testrun::switched, line 69'
+    change: 'returns `Vec::new()` instead'
+  - id: m158046bf
+    at: 'testrun::test_process, line 192'
+    change: '`crate::instrumented::leave_out(&mut command);` is removed'
+  - id: ma9d7b1cc
+    at: 'testrun::test_process, line 211'
+    change: '`command.envs(crate::properties::seeds());` is removed'
+  - id: m1f7767e5
+    at: 'words::<Rust as Idioms>::advise, line 33'
+    change: '`let Some(rule) = crate::callrules::find(mutant.operator)` is always false'
+  - id: m2893c81e
+    at: 'words::<Rust as Idioms>::advise, line 47'
+    change: '`starts_a_thread(statement)` is always true'
+  - id: m3adbf2bd
+    at: 'words::<Rust as Idioms>::advise, line 38'
+    change: '`before == "?"` is always false'
+  - id: m4356b4cc
+    at: 'words::<Rust as Idioms>::advise, line 37'
+    change: 'returns `None` instead'
+  - id: m75e328c6
+    at: 'words::<Rust as Idioms>::advise, line 73'
+    change: '`name == "drop"` is always false'
+  - id: ma118cf6a
+    at: 'words::<Rust as Idioms>::advise, line 56'
+    change: '`name == "drop"` is always false'
+  - id: ma8702d45
+    at: 'words::<Rust as Idioms>::advise, line 38'
+    change: '`before == "?"` is always true'
+  - id: mabd7017a
+    at: 'words::<Rust as Idioms>::advise, line 56'
+    change: '`name == "drop"` is always true'
+  - id: m850359aa
+    at: 'words::<Rust as Idioms>::near_unsafe, line 85'
+    change: 'returns `String::new()` instead'
+  - id: m0d8e5162
+    at: 'words::released, line 143'
+    change: '`flat.contains("remove_file(")` is always true'
+  - id: m34768873
+    at: 'words::released, line 143'
+    change: '`flat.contains("remove_file(")` is always false'
+  - id: md488c1d9
+    at: 'words::released, line 135'
+    change: '`strip_prefix` becomes `strip_suffix`'
+  - id: m30b0ce8c
+    at: 'workspace::<Project as CargoProject>::cargo_command, line 98'
+    change: 'returns `String::new()` instead'
+  - id: m3ef97070
+    at: 'workspace::<Project as CargoProject>::cargo_command, line 72'
+    change: '`self.given == "."` is always false'
+  - id: m68fc8d0a
+    at: 'workspace::<Project as CargoProject>::cargo_command, line 76'
+    change: '`path.contains(['' '', ''\'''', ''"''])` is always false'
+  - id: m8ae9a26c
+    at: 'workspace::<Project as CargoProject>::cargo_command, line 88'
+    change: '`name_is_ambiguous(self)` is always false'
+  - id: ma0a33d7a
+    at: 'workspace::<Project as CargoProject>::cargo_command, line 72'
+    change: '`self.given == "."` is always true'
+  - id: me05db6fc
+    at: 'workspace::<Project as CargoProject>::cargo_command, line 83'
+    change: '`after.is_empty()` is always true'
+  - id: meb49cccb
+    at: 'workspace::<Project as CargoProject>::cargo_command, line 88'
+    change: '`name_is_ambiguous(self)` is always true'
+  - id: mfea39a5c
+    at: 'workspace::<Project as CargoProject>::cargo_command, line 76'
+    change: '`path.contains(['' '', ''\'''', ''"''])` is always true'
+  - id: m225691bd
+    at: 'workspace::<Project as CargoProject>::cfg_record, line 40'
+    change: 'returns `PathBuf::new()` instead'
+  - id: m403e0998
+    at: 'workspace::<Project as CargoProject>::spec_at, line 55'
+    change: '`self.package_dir.as_os_str().is_empty()` is always true'
+  - id: mcb3468b5
+    at: 'workspace::<Project as CargoProject>::spec_at, line 55'
+    change: '`self.package_dir.as_os_str().is_empty()` is always false'
+  - id: m01c27711
+    at: 'workspace::Metadata::enclosing, line 202'
+    change: 'returns `None` instead'
+  - id: m43306e4d
+    at: 'workspace::Metadata::enclosing, line 206'
+    change: '`max_by_key` becomes `min_by_key`'
+  - id: ma8cb10a0
+    at: 'workspace::Metadata::enclosing, line 205'
+    change: '`starts_with` becomes `ends_with`'
+  - id: mda255253
+    at: 'workspace::Metadata::enclosing, line 205'
+    change: '`.filter(|dir| here.starts_with(dir))` is left out'
+  - id: m7dd9d6a0
+    at: 'workspace::Metadata::members, line 196'
+    change: 'returns `Vec::new()` instead'
+  - id: mb9b57caf
+    at: 'workspace::Metadata::members, line 195'
+    change: '`members.sort_by(|a, b| a.1.cmp(&b.1));` is removed'
+  - id: m65d8d307
+    at: 'workspace::Metadata::package, line 216'
+    change: '`&&` becomes `||`'
+  - id: m97c5d7c7
+    at: 'workspace::Metadata::package, line 216'
+    change: '`std::fs::canonicalize(dir).ok() == enclosing` is always false'
+  - id: md5e87b62
+    at: 'workspace::Metadata::package, line 216'
+    change: '`std::fs::canonicalize(dir).ok() == enclosing` is always true'
+  - id: m27401d88
+    at: 'workspace::Metadata::read, line 166'
+    change: '`output.status.success()` is always true'
+  - id: m3e6cf5ac
+    at: 'workspace::Metadata::read, line 165'
+    change: '`?` becomes `.unwrap()`'
+  - id: m827af98c
+    at: 'workspace::Metadata::read, line 174'
+    change: '`?` becomes `.unwrap()`'
+  - id: m29afdd9f
+    at: 'workspace::copy_tree, line 443'
+    change: '`source == project.target` is always false'
+  - id: m2e06443c
+    at: 'workspace::copy_tree, line 443'
+    change: '`name == ".git"` is always false'
+  - id: m4c871aad
+    at: 'workspace::copy_tree, line 449'
+    change: '`kind.is_file()` is always true'
+  - id: m65fc1448
+    at: 'workspace::copy_tree, line 456'
+    change: '`std::fs::read(&destination).ok().as_deref() != Some(&bytes[..])` is always true'
+  - id: m77af689a
+    at: 'workspace::copy_tree, line 443'
+    change: '`saved_cases` is always false'
+  - id: m793921b1
+    at: 'workspace::copy_tree, line 443'
+    change: '`||` becomes `&&`'
+  - id: m92f339d8
+    at: 'workspace::copy_tree, line 448'
+    change: '`?` becomes `.unwrap()`'
+  - id: m9fd31751
+    at: 'workspace::copy_tree, line 443'
+    change: '`top_target` is always false'
+  - id: ma06ccd55
+    at: 'workspace::copy_tree, line 435'
+    change: '`name == "target"` is always false'
+  - id: mcb3f4b56
+    at: 'workspace::copy_tree, line 430'
+    change: '`?` becomes `.unwrap()`'
+  - id: mcb84919a
+    at: 'workspace::copy_tree, line 443'
+    change: '`||` becomes `&&`'
+  - id: me10fcd3a
+    at: 'workspace::copy_tree, line 429'
+    change: '`?` becomes `.unwrap()`'
+  - id: me3defe09
+    at: 'workspace::copy_tree, line 446'
+    change: '`?` becomes `.unwrap()`'
+  - id: mf3ccf944
+    at: 'workspace::copy_tree, line 453'
+    change: '`?` becomes `.unwrap()`'
+  - id: mf64eca62
+    at: 'workspace::copy_tree, line 457'
+    change: '`?` becomes `.unwrap()`'
+  - id: mfd71279c
+    at: 'workspace::copy_tree, line 438'
+    change: '`name == PROPTEST_SAVED` is always false'
+  - id: m67ce10ae
+    at: 'workspace::file_url, line 128'
+    change: '`..` becomes `..=`'
+  - id: m6d3b5d82
+    at: 'workspace::name_is_ambiguous, line 110'
+    change: '`l.trim() == line` is always true'
+  - id: m7de94720
+    at: 'workspace::name_is_ambiguous, line 109'
+    change: 'returns `false` instead'
+  - id: ma96d9582
+    at: 'workspace::name_is_ambiguous, line 110'
+    change: '`l.trim() == line` is always false'
+  - id: mff2cc3b5
+    at: 'workspace::name_is_ambiguous, line 109'
+    change: 'returns `true` instead'
+  - id: m01b0204c
+    at: 'workspace::read, line 303'
+    change: '`||` becomes `&&`'
+  - id: m16ea08a4
+    at: 'workspace::read, line 303'
+    change: '`is_lib` is always true'
+  - id: m3fa5ab6d
+    at: 'workspace::read, line 300'
+    change: '`kinds.contains(&"bin")` is always true'
+  - id: m47bf2dda
+    at: 'workspace::read, line 303'
+    change: '`is_lib` is always false'
+  - id: m59439c25
+    at: 'workspace::read, line 300'
+    change: '`kinds.contains(&"bin")` is always false'
+  - id: m5ebf4bdf
+    at: 'workspace::read, line 294'
+    change: '`any` becomes `all`'
+  - id: m63e6dba5
+    at: 'workspace::read, line 300'
+    change: '`is_lib` is always true'
+  - id: m6af8cf27
+    at: 'workspace::read, line 267'
+    change: '`?` becomes `.unwrap()`'
+  - id: m9bac765b
+    at: 'workspace::read, line 288'
+    change: '`kinds.contains(&"proc-macro")` is always false'
+  - id: m9d7c844f
+    at: 'workspace::read, line 259'
+    change: '`Path::new(dir).is_dir()` is always true'
+  - id: ma4bdce47
+    at: 'workspace::read, line 264'
+    change: '`?` becomes `.unwrap()`'
+  - id: mb6b6fe09
+    at: 'workspace::read, line 262'
+    change: '`?` becomes `.unwrap()`'
+  - id: mc15beb55
+    at: 'workspace::read, line 294'
+    change: '`ends_with` becomes `starts_with`'
+  - id: md16b8e56
+    at: 'workspace::read, line 295'
+    change: '`targets.push(Target { name: target["name"].as_str().unwrap_or_default().to_string(), lib: is_lib, root: relative(Path::new(target["src_path"].as_str().unwrap_or_default())), });` is removed'
+  - id: m12553fe3
+    at: 'workspace::remove_stale, line 469'
+    change: '`?` becomes `.unwrap()`'
+  - id: m24a95f28
+    at: 'workspace::remove_stale, line 472'
+    change: '`entry.file_name() == PROPTEST_SAVED` is always false'
+  - id: m5dbc0563
+    at: 'workspace::remove_stale, line 477'
+    change: '`?` becomes `.unwrap()`'
+  - id: m67e71448
+    at: 'workspace::remove_stale, line 474'
+    change: '`?` becomes `.unwrap()`'
+  - id: m6f5047f8
+    at: 'workspace::remove_stale, line 475'
+    change: '`?` becomes `.unwrap()`'
+  - id: mc05f75d3
+    at: 'workspace::remove_stale, line 470'
+    change: '`?` becomes `.unwrap()`'
+  - id: m7b9ba0c9
+    at: 'workspace::stand_alone, line 404'
+    change: '`.filter(|(_, text)| has(text, "[workspace]"))` is left out'
+  - id: mac28bc52
+    at: 'workspace::stand_alone, line 395'
+    change: '`manifest.ends_with("Cargo.toml")` is always true'
+  - id: m1f54312f
+    at: 'workspace::sync, line 356'
+    change: '`mutastic_core::work_lock::hold(&project.mutastic_dir(), "package")?;` is removed'
+  - id: m33872557
+    at: 'workspace::sync, line 367'
+    change: '`?` becomes `.unwrap()`'
+  - id: m4fc173bd
+    at: 'workspace::sync, line 372'
+    change: '`text.lines().any(|line| line.trim() == "[workspace]")` is always true'
+  - id: mdeb8850a
+    at: 'workspace::sync, line 356'
+    change: '`?` becomes `.unwrap()`'
+  - id: mef261a44
+    at: 'workspace::sync, line 372'
+    change: '`line.trim() == "[workspace]"` is always true'
+  - id: mf9928578
+    at: 'wrapper::active, line 15'
+    change: 'returns `false` instead'

@@ -148,148 +148,196 @@ baseline:
     at: 'at::parse, line 83'
     change: '`given.trim().is_empty()` is always true'
   - id: m01fb6006
-    at: 'baseline::FailOnNew::below_floor, line 248'
+    at: 'baseline::FailOnNew::below_floor, line 351'
     change: 'returns `false` instead'
   - id: m032baee3
-    at: 'baseline::FailOnNew::below_floor, line 249'
+    at: 'baseline::FailOnNew::below_floor, line 352'
     change: '`<` becomes `<=`'
   - id: m54443b85
-    at: 'baseline::FailOnNew::below_floor, line 248'
+    at: 'baseline::FailOnNew::below_floor, line 351'
     change: 'returns `true` instead'
   - id: m76930741
-    at: 'baseline::FailOnNew::below_floor, line 249'
+    at: 'baseline::FailOnNew::below_floor, line 352'
     change: '`score < f64::from(floor)` is always false'
   - id: m9b00a636
-    at: 'baseline::FailOnNew::below_floor, line 249'
+    at: 'baseline::FailOnNew::below_floor, line 352'
     change: '`score < f64::from(floor)` is always true'
   - id: m52628796
-    at: 'baseline::FailOnNew::failed, line 235'
+    at: 'baseline::FailOnNew::failed, line 338'
     change: '`failed.push(format!( "score {} below the threshold of {}", report .score() .map_or("none".to_string(), |score| format!("{score:.1}%")), self.floor.map_or(String::new(), |floor| floor.to_string()) ));` is removed'
   - id: m5a2435c3
-    at: 'baseline::FailOnNew::failed, line 234'
+    at: 'baseline::FailOnNew::failed, line 337'
     change: '`self.below_floor(report)` is always true'
   - id: m7fbadecd
-    at: 'baseline::FailOnNew::failed, line 243'
+    at: 'baseline::FailOnNew::failed, line 346'
     change: 'returns `String::new()` instead'
   - id: m88eae9cd
-    at: 'baseline::FailOnNew::failed, line 228'
+    at: 'baseline::FailOnNew::failed, line 331'
     change: '`failed.push(format!( "{}: {}", self.new_misses_counted(added.len(), known), added.join(", ") ));` is removed'
   - id: mb435a9da
-    at: 'baseline::FailOnNew::failed, line 234'
+    at: 'baseline::FailOnNew::failed, line 337'
     change: '`self.below_floor(report)` is always false'
   - id: mcf704992
-    at: 'baseline::FailOnNew::failed, line 227'
+    at: 'baseline::FailOnNew::failed, line 330'
     change: '`added.is_empty()` is always false'
   - id: md800f65e
-    at: 'baseline::FailOnNew::failed, line 227'
+    at: 'baseline::FailOnNew::failed, line 330'
     change: '`added.is_empty()` is always true'
   - id: m72ef5a18
-    at: 'baseline::FailOnNew::in_baseline, line 196'
+    at: 'baseline::FailOnNew::in_baseline, line 297'
     change: 'returns `0` instead'
   - id: md0e7faff
-    at: 'baseline::FailOnNew::in_baseline, line 199'
+    at: 'baseline::FailOnNew::in_baseline, line 300'
     change: '`.filter(|result| uncaught(result))` is left out'
   - id: me4529615
-    at: 'baseline::FailOnNew::in_baseline, line 200'
+    at: 'baseline::FailOnNew::in_baseline, line 301'
     change: '`.filter(|result| { self.baseline .contains(&report.found.mutants[result.mutant].id) })` is left out'
-  - id: m975ab1d5
-    at: 'baseline::FailOnNew::new_misses, line 190'
-    change: '`.filter(|id| !self.baseline.contains(id))` is left out'
-  - id: mb56b7fd5
-    at: 'baseline::FailOnNew::new_misses, line 188'
-    change: '`.filter(|result| uncaught(result))` is left out'
-  - id: md489f389
-    at: 'baseline::FailOnNew::new_misses, line 185'
+  - id: m6f61f144
+    at: 'baseline::FailOnNew::known, line 292'
+    change: 'returns `BTreeSet::new()` instead'
+  - id: m7bc87f77
+    at: 'baseline::FailOnNew::new_misses, line 254'
     change: 'returns `Vec::new()` instead'
+  - id: maac215f7
+    at: 'baseline::FailOnNew::new_misses, line 259'
+    change: '`&&` becomes `||`'
+  - id: mbed09bed
+    at: 'baseline::FailOnNew::new_misses, line 257'
+    change: '`.filter(|result| uncaught(result))` is left out'
+  - id: mee8147af
+    at: 'baseline::FailOnNew::new_misses, line 259'
+    change: '`.filter(|id| !self.baseline.contains(id) && !self.timeouts.contains(id))` is left out'
   - id: m4d3b701d
-    at: 'baseline::FailOnNew::passes, line 262'
+    at: 'baseline::FailOnNew::passes, line 365'
     change: 'returns `false` instead'
   - id: m627f405b
-    at: 'baseline::FailOnNew::passes, line 262'
+    at: 'baseline::FailOnNew::passes, line 365'
     change: '`&&` becomes `||`'
   - id: mfc2d8b28
-    at: 'baseline::FailOnNew::passes, line 262'
+    at: 'baseline::FailOnNew::passes, line 365'
     change: 'returns `true` instead'
+  - id: m1c7a7de5
+    at: 'baseline::FailOnNew::timeouts_missed, line 271'
+    change: '`.filter(|id| self.timeouts.contains(id))` is left out'
+  - id: m24cde6eb
+    at: 'baseline::FailOnNew::timeouts_missed, line 266'
+    change: 'returns `Vec::new()` instead'
+  - id: mccb5eda1
+    at: 'baseline::FailOnNew::timeouts_missed, line 269'
+    change: '`.filter(|result| uncaught(result))` is left out'
+  - id: m1ca674e2
+    at: 'baseline::FailOnNew::timeouts_said, line 279'
+    change: '`missed.is_empty()` is always true'
+  - id: ma200c61b
+    at: 'baseline::FailOnNew::timeouts_said, line 282'
+    change: 'returns `String::new()` instead'
+  - id: mf6eb8feb
+    at: 'baseline::FailOnNew::timeouts_said, line 279'
+    change: '`missed.is_empty()` is always false'
   - id: m0a235cd5
-    at: 'baseline::FailOnNew::verdict, line 212'
+    at: 'baseline::FailOnNew::verdict, line 315'
     change: '`added.is_empty()` is always true'
   - id: m466303c0
-    at: 'baseline::FailOnNew::verdict, line 212'
+    at: 'baseline::FailOnNew::verdict, line 315'
     change: '`added.is_empty()` is always false'
   - id: m7022644d
-    at: 'baseline::FailOnNew::verdict, line 212'
+    at: 'baseline::FailOnNew::verdict, line 315'
     change: '`self.below_floor(report)` is always false'
-  - id: m78a87cd9
-    at: 'baseline::FailOnNew::verdict, line 213'
-    change: 'returns `String::new()` instead'
-  - id: m89a27b7f
-    at: 'baseline::FailOnNew::verdict, line 215'
+  - id: m96badf95
+    at: 'baseline::FailOnNew::verdict, line 318'
     change: 'returns `String::new()` instead'
   - id: mde70c46d
-    at: 'baseline::FailOnNew::verdict, line 212'
+    at: 'baseline::FailOnNew::verdict, line 315'
     change: '`&&` becomes `||`'
   - id: me4066144
-    at: 'baseline::FailOnNew::verdict, line 212'
+    at: 'baseline::FailOnNew::verdict, line 315'
     change: '`self.below_floor(report)` is always true'
+  - id: mfddbecd5
+    at: 'baseline::FailOnNew::verdict, line 316'
+    change: 'returns `String::new()` instead'
   - id: m656a2f1e
-    at: 'baseline::caught_now, line 163'
+    at: 'baseline::caught_now, line 229'
     change: 'returns `BTreeSet::new()` instead'
-  - id: m16a67139
-    at: 'baseline::entries, line 290'
+  - id: m1bb32168
+    at: 'baseline::entries, line 371'
     change: 'returns `Vec::new()` instead'
-  - id: mb0004520
-    at: 'baseline::entries, line 271'
-    change: '`.filter(|result| uncaught(result))` is left out'
-  - id: md38c9dc6
-    at: 'baseline::entries, line 289'
+  - id: m14256f74
+    at: 'baseline::entries_of, line 386'
+    change: '`.filter(|result| holds(result))` is left out'
+  - id: mc70706b1
+    at: 'baseline::entries_of, line 405'
+    change: 'returns `Vec::new()` instead'
+  - id: md7726c49
+    at: 'baseline::entries_of, line 404'
     change: '`entries.sort_by(|(a, first), (b, second)| (a, &first.id).cmp(&(b, &second.id)));` is removed'
   - id: m897008ce
-    at: 'baseline::exists, line 89'
+    at: 'baseline::exists, line 135'
     change: 'returns `true` instead'
   - id: m9af99906
-    at: 'baseline::exists, line 89'
+    at: 'baseline::exists, line 135'
     change: 'returns `false` instead'
   - id: m00ac3bd3
-    at: 'baseline::id_on, line 51'
+    at: 'baseline::id_on, line 57'
     change: '`hex.len() == 8` is always true'
   - id: m40e774f4
-    at: 'baseline::id_on, line 54'
+    at: 'baseline::id_on, line 60'
     change: '`all` becomes `any`'
   - id: macf39100
-    at: 'baseline::id_on, line 52'
+    at: 'baseline::id_on, line 58'
     change: '`&&` becomes `||`'
   - id: mff68543a
-    at: 'baseline::ids_at, line 73'
+    at: 'baseline::ids_at, line 119'
     change: 'returns `BTreeSet::new()` instead'
+  - id: m08b9ef34
+    at: 'baseline::lists_in, line 84'
+    change: '`&&` becomes `||`'
+  - id: m0ebfd098
+    at: 'baseline::lists_in, line 85'
+    change: '`trim_end` becomes `trim_start`'
+  - id: m6dbc7b06
+    at: 'baseline::lists_in, line 84'
+    change: '`line.trim_end().ends_with('':'')` is always true'
+  - id: m6e7742cd
+    at: 'baseline::lists_in, line 84'
+    change: '`trim_end` becomes `trim_start`'
+  - id: mc316a4ac
+    at: 'baseline::lists_in, line 84'
+    change: '`starts_with` becomes `ends_with`'
+  - id: mc6ad7dd1
+    at: 'baseline::lists_in, line 84'
+    change: '`line.starts_with(['' '', ''#''])` is always false'
   - id: mc5ec4df5
-    at: 'baseline::operators, line 81'
+    at: 'baseline::operators, line 127'
     change: '`?` becomes `.unwrap()`'
-  - id: m2663970e
-    at: 'baseline::prune, line 118'
-    change: '`line.starts_with("    ")` is always true'
-  - id: m2851aae2
-    at: 'baseline::prune, line 119'
-    change: '`dropping = false;` is removed'
   - id: m8b4b9917
-    at: 'baseline::prune, line 125'
+    at: 'baseline::prune, line 185'
     change: '`?` becomes `.unwrap()`'
   - id: m9c08ab68
-    at: 'baseline::prune, line 110'
+    at: 'baseline::prune, line 170'
     change: '`?` becomes `.unwrap()`'
+  - id: m76a03531
+    at: 'baseline::timed_out, line 210'
+    change: 'returns `false` instead'
+  - id: mafe226dc
+    at: 'baseline::timed_out, line 210'
+    change: 'returns `true` instead'
+  - id: m6edbd260
+    at: 'baseline::timeout_entries, line 376'
+    change: 'returns `Vec::new()` instead'
   - id: m595ef1a7
-    at: 'baseline::uncaught, line 144'
+    at: 'baseline::uncaught, line 204'
     change: 'returns `true` instead'
   - id: m9488ae2b
-    at: 'baseline::uncaught, line 144'
+    at: 'baseline::uncaught, line 204'
     change: 'returns `false` instead'
   - id: md8ad818c
-    at: 'baseline::uncaught_ids, line 152'
+    at: 'baseline::uncaught_ids, line 218'
     change: '`.filter(|result| uncaught(result))` is left out'
   - id: mfcc258cd
-    at: 'baseline::uncaught_ids, line 149'
+    at: 'baseline::uncaught_ids, line 215'
     change: 'returns `BTreeSet::new()` instead'
   - id: madb86c61
-    at: 'baseline::write_lines, line 136'
+    at: 'baseline::write_lines, line 196'
     change: '`?` becomes `.unwrap()`'
   - id: m39ecb3dd
     at: 'cli::agent_format, line 334'
@@ -1036,445 +1084,445 @@ baseline:
     at: 'cli::whole, line 600'
     change: '`..=` becomes `..`'
   - id: m0928409a
-    at: 'command::accept, line 1248'
+    at: 'command::accept, line 1252'
     change: '`entry.id == id` is always true'
   - id: m10d22f32
-    at: 'command::accept, line 1247'
+    at: 'command::accept, line 1251'
     change: '`?` becomes `.unwrap()`'
   - id: m2ebbf979
-    at: 'command::accept, line 1248'
+    at: 'command::accept, line 1252'
     change: '`entry.id == id` is always false'
   - id: m5fa6adc9
-    at: 'command::accept, line 1263'
+    at: 'command::accept, line 1267'
     change: '`?` becomes `.unwrap()`'
   - id: m62e7f3d1
-    at: 'command::accept, line 1256'
+    at: 'command::accept, line 1260'
     change: '`?` becomes `.unwrap()`'
   - id: m75d14a3e
-    at: 'command::accept, line 1262'
+    at: 'command::accept, line 1266'
     change: '`e.id != id` is always false'
   - id: m8812ee2d
-    at: 'command::accept, line 1260'
+    at: 'command::accept, line 1264'
     change: '`entries.push(proposal.clone());` is removed'
   - id: m9f90b754
-    at: 'command::accept, line 1248'
+    at: 'command::accept, line 1252'
     change: '`let Some(proposal) = proposals.iter().find(|entry| entry.id == id).cloned()` is always false'
   - id: mbe5db77e
-    at: 'command::accept, line 1262'
+    at: 'command::accept, line 1266'
     change: '`.filter(|e| e.id != id)` is left out'
   - id: mcdbf8303
-    at: 'command::accept, line 1262'
+    at: 'command::accept, line 1266'
     change: '`e.id != id` is always true'
   - id: mce34e557
-    at: 'command::accept, line 1258'
+    at: 'command::accept, line 1262'
     change: '`existing.id != id` is always true'
   - id: mdf72043e
-    at: 'command::accept, line 1263'
+    at: 'command::accept, line 1267'
     change: '`ignores::propose(here, &left)?;` is removed'
   - id: me7e953a7
-    at: 'command::accept, line 1258'
+    at: 'command::accept, line 1262'
     change: '`.filter(|existing| existing.id != id)` is left out'
   - id: mf2592d62
-    at: 'command::accept, line 1258'
+    at: 'command::accept, line 1262'
     change: '`existing.id != id` is always false'
   - id: mf458848d
-    at: 'command::accept, line 1261'
+    at: 'command::accept, line 1265'
     change: '`ignores::write(here, &entries)?;` is removed'
   - id: mf7234fba
-    at: 'command::accept, line 1261'
+    at: 'command::accept, line 1265'
     change: '`?` becomes `.unwrap()`'
   - id: m00ee2882
-    at: 'command::argued, line 1231'
+    at: 'command::argued, line 1235'
     change: '`because` is always true'
   - id: m064100a3
-    at: 'command::argued, line 1231'
+    at: 'command::argued, line 1235'
     change: '`["equivalent", "unreachable"].contains(&kind)` is always false'
   - id: m1fec7ab8
-    at: 'command::argued, line 1231'
+    at: 'command::argued, line 1235'
     change: '`because` is always false'
   - id: m42ad43db
-    at: 'command::argued, line 1231'
+    at: 'command::argued, line 1235'
     change: '`["equivalent", "unreachable"].contains(&kind)` is always true'
   - id: m530139e6
-    at: 'command::argued, line 1222'
+    at: 'command::argued, line 1226'
     change: 'returns `Ok(())` instead'
   - id: m70900220
-    at: 'command::argued, line 1221'
+    at: 'command::argued, line 1225'
     change: '`reason.contains("<case>")` is always false'
   - id: m847b4283
-    at: 'command::argued, line 1221'
+    at: 'command::argued, line 1225'
     change: '`||` becomes `&&`'
   - id: m9cf2b9a9
-    at: 'command::argued, line 1230'
+    at: 'command::argued, line 1234'
     change: '`any` becomes `all`'
   - id: mb5ed5b75
-    at: 'command::argued, line 1231'
+    at: 'command::argued, line 1235'
     change: '`&&` becomes `||`'
   - id: mbd86009d
-    at: 'command::argued, line 1221'
+    at: 'command::argued, line 1225'
     change: '`reason.contains("<case>")` is always true'
   - id: mdf3666da
-    at: 'command::argued, line 1232'
+    at: 'command::argued, line 1236'
     change: 'returns `Ok(())` instead'
   - id: me375ca87
-    at: 'command::argued, line 1221'
+    at: 'command::argued, line 1225'
     change: '`reason.contains("<why>")` is always false'
   - id: mf4931f6f
-    at: 'command::argued, line 1221'
+    at: 'command::argued, line 1225'
     change: '`reason.contains("<why>")` is always true'
   - id: m2312e057
-    at: 'command::baseline_command, line 774'
+    at: 'command::baseline_command, line 775'
     change: '`?` becomes `.unwrap()`'
   - id: m2aef7bc0
-    at: 'command::baseline_command, line 763'
+    at: 'command::baseline_command, line 764'
     change: '`?` becomes `.unwrap()`'
-  - id: m3deff347
-    at: 'command::baseline_command, line 795'
-    change: '`baseline::write(here, &parsed.operators_chosen, &entries).map_err(crate::failure::disk)?;` is removed'
   - id: m42836cba
-    at: 'command::baseline_command, line 773'
+    at: 'command::baseline_command, line 774'
+    change: '`?` becomes `.unwrap()`'
+  - id: m597a05ae
+    at: 'command::baseline_command, line 799'
     change: '`?` becomes `.unwrap()`'
   - id: m5fcba0ad
-    at: 'command::baseline_command, line 747'
+    at: 'command::baseline_command, line 748'
     change: '`parsed.prune` is always true'
   - id: m5fce883c
-    at: 'command::baseline_command, line 746'
+    at: 'command::baseline_command, line 747'
     change: '`parsed.prune != baseline::exists(here)` is always true'
   - id: m65580a54
-    at: 'command::baseline_command, line 764'
+    at: 'command::baseline_command, line 765'
     change: '`progress.package(&project.package);` is removed'
+  - id: m71ca045a
+    at: 'command::baseline_command, line 798'
+    change: '`baseline::write(here, &parsed.operators_chosen, &entries, &timeouts) .map_err(crate::failure::disk)?;` is removed'
   - id: m7edb7c5b
-    at: 'command::baseline_command, line 759'
+    at: 'command::baseline_command, line 760'
     change: '`parsed.prune` is always false'
   - id: m83392b51
-    at: 'command::baseline_command, line 784'
+    at: 'command::baseline_command, line 785'
     change: '`parsed.prune` is always true'
   - id: maf3c329c
-    at: 'command::baseline_command, line 784'
+    at: 'command::baseline_command, line 785'
     change: '`parsed.prune` is always false'
   - id: mb6188d40
-    at: 'command::baseline_command, line 783'
+    at: 'command::baseline_command, line 784'
     change: '`progress.finished();` is removed'
-  - id: mbbe31c87
-    at: 'command::baseline_command, line 795'
-    change: '`?` becomes `.unwrap()`'
   - id: mbd6ebe38
-    at: 'command::baseline_command, line 760'
+    at: 'command::baseline_command, line 761'
     change: '`under_the_baselines_operators::<E>(here, &parsed.operators_chosen)?;` is removed'
   - id: mbe620ff3
-    at: 'command::baseline_command, line 747'
+    at: 'command::baseline_command, line 748'
     change: '`parsed.prune` is always false'
   - id: mbe9fab81
-    at: 'command::baseline_command, line 766'
+    at: 'command::baseline_command, line 767'
     change: '`watching::<E>(&mut options, &project);` is removed'
   - id: mc2125505
-    at: 'command::baseline_command, line 760'
+    at: 'command::baseline_command, line 761'
     change: '`?` becomes `.unwrap()`'
   - id: mc64d0e7f
-    at: 'command::baseline_command, line 759'
+    at: 'command::baseline_command, line 760'
     change: '`parsed.prune` is always true'
   - id: md8886668
-    at: 'command::baseline_command, line 781'
+    at: 'command::baseline_command, line 782'
     change: '`?` becomes `.unwrap()`'
   - id: mdb831998
-    at: 'command::baseline_command, line 746'
+    at: 'command::baseline_command, line 747'
     change: '`parsed.prune != baseline::exists(here)` is always false'
   - id: mf2ec1aab
-    at: 'command::baseline_command, line 786'
+    at: 'command::baseline_command, line 787'
     change: '`?` becomes `.unwrap()`'
   - id: mf68ef517
-    at: 'command::baseline_command, line 777'
+    at: 'command::baseline_command, line 778'
     change: '`?` becomes `.unwrap()`'
   - id: m1e1f1313
-    at: 'command::baseline_note, line 731'
+    at: 'command::baseline_note, line 732'
     change: '`caught > 0` is always false'
   - id: m236e623f
-    at: 'command::baseline_note, line 726'
+    at: 'command::baseline_note, line 727'
     change: '`baseline::operators(here).is_some_and(|taken| taken != operators)` is always true'
   - id: m3badecf6
-    at: 'command::baseline_note, line 726'
+    at: 'command::baseline_note, line 727'
     change: '`taken != operators` is always true'
   - id: m55e1f965
-    at: 'command::baseline_note, line 731'
+    at: 'command::baseline_note, line 732'
     change: '`older.is_empty()` is always true'
   - id: m7309bff5
-    at: 'command::baseline_note, line 726'
+    at: 'command::baseline_note, line 727'
     change: '`baseline::operators(here).is_some_and(|taken| taken != operators)` is always false'
   - id: mad2a60d0
-    at: 'command::baseline_note, line 731'
+    at: 'command::baseline_note, line 732'
     change: '`>` becomes `>=`'
   - id: mae93d7c7
-    at: 'command::baseline_note, line 731'
+    at: 'command::baseline_note, line 732'
     change: '`caught > 0` is always true'
   - id: mc564d865
-    at: 'command::baseline_note, line 731'
+    at: 'command::baseline_note, line 732'
     change: '`older.is_empty()` is always false'
   - id: md4f234ba
-    at: 'command::baseline_note, line 726'
+    at: 'command::baseline_note, line 727'
     change: '`taken != operators` is always false'
   - id: mdc0a1842
-    at: 'command::baseline_note, line 731'
+    at: 'command::baseline_note, line 732'
     change: '`&&` becomes `||`'
   - id: m0c47176d
-    at: 'command::catches, line 699'
+    at: 'command::catches, line 700'
     change: '`caught == scored` is always true'
   - id: m1f8b2bc3
-    at: 'command::catches, line 693'
+    at: 'command::catches, line 694'
     change: '`caught == 1` is always false'
   - id: m4f2fb02f
-    at: 'command::catches, line 694'
+    at: 'command::catches, line 695'
     change: 'returns `String::new()` instead'
   - id: m79e24263
-    at: 'command::catches, line 700'
+    at: 'command::catches, line 701'
     change: 'returns `String::new()` instead'
   - id: m89926bd1
-    at: 'command::catches, line 699'
+    at: 'command::catches, line 700'
     change: '`caught == scored` is always false'
   - id: ma20d663f
-    at: 'command::catches, line 693'
+    at: 'command::catches, line 694'
     change: '`caught == 1` is always true'
   - id: mb7c2a437
-    at: 'command::catches, line 692'
+    at: 'command::catches, line 693'
     change: '`scored == 1` is always true'
   - id: mbeec394b
-    at: 'command::catches, line 696'
+    at: 'command::catches, line 697'
     change: 'returns `String::new()` instead'
   - id: mda2761f4
-    at: 'command::catches, line 692'
+    at: 'command::catches, line 693'
     change: '`scored == 1` is always false'
   - id: mecf7ee38
-    at: 'command::catches, line 702'
+    at: 'command::catches, line 703'
     change: 'returns `String::new()` instead'
   - id: m2ff5931d
-    at: 'command::caught_now, line 683'
+    at: 'command::caught_now, line 684'
     change: 'returns `String::new()` instead'
   - id: mcd92fe11
-    at: 'command::close_id, line 1330'
+    at: 'command::close_id, line 1334'
     change: 'returns `String::new()` instead'
   - id: m269ca00e
-    at: 'command::every_mutant, line 608'
+    at: 'command::every_mutant, line 609'
     change: '`&&` becomes `||`'
   - id: m8b183bf9
-    at: 'command::every_mutant, line 607'
+    at: 'command::every_mutant, line 608'
     change: '`&&` becomes `||`'
   - id: m95af3676
-    at: 'command::every_mutant, line 605'
+    at: 'command::every_mutant, line 606'
     change: 'returns `true` instead'
   - id: mbe892e17
-    at: 'command::every_mutant, line 605'
+    at: 'command::every_mutant, line 606'
     change: 'returns `false` instead'
   - id: mf500ad9d
-    at: 'command::every_mutant, line 606'
+    at: 'command::every_mutant, line 607'
     change: '`&&` becomes `||`'
   - id: m084ac7b2
-    at: 'command::explain, line 1043'
+    at: 'command::explain, line 1047'
     change: '`?` becomes `.unwrap()`'
   - id: m0ecaeb50
-    at: 'command::explain, line 1062'
+    at: 'command::explain, line 1066'
     change: '`parsed.format == Some(Format::Jsonl)` is always false'
   - id: m11453792
-    at: 'command::explain, line 1047'
+    at: 'command::explain, line 1051'
     change: '`watching::<E>(&mut options, &project);` is removed'
   - id: m151e0e46
-    at: 'command::explain, line 1057'
+    at: 'command::explain, line 1061'
     change: '`&mutant.id == id` is always true'
   - id: m579e9f0d
-    at: 'command::explain, line 1051'
+    at: 'command::explain, line 1055'
     change: '`progress.finished();` is removed'
   - id: m5d9c612b
-    at: 'command::explain, line 1057'
+    at: 'command::explain, line 1061'
     change: '`&mutant.id == id` is always false'
   - id: ma734ddce
-    at: 'command::explain, line 1067'
+    at: 'command::explain, line 1071'
     change: '`parsed.format == Some(Format::Jsonl)` is always true'
   - id: mb1324267
-    at: 'command::explain, line 1067'
+    at: 'command::explain, line 1071'
     change: '`parsed.format == Some(Format::Jsonl)` is always false'
   - id: mb2134bd9
-    at: 'command::explain, line 1050'
+    at: 'command::explain, line 1054'
     change: '`?` becomes `.unwrap()`'
   - id: mb483b3d1
-    at: 'command::explain, line 1032'
+    at: 'command::explain, line 1036'
     change: '`let Some(other) = parsed .format .filter(|format| !matches!(format, Format::Full | Format::Jsonl))` is always false'
   - id: mbbf09721
-    at: 'command::explain, line 1062'
+    at: 'command::explain, line 1066'
     change: '`parsed.format == Some(Format::Jsonl)` is always true'
   - id: md4232b46
-    at: 'command::explain, line 1029'
+    at: 'command::explain, line 1033'
     change: '`let Some(id) = parsed.positional.first()` is always false'
   - id: me644d029
-    at: 'command::explain, line 1044'
+    at: 'command::explain, line 1048'
     change: '`progress.package(&project.package);` is removed'
   - id: m0ceeea5e
-    at: 'command::finish, line 487'
+    at: 'command::finish, line 488'
     change: '`report.reports.push(crate::project::shown(given, &events));` is removed'
   - id: m1302f313
-    at: 'command::finish, line 451'
+    at: 'command::finish, line 452'
     change: '`kept` is always false'
   - id: m144e8724
-    at: 'command::finish, line 444'
+    at: 'command::finish, line 445'
     change: '`kept` is always false'
   - id: m163ef684
-    at: 'command::finish, line 460'
+    at: 'command::finish, line 461'
     change: '`?` becomes `.unwrap()`'
   - id: m1ab750b1
-    at: 'command::finish, line 509'
+    at: 'command::finish, line 510'
     change: '`?` becomes `.unwrap()`'
   - id: m1b922de0
-    at: 'command::finish, line 486'
+    at: 'command::finish, line 487'
     change: '`crate::shares::keep(&events, "")?;` is removed'
   - id: m1c1e8563
-    at: 'command::finish, line 493'
+    at: 'command::finish, line 494'
     change: '`crate::shares::keep( &events, &report::render(&report, Format::Jsonl, Style::default()), )?;` is removed'
   - id: m1c3db23d
-    at: 'command::finish, line 444'
+    at: 'command::finish, line 445'
     change: '`report.scope.is_none()` is always false'
   - id: m21486dcd
-    at: 'command::finish, line 467'
+    at: 'command::finish, line 468'
     change: '`*kind == Kind::Html` is always false'
   - id: m22f5f70c
-    at: 'command::finish, line 451'
+    at: 'command::finish, line 452'
     change: '`||` becomes `&&`'
   - id: m256ce31f
-    at: 'command::finish, line 444'
+    at: 'command::finish, line 445'
     change: '`&&` becomes `||`'
   - id: m2c96b5ce
-    at: 'command::finish, line 447'
+    at: 'command::finish, line 448'
     change: '`?` becomes `.unwrap()`'
   - id: m2df7e473
-    at: 'command::finish, line 520'
+    at: 'command::finish, line 521'
     change: '`report.failing_alone().is_empty()` is always true'
   - id: m2e7a20bc
-    at: 'command::finish, line 511'
+    at: 'command::finish, line 512'
     change: '`baseline_note::<E>(&report, &parsed.operators_chosen);` is removed'
   - id: m2f3f5996
-    at: 'command::finish, line 444'
+    at: 'command::finish, line 445'
     change: '`kept` is always true'
   - id: m32c8492c
-    at: 'command::finish, line 451'
+    at: 'command::finish, line 452'
     change: '`partial(parsed)` is always false'
   - id: m3b91f4cd
-    at: 'command::finish, line 451'
+    at: 'command::finish, line 452'
     change: '`kept` is always true'
   - id: m3e0b344d
-    at: 'command::finish, line 482'
+    at: 'command::finish, line 483'
     change: '`report.share.is_some()` is always true'
   - id: m41a996a7
-    at: 'command::finish, line 509'
+    at: 'command::finish, line 510'
     change: '`to_github::<E>(&report)?;` is removed'
   - id: m43d8ae30
-    at: 'command::finish, line 472'
+    at: 'command::finish, line 473'
     change: '`?` becomes `.unwrap()`'
   - id: m4835cefe
-    at: 'command::finish, line 451'
+    at: 'command::finish, line 452'
     change: '`partial(parsed)` is always true'
   - id: m491880e7
-    at: 'command::finish, line 445'
+    at: 'command::finish, line 446'
     change: '`?` becomes `.unwrap()`'
   - id: m50045caa
-    at: 'command::finish, line 510'
+    at: 'command::finish, line 511'
     change: '`&&` becomes `||`'
   - id: m58231ce6
-    at: 'command::finish, line 510'
+    at: 'command::finish, line 511'
     change: '`&&` becomes `||`'
   - id: m606b68db
-    at: 'command::finish, line 451'
+    at: 'command::finish, line 452'
     change: '`&&` becomes `||`'
   - id: m6099edd4
-    at: 'command::finish, line 524'
+    at: 'command::finish, line 525'
     change: '`report.passed()` is always true'
   - id: m60de3961
-    at: 'command::finish, line 444'
+    at: 'command::finish, line 445'
     change: '`&&` becomes `||`'
   - id: m611797b3
-    at: 'command::finish, line 488'
+    at: 'command::finish, line 489'
     change: '`report.written.push(report::files::whole(&events));` is removed'
   - id: m64c19ba2
-    at: 'command::finish, line 447'
+    at: 'command::finish, line 448'
     change: '`watched::<E>(parsed, &mut report)?;` is removed'
   - id: m65bc79a1
-    at: 'command::finish, line 524'
+    at: 'command::finish, line 525'
     change: '`report.passed()` is always false'
   - id: m7246664a
-    at: 'command::finish, line 441'
+    at: 'command::finish, line 442'
     change: '`||` becomes `&&`'
   - id: m759ffcbe
-    at: 'command::finish, line 444'
+    at: 'command::finish, line 445'
     change: '`partial(parsed)` is always true'
   - id: m7650c544
-    at: 'command::finish, line 486'
+    at: 'command::finish, line 487'
     change: '`?` becomes `.unwrap()`'
   - id: m769da68f
-    at: 'command::finish, line 510'
+    at: 'command::finish, line 511'
     change: '`report.scope.is_none()` is always false'
   - id: m7b24757f
-    at: 'command::finish, line 444'
+    at: 'command::finish, line 445'
     change: '`partial(parsed)` is always false'
   - id: m7de5d4be
-    at: 'command::finish, line 444'
+    at: 'command::finish, line 445'
     change: '`report.scope.is_none()` is always true'
   - id: m7e809c49
-    at: 'command::finish, line 520'
+    at: 'command::finish, line 521'
     change: '`report.failing_alone().is_empty()` is always false'
   - id: m7ea4bb83
-    at: 'command::finish, line 467'
+    at: 'command::finish, line 468'
     change: '`*kind == Kind::Html` is always true'
   - id: m82a9167e
-    at: 'command::finish, line 451'
+    at: 'command::finish, line 452'
     change: '`parsed.reports.is_some()` is always false'
   - id: m884919a0
-    at: 'command::finish, line 482'
+    at: 'command::finish, line 483'
     change: '`report.share.is_some()` is always false'
   - id: m91aea789
-    at: 'command::finish, line 510'
+    at: 'command::finish, line 511'
     change: '`partial(parsed)` is always true'
   - id: mac1091a2
-    at: 'command::finish, line 510'
+    at: 'command::finish, line 511'
     change: '`format != Format::Jsonl` is always false'
   - id: maf52a02a
-    at: 'command::finish, line 510'
+    at: 'command::finish, line 511'
     change: '`format != Format::Jsonl` is always true'
   - id: mb6d55c0d
-    at: 'command::finish, line 496'
+    at: 'command::finish, line 497'
     change: '`?` becomes `.unwrap()`'
   - id: mb9a846f4
-    at: 'command::finish, line 451'
+    at: 'command::finish, line 452'
     change: '`parsed.reports.is_some()` is always true'
   - id: mbfa94641
-    at: 'command::finish, line 513'
+    at: 'command::finish, line 514'
     change: '`let Some(choosing) = choosing(parsed).filter(|_| reports_named::<E>(parsed))` is always false'
   - id: me618fd2e
-    at: 'command::finish, line 517'
+    at: 'command::finish, line 518'
     change: '`let Some(note) = E::note(&report.project).filter(|_| report.built)` is always false'
   - id: meb57bc56
-    at: 'command::finish, line 510'
+    at: 'command::finish, line 511'
     change: '`partial(parsed)` is always false'
   - id: meb84f8b4
-    at: 'command::finish, line 510'
+    at: 'command::finish, line 511'
     change: '`report.scope.is_none()` is always true'
   - id: mf55d2af7
-    at: 'command::finish, line 478'
+    at: 'command::finish, line 479'
     change: '`+=` becomes `-=`'
   - id: m658d8385
-    at: 'command::from_here, line 1344'
+    at: 'command::from_here, line 1348'
     change: 'returns `String::new()` instead'
   - id: m058575e5
-    at: 'command::from_shards, line 415'
+    at: 'command::from_shards, line 416'
     change: '`?` becomes `.unwrap()`'
   - id: m34f4407f
-    at: 'command::from_shards, line 413'
+    at: 'command::from_shards, line 414'
     change: '`?` becomes `.unwrap()`'
   - id: m6db81af4
-    at: 'command::from_shards, line 414'
+    at: 'command::from_shards, line 415'
     change: '`progress.package(&project.package);` is removed'
   - id: m740fa477
-    at: 'command::from_shards, line 423'
+    at: 'command::from_shards, line 424'
     change: '`progress.finished();` is removed'
   - id: m819e1ab3
-    at: 'command::from_shards, line 409'
+    at: 'command::from_shards, line 410'
     change: '`?` becomes `.unwrap()`'
   - id: mb0252701
-    at: 'command::from_shards, line 422'
+    at: 'command::from_shards, line 423'
     change: '`?` becomes `.unwrap()`'
   - id: m390c3505
     at: 'command::gate::CheckTime::overrun, line 311'
@@ -2071,19 +2119,19 @@ baseline:
     at: 'command::gate::under_the_opens_operators, line 130'
     change: '`same_set(&parsed.operators, &resolved)` is always true'
   - id: m2160cc95
-    at: 'command::hints, line 634'
+    at: 'command::hints, line 635'
     change: 'returns `Vec::new()` instead'
   - id: m5c6b8dd1
-    at: 'command::hints, line 624'
+    at: 'command::hints, line 625'
     change: '`hints_on()` is always true'
   - id: md05be239
-    at: 'command::hints, line 624'
+    at: 'command::hints, line 625'
     change: '`hints_on()` is always false'
   - id: m3abd3d41
-    at: 'command::hints_on, line 599'
+    at: 'command::hints_on, line 600'
     change: 'returns `false` instead'
   - id: mdfdd901e
-    at: 'command::hints_on, line 599'
+    at: 'command::hints_on, line 600'
     change: 'returns `true` instead'
   - id: m665d6cb7
     at: 'command::history, line 299'
@@ -2107,184 +2155,184 @@ baseline:
     at: 'command::history, line 299'
     change: '`||` becomes `&&`'
   - id: m0390a828
-    at: 'command::ignore, line 1127'
+    at: 'command::ignore, line 1131'
     change: '`parsed.remove` is always false'
   - id: m04aee13e
-    at: 'command::ignore, line 1115'
+    at: 'command::ignore, line 1119'
     change: '`crate::report::files::is_here(here)` is always true'
   - id: m0f8e2798
-    at: 'command::ignore, line 1203'
+    at: 'command::ignore, line 1207'
     change: '`existing.id != id` is always false'
   - id: m149955ed
-    at: 'command::ignore, line 1186'
+    at: 'command::ignore, line 1190'
     change: '`existing.id != id` is always false'
   - id: m17b10386
-    at: 'command::ignore, line 1208'
+    at: 'command::ignore, line 1212'
     change: '`ignores::propose(here, &proposals)?;` is removed'
   - id: m1eb944b1
-    at: 'command::ignore, line 1188'
+    at: 'command::ignore, line 1192'
     change: '`parsed.propose` is always true'
   - id: m237f4ea6
-    at: 'command::ignore, line 1140'
+    at: 'command::ignore, line 1144'
     change: '`parsed.propose` is always false'
   - id: m2454aafa
-    at: 'command::ignore, line 1130'
+    at: 'command::ignore, line 1134'
     change: '`let Some(reason) = parsed .reason .clone() .filter(|reason| !reason.trim().is_empty())` is always false'
   - id: m2e29432e
-    at: 'command::ignore, line 1191'
+    at: 'command::ignore, line 1195'
     change: '`ignores::propose(here, &proposals)?;` is removed'
   - id: m2e983ef4
-    at: 'command::ignore, line 1145'
+    at: 'command::ignore, line 1149'
     change: '`let Some(index) = found.mutants.iter().position(|m| m.id == id)` is always false'
   - id: m3441c167
-    at: 'command::ignore, line 1141'
+    at: 'command::ignore, line 1145'
     change: '`?` becomes `.unwrap()`'
   - id: m3e399ae1
-    at: 'command::ignore, line 1188'
+    at: 'command::ignore, line 1192'
     change: '`parsed.propose` is always false'
   - id: m4094d354
-    at: 'command::ignore, line 1186'
+    at: 'command::ignore, line 1190'
     change: '`.filter(|existing| existing.id != id)` is left out'
   - id: m4b4cfc7e
-    at: 'command::ignore, line 1205'
+    at: 'command::ignore, line 1209'
     change: '`entries.push(entry);` is removed'
   - id: m51edd4db
-    at: 'command::ignore, line 1124'
+    at: 'command::ignore, line 1128'
     change: '`parsed.accept` is always true'
   - id: m56688d3e
-    at: 'command::ignore, line 1186'
+    at: 'command::ignore, line 1190'
     change: '`existing.id != id` is always true'
   - id: m5b31a999
-    at: 'command::ignore, line 1145'
+    at: 'command::ignore, line 1149'
     change: '`m.id == id` is always false'
   - id: m66131be3
-    at: 'command::ignore, line 1201'
+    at: 'command::ignore, line 1205'
     change: '`?` becomes `.unwrap()`'
   - id: m6d527848
-    at: 'command::ignore, line 1141'
+    at: 'command::ignore, line 1145'
     change: '`argued(&reason, &parsed.kind)?;` is removed'
   - id: m75acaadd
-    at: 'command::ignore, line 1140'
+    at: 'command::ignore, line 1144'
     change: '`parsed.propose` is always true'
   - id: m770e6bcb
-    at: 'command::ignore, line 1190'
+    at: 'command::ignore, line 1194'
     change: '`proposals.push(entry);` is removed'
   - id: m7b11579c
-    at: 'command::ignore, line 1155'
+    at: 'command::ignore, line 1159'
     change: '`m.id == partner` is always true'
   - id: m7b9c799c
-    at: 'command::ignore, line 1208'
+    at: 'command::ignore, line 1212'
     change: '`?` becomes `.unwrap()`'
   - id: m926f7af7
-    at: 'command::ignore, line 1101'
+    at: 'command::ignore, line 1105'
     change: '`parsed.prune` is always false'
   - id: m937dbab8
-    at: 'command::ignore, line 1145'
+    at: 'command::ignore, line 1149'
     change: '`m.id == id` is always true'
   - id: m9515a457
-    at: 'command::ignore, line 1191'
+    at: 'command::ignore, line 1195'
     change: '`?` becomes `.unwrap()`'
   - id: ma09d3d92
-    at: 'command::ignore, line 1124'
+    at: 'command::ignore, line 1128'
     change: '`parsed.accept` is always false'
   - id: ma91c2261
-    at: 'command::ignore, line 1184'
+    at: 'command::ignore, line 1188'
     change: '`?` becomes `.unwrap()`'
   - id: mab46ded2
-    at: 'command::ignore, line 1143'
+    at: 'command::ignore, line 1147'
     change: '`?` becomes `.unwrap()`'
   - id: maf99148b
-    at: 'command::ignore, line 1115'
+    at: 'command::ignore, line 1119'
     change: '`crate::report::files::is_here(here)` is always false'
   - id: mb723f370
-    at: 'command::ignore, line 1155'
+    at: 'command::ignore, line 1159'
     change: '`m.id == partner` is always false'
   - id: md35dcdb7
-    at: 'command::ignore, line 1206'
+    at: 'command::ignore, line 1210'
     change: '`?` becomes `.unwrap()`'
   - id: md5c9efa6
-    at: 'command::ignore, line 1203'
+    at: 'command::ignore, line 1207'
     change: '`.filter(|existing| existing.id != id)` is left out'
   - id: md8197d95
-    at: 'command::ignore, line 1127'
+    at: 'command::ignore, line 1131'
     change: '`parsed.remove` is always true'
   - id: md90583c3
-    at: 'command::ignore, line 1100'
+    at: 'command::ignore, line 1104'
     change: '`let Some(id) = parsed.positional.first().filter(|_| !parsed.prune).cloned()` is always false'
   - id: mee9af010
-    at: 'command::ignore, line 1101'
+    at: 'command::ignore, line 1105'
     change: '`parsed.prune` is always true'
   - id: mfb687274
-    at: 'command::ignore, line 1206'
+    at: 'command::ignore, line 1210'
     change: '`ignores::write(here, &entries)?;` is removed'
   - id: mffcdb942
-    at: 'command::ignore, line 1203'
+    at: 'command::ignore, line 1207'
     change: '`existing.id != id` is always true'
   - id: m061e3a6b
-    at: 'command::init, line 548'
+    at: 'command::init, line 549'
     change: '`Path::new(&asked.dir).is_dir()` is always true'
   - id: m0fea2ccd
-    at: 'command::init, line 574'
+    at: 'command::init, line 575'
     change: '`claude.is_file()` is always false'
   - id: m32ae641a
-    at: 'command::init, line 576'
+    at: 'command::init, line 577'
     change: '`let Some(said) = crate::init::claude_reads_its_own(&read_or_empty(&claude)?)` is always false'
   - id: m3a4fc9c4
-    at: 'command::init, line 574'
+    at: 'command::init, line 575'
     change: '`claude.is_file()` is always true'
   - id: m4c4ad3aa
-    at: 'command::init, line 564'
+    at: 'command::init, line 565'
     change: '`let Some(changed) = changed` is always false'
   - id: m542d802d
-    at: 'command::init, line 534'
+    at: 'command::init, line 535'
     change: '`parsed.agents` is always false'
   - id: m7b866e5c
-    at: 'command::init, line 548'
+    at: 'command::init, line 549'
     change: '`Path::new(&asked.dir).is_dir()` is always false'
   - id: m87f184df
-    at: 'command::init, line 558'
+    at: 'command::init, line 559'
     change: '`asked.write.is_none()` is always false'
   - id: m8c37fcfa
-    at: 'command::init, line 557'
+    at: 'command::init, line 558'
     change: '`?` becomes `.unwrap()`'
   - id: m994b3d1c
-    at: 'command::init, line 534'
+    at: 'command::init, line 535'
     change: '`parsed.agents` is always true'
   - id: m9d2109be
-    at: 'command::init, line 576'
+    at: 'command::init, line 577'
     change: '`?` becomes `.unwrap()`'
   - id: ma48f9395
-    at: 'command::init, line 574'
+    at: 'command::init, line 575'
     change: '`&&` becomes `||`'
   - id: ma9016856
-    at: 'command::init, line 567'
+    at: 'command::init, line 568'
     change: '`?` becomes `.unwrap()`'
   - id: maf491db2
-    at: 'command::init, line 558'
+    at: 'command::init, line 559'
     change: '`asked.write.is_none()` is always true'
   - id: mb303caeb
-    at: 'command::init, line 560'
+    at: 'command::init, line 561'
     change: '`stderr_text(&crate::init::how_to_write(&asked, &text, &notes));` is removed'
   - id: mb34d0149
-    at: 'command::init, line 565'
+    at: 'command::init, line 566'
     change: '`std::fs::write(&file, changed).map_err(|error| { crate::failure::disk(format!("couldn''t write {}: {error}", file.display())) })?;` is removed'
   - id: mbce2e294
-    at: 'command::init, line 571'
+    at: 'command::init, line 572'
     change: '`file .file_name() .is_some_and(|name| name == crate::init::AGENTS)` is always false'
   - id: md0c10ded
-    at: 'command::init, line 573'
+    at: 'command::init, line 574'
     change: '`name == crate::init::AGENTS` is always true'
   - id: md3f47e15
-    at: 'command::init, line 571'
+    at: 'command::init, line 572'
     change: '`file .file_name() .is_some_and(|name| name == crate::init::AGENTS)` is always true'
   - id: me447890c
-    at: 'command::init, line 573'
+    at: 'command::init, line 574'
     change: '`name == crate::init::AGENTS` is always false'
-  - id: md2cd5a3c
+  - id: mda376357
     at: 'command::judged_on_new, line 398'
     change: 'returns `None` instead'
   - id: me0e13d4b
-    at: 'command::listed, line 934'
+    at: 'command::listed, line 938'
     change: 'returns `Vec::new()` instead'
   - id: mc694b07e
     at: 'command::mutants::by_place, line 101'
@@ -2380,79 +2428,79 @@ baseline:
     at: 'command::mutants::test_times_file, line 108'
     change: 'returns `std::path::PathBuf::new()` instead'
   - id: m0e44ab9d
-    at: 'command::next, line 819'
+    at: 'command::next, line 823'
     change: '`progress.package(&project.package);` is removed'
   - id: m20f308da
-    at: 'command::next, line 860'
+    at: 'command::next, line 864'
     change: '`?` becomes `.unwrap()`'
   - id: m316950ba
-    at: 'command::next, line 855'
+    at: 'command::next, line 859'
     change: '`crate::nextrun::NextRun { key, uncaught } .write(&folder) .map_err(crate::failure::disk)?;` is removed'
   - id: m5bc9189a
-    at: 'command::next, line 857'
+    at: 'command::next, line 861'
     change: '`?` becomes `.unwrap()`'
   - id: m5d726443
-    at: 'command::next, line 835'
+    at: 'command::next, line 839'
     change: '`left.uncaught.is_empty()` is always true'
   - id: m6d21c878
-    at: 'command::next, line 835'
+    at: 'command::next, line 839'
     change: '`left.uncaught.is_empty()` is always false'
   - id: m71770e14
-    at: 'command::next, line 841'
+    at: 'command::next, line 845'
     change: '`?` becomes `.unwrap()`'
   - id: m74f2e859
-    at: 'command::next, line 886'
+    at: 'command::next, line 890'
     change: '`queued` is always false'
   - id: m83491b34
-    at: 'command::next, line 818'
+    at: 'command::next, line 822'
     change: '`?` becomes `.unwrap()`'
   - id: mcde474c9
-    at: 'command::next, line 884'
+    at: 'command::next, line 888'
     change: '`progress.finished();` is removed'
   - id: me8ddfcdc
-    at: 'command::next, line 886'
+    at: 'command::next, line 890'
     change: '`queued` is always true'
   - id: m215c7292
-    at: 'command::next_pass, line 911'
+    at: 'command::next_pass, line 915'
     change: '`watching::<E>(&mut options, project);` is removed'
   - id: m2e6b49b4
-    at: 'command::next_pass, line 916'
+    at: 'command::next_pass, line 920'
     change: '`report.built` is always false'
   - id: m38ae9073
-    at: 'command::next_pass, line 916'
+    at: 'command::next_pass, line 920'
     change: '`whole` is always true'
   - id: m3dcdc716
-    at: 'command::next_pass, line 916'
+    at: 'command::next_pass, line 920'
     change: '`whole` is always false'
   - id: m4461b7a6
-    at: 'command::next_pass, line 908'
+    at: 'command::next_pass, line 912'
     change: '`?` becomes `.unwrap()`'
   - id: m56ddaf8a
-    at: 'command::next_pass, line 924'
+    at: 'command::next_pass, line 928'
     change: '`?` becomes `.unwrap()`'
   - id: m99acb136
-    at: 'command::next_pass, line 916'
+    at: 'command::next_pass, line 920'
     change: '`report.built` is always true'
   - id: m9e6b2f31
-    at: 'command::next_pass, line 916'
+    at: 'command::next_pass, line 920'
     change: '`report.scope.is_none()` is always true'
   - id: ma0bd180b
-    at: 'command::next_pass, line 916'
+    at: 'command::next_pass, line 920'
     change: '`&&` becomes `||`'
   - id: ma629bfd5
-    at: 'command::next_pass, line 915'
+    at: 'command::next_pass, line 919'
     change: '`progress.finished();` is removed'
   - id: mcaeaa5eb
-    at: 'command::next_pass, line 916'
+    at: 'command::next_pass, line 920'
     change: '`report.scope.is_none()` is always false'
   - id: mdbbeee3d
-    at: 'command::next_pass, line 914'
-    change: '`?` becomes `.unwrap()`'
-  - id: mf703c8e4
     at: 'command::next_pass, line 918'
     change: '`?` becomes `.unwrap()`'
+  - id: mf703c8e4
+    at: 'command::next_pass, line 922'
+    change: '`?` becomes `.unwrap()`'
   - id: mf846a797
-    at: 'command::next_pass, line 916'
+    at: 'command::next_pass, line 920'
     change: '`&&` becomes `||`'
   - id: m227410e8
     at: 'command::no_baseline_to_fail_on, line 381'
@@ -2497,139 +2545,139 @@ baseline:
     at: 'command::options, line 177'
     change: '`value == "audit"` is always false'
   - id: m5c058230
-    at: 'command::prune, line 1371'
+    at: 'command::prune, line 1375'
     change: '`ids.sort();` is removed'
   - id: m609ca99f
-    at: 'command::prune, line 1366'
+    at: 'command::prune, line 1370'
     change: '`?` becomes `.unwrap()`'
   - id: m7202613a
-    at: 'command::prune, line 1357'
+    at: 'command::prune, line 1361'
     change: '`m.id == entry.id` is always true'
   - id: ma515cc0a
-    at: 'command::prune, line 1350'
+    at: 'command::prune, line 1354'
     change: '`?` becomes `.unwrap()`'
   - id: mc52b6cee
-    at: 'command::prune, line 1352'
+    at: 'command::prune, line 1356'
     change: '`?` becomes `.unwrap()`'
   - id: md42218dd
-    at: 'command::prune, line 1357'
+    at: 'command::prune, line 1361'
     change: '`m.id == entry.id` is always false'
   - id: md810ee0e
-    at: 'command::prune, line 1366'
+    at: 'command::prune, line 1370'
     change: '`ignores::write(here, &kept)?;` is removed'
   - id: mee27a74b
-    at: 'command::prune, line 1362'
+    at: 'command::prune, line 1366'
     change: '`stale.is_empty()` is always false'
   - id: mfc7c0167
-    at: 'command::prune, line 1362'
+    at: 'command::prune, line 1366'
     change: '`stale.is_empty()` is always true'
   - id: m5dabe9c0
-    at: 'command::read_or_empty, line 588'
+    at: 'command::read_or_empty, line 589'
     change: 'returns `Ok(String::new())` instead'
   - id: mc2b3e8b6
-    at: 'command::read_or_empty, line 585'
+    at: 'command::read_or_empty, line 586'
     change: '`file.is_file()` is always true'
   - id: md7c5968d
-    at: 'command::read_or_empty, line 585'
+    at: 'command::read_or_empty, line 586'
     change: '`file.is_file()` is always false'
   - id: m6083e180
-    at: 'command::recorded, line 966'
+    at: 'command::recorded, line 970'
     change: '`?` becomes `.unwrap()`'
   - id: ma3d71d82
-    at: 'command::recorded, line 953'
+    at: 'command::recorded, line 957'
     change: '`?` becomes `.unwrap()`'
   - id: mb8959b08
-    at: 'command::recorded, line 967'
+    at: 'command::recorded, line 971'
     change: 'returns `Ok(None)` instead'
   - id: mce4e41ce
-    at: 'command::recorded, line 961'
+    at: 'command::recorded, line 965'
     change: '`records.keep(&record).map_err(|error| { crate::failure::disk(format!( "couldn''t keep the run''s record in {}: {error}", folder.display() )) })?;` is removed'
   - id: me7b83836
-    at: 'command::recorded, line 949'
+    at: 'command::recorded, line 953'
     change: '`?` becomes `.unwrap()`'
   - id: m0f34278b
-    at: 'command::remove, line 1305'
+    at: 'command::remove, line 1309'
     change: '`e.id != id` is always true'
   - id: m1052cb28
-    at: 'command::remove, line 1304'
+    at: 'command::remove, line 1308'
     change: '`entry.id == id` is always false'
   - id: m16cfd0b9
-    at: 'command::remove, line 1304'
+    at: 'command::remove, line 1308'
     change: '`let Some(proposal) = proposals.iter().find(|entry| entry.id == id)` is always false'
   - id: m2b66f432
-    at: 'command::remove, line 1306'
+    at: 'command::remove, line 1310'
     change: '`ignores::propose(here, &left)?;` is removed'
   - id: m3f64751d
-    at: 'command::remove, line 1288'
+    at: 'command::remove, line 1292'
     change: '`entry.kind.is_empty()` is always false'
   - id: m445ea6f9
-    at: 'command::remove, line 1303'
+    at: 'command::remove, line 1307'
     change: '`?` becomes `.unwrap()`'
   - id: m642c020e
-    at: 'command::remove, line 1284'
+    at: 'command::remove, line 1288'
     change: '`propose` is always false'
   - id: m7352d2a8
-    at: 'command::remove, line 1288'
+    at: 'command::remove, line 1292'
     change: '`entry.kind.is_empty()` is always true'
   - id: m776a9f18
-    at: 'command::remove, line 1295'
+    at: 'command::remove, line 1299'
     change: '`?` becomes `.unwrap()`'
   - id: m7ac4a048
-    at: 'command::remove, line 1294'
+    at: 'command::remove, line 1298'
     change: '`e.id != id` is always true'
   - id: m82da80fa
-    at: 'command::remove, line 1295'
+    at: 'command::remove, line 1299'
     change: '`ignores::write(here, &kept)?;` is removed'
   - id: m8625db2a
-    at: 'command::remove, line 1305'
+    at: 'command::remove, line 1309'
     change: '`.filter(|e| e.id != id)` is left out'
   - id: m9113fd41
-    at: 'command::remove, line 1289'
+    at: 'command::remove, line 1293'
     change: '`words.push(&kind);` is removed'
   - id: m9676e8c0
-    at: 'command::remove, line 1279'
+    at: 'command::remove, line 1283'
     change: '`?` becomes `.unwrap()`'
   - id: m997152f1
-    at: 'command::remove, line 1284'
+    at: 'command::remove, line 1288'
     change: '`propose` is always true'
   - id: m9bd79112
-    at: 'command::remove, line 1294'
+    at: 'command::remove, line 1298'
     change: '`.filter(|e| e.id != id)` is left out'
   - id: ma5ee9f1b
-    at: 'command::remove, line 1305'
+    at: 'command::remove, line 1309'
     change: '`e.id != id` is always false'
   - id: mbdcafbd2
-    at: 'command::remove, line 1285'
+    at: 'command::remove, line 1289'
     change: '`words.push("--propose");` is removed'
   - id: mcb0404d5
-    at: 'command::remove, line 1293'
+    at: 'command::remove, line 1297'
     change: '`entry.id == id` is always true'
   - id: mce365a6f
-    at: 'command::remove, line 1293'
+    at: 'command::remove, line 1297'
     change: '`let Some(removed) = entries.iter().find(|entry| entry.id == id)` is always false'
   - id: md48e394b
-    at: 'command::remove, line 1287'
+    at: 'command::remove, line 1291'
     change: '`words.push(&reason);` is removed'
   - id: mda95659e
-    at: 'command::remove, line 1306'
+    at: 'command::remove, line 1310'
     change: '`?` becomes `.unwrap()`'
   - id: mdfef006a
-    at: 'command::remove, line 1294'
+    at: 'command::remove, line 1298'
     change: '`e.id != id` is always false'
   - id: mea65369d
-    at: 'command::remove, line 1293'
+    at: 'command::remove, line 1297'
     change: '`entry.id == id` is always false'
   - id: mf0273174
-    at: 'command::remove, line 1304'
+    at: 'command::remove, line 1308'
     change: '`entry.id == id` is always true'
   - id: m009496f7
-    at: 'command::reports_left_out_with, line 709'
+    at: 'command::reports_left_out_with, line 710'
     change: 'returns `String::new()` instead'
   - id: m295c77f9
-    at: 'command::reports_named, line 716'
+    at: 'command::reports_named, line 717'
     change: 'returns `true` instead'
   - id: m2b18a907
-    at: 'command::reports_named, line 716'
+    at: 'command::reports_named, line 717'
     change: 'returns `false` instead'
   - id: m0ce4c7b2
     at: 'command::run, line 191'
@@ -2734,100 +2782,100 @@ baseline:
     at: 'command::run, line 279'
     change: '`parsed.exclude_tests.is_empty()` is always false'
   - id: m6e6c162d
-    at: 'command::scope, line 619'
+    at: 'command::scope, line 620'
     change: 'returns `None` instead'
   - id: m1ddb7509
-    at: 'command::set_named, line 988'
+    at: 'command::set_named, line 992'
     change: '`operators.join(",") == ids` is always false'
   - id: m310568f5
-    at: 'command::set_named, line 988'
+    at: 'command::set_named, line 992'
     change: '`operators.join(",") == ids` is always true'
   - id: mc018a825
-    at: 'command::set_named, line 987'
+    at: 'command::set_named, line 991'
     change: '`operators.sort_unstable();` is removed'
   - id: me1837073
-    at: 'command::set_named, line 993'
+    at: 'command::set_named, line 997'
     change: 'returns `String::new()` instead'
   - id: me3260ead
-    at: 'command::set_named, line 989'
+    at: 'command::set_named, line 993'
     change: 'returns `String::new()` instead'
   - id: m4f12be36
-    at: 'command::shell_word_with, line 614'
+    at: 'command::shell_word_with, line 615'
     change: 'returns `String::new()` instead'
   - id: m8a12506d
     at: 'command::start, line 158'
     change: '`||` becomes `&&`'
   - id: m38177edd
-    at: 'command::to_github, line 652'
+    at: 'command::to_github, line 653'
     change: 'returns `Ok(())` instead'
   - id: m7c52fad1
-    at: 'command::to_github, line 643'
+    at: 'command::to_github, line 644'
     change: '`report::github::on(variable)` is always false'
   - id: m89acd52a
-    at: 'command::to_github, line 643'
+    at: 'command::to_github, line 644'
     change: '`report::github::on(variable)` is always true'
   - id: mef6ae993
-    at: 'command::to_github, line 649'
+    at: 'command::to_github, line 650'
     change: '`let Some(file) = report::github::summary_file(variable)` is always false'
   - id: m24a98d92
-    at: 'command::under_other_operators, line 979'
+    at: 'command::under_other_operators, line 983'
     change: '`&&` becomes `||`'
   - id: m395b3b2b
-    at: 'command::under_other_operators, line 979'
+    at: 'command::under_other_operators, line 983'
     change: '`last.operators != record.operators` is always false'
   - id: m67a14bce
-    at: 'command::under_other_operators, line 976'
+    at: 'command::under_other_operators, line 980'
     change: '`?` becomes `.unwrap()`'
   - id: m76a86801
-    at: 'command::under_other_operators, line 978'
+    at: 'command::under_other_operators, line 982'
     change: '`&&` becomes `||`'
   - id: mfcac09ab
-    at: 'command::under_other_operators, line 977'
+    at: 'command::under_other_operators, line 981'
     change: 'returns `None` instead'
   - id: mfd502eb4
-    at: 'command::under_other_operators, line 979'
+    at: 'command::under_other_operators, line 983'
     change: '`last.operators != record.operators` is always true'
   - id: m05c8f9b5
-    at: 'command::under_the_baselines_operators, line 672'
+    at: 'command::under_the_baselines_operators, line 673'
     change: '`taken != operators` is always false'
   - id: m3283c8a6
-    at: 'command::under_the_baselines_operators, line 672'
+    at: 'command::under_the_baselines_operators, line 673'
     change: '`taken != operators` is always true'
   - id: mded280a7
-    at: 'command::under_the_baselines_operators, line 672'
+    at: 'command::under_the_baselines_operators, line 673'
     change: 'returns `Ok(())` instead'
   - id: m13b1eb94
-    at: 'command::verify, line 1004'
+    at: 'command::verify, line 1008'
     change: '`progress.package(&project.package);` is removed'
   - id: m39e74ae7
-    at: 'command::verify, line 1019'
+    at: 'command::verify, line 1023'
     change: '`settled` is always false'
   - id: m4a8e577a
-    at: 'command::verify, line 1007'
+    at: 'command::verify, line 1011'
     change: '`watching::<E>(&mut options, &project);` is removed'
   - id: m55c7caf6
-    at: 'command::verify, line 1019'
+    at: 'command::verify, line 1023'
     change: '`settled` is always true'
   - id: m58ab094b
-    at: 'command::verify, line 998'
+    at: 'command::verify, line 1002'
     change: '`only.is_empty()` is always true'
   - id: m8fb3bbf7
-    at: 'command::verify, line 1015'
+    at: 'command::verify, line 1019'
     change: '`report.failing_alone().is_empty()` is always false'
   - id: maa48fd26
-    at: 'command::verify, line 1010'
+    at: 'command::verify, line 1014'
     change: '`?` becomes `.unwrap()`'
   - id: mbf213bef
-    at: 'command::verify, line 998'
+    at: 'command::verify, line 1002'
     change: '`only.is_empty()` is always false'
   - id: mc9a65728
-    at: 'command::verify, line 1003'
+    at: 'command::verify, line 1007'
     change: '`?` becomes `.unwrap()`'
   - id: me0f47b7f
-    at: 'command::verify, line 1011'
+    at: 'command::verify, line 1015'
     change: '`progress.finished();` is removed'
   - id: mf138475a
-    at: 'command::verify, line 1015'
+    at: 'command::verify, line 1019'
     change: '`report.failing_alone().is_empty()` is always true'
   - id: m16b9d628
     at: 'command::watched, line 336'
@@ -2857,31 +2905,31 @@ baseline:
     at: 'command::watched, line 336'
     change: '`&&` becomes `||`'
   - id: m2092e002
-    at: 'command::with_reason, line 1085'
+    at: 'command::with_reason, line 1089'
     change: '`words.push("--reason=\"<why>\"".to_string());` is removed'
   - id: m255e3027
-    at: 'command::with_reason, line 1087'
+    at: 'command::with_reason, line 1091'
     change: '`words.push(format!("--as={}", parsed.kind));` is removed'
   - id: m533b0522
-    at: 'command::with_reason, line 1090'
+    at: 'command::with_reason, line 1094'
     change: '`words.push("--propose".to_string());` is removed'
   - id: maf612f8b
-    at: 'command::with_reason, line 1086'
+    at: 'command::with_reason, line 1090'
     change: '`parsed.kind.is_empty()` is always false'
   - id: mc088588b
-    at: 'command::with_reason, line 1089'
+    at: 'command::with_reason, line 1093'
     change: '`parsed.propose` is always false'
   - id: mcaeac405
-    at: 'command::with_reason, line 1086'
+    at: 'command::with_reason, line 1090'
     change: '`parsed.kind.is_empty()` is always true'
   - id: me046922f
-    at: 'command::with_reason, line 1092'
+    at: 'command::with_reason, line 1096'
     change: 'returns `String::new()` instead'
   - id: mf38d7f9f
-    at: 'command::with_reason, line 1084'
+    at: 'command::with_reason, line 1088'
     change: '`words.extend(parsed.positional.iter().skip(1).map(|word| shell(word)));` is removed'
   - id: mf45f0d31
-    at: 'command::with_reason, line 1089'
+    at: 'command::with_reason, line 1093'
     change: '`parsed.propose` is always true'
   - id: mf6fcb580
     at: 'command_line::line, line 9'
@@ -6745,28 +6793,28 @@ baseline:
     at: 'records::RunRecords::others_oldest_first, line 87'
     change: '`extension == "tsv"` is always true'
   - id: m0983bd64
-    at: 'report::About<E>::of, line 3971'
+    at: 'report::About<E>::of, line 3975'
     change: '`other.function == mutant.function` is always true'
   - id: m22999f33
-    at: 'report::About<E>::of, line 3971'
+    at: 'report::About<E>::of, line 3975'
     change: '`.filter(|other| other.function == mutant.function && other.file == mutant.file)` is left out'
   - id: m24c46504
-    at: 'report::About<E>::of, line 4000'
+    at: 'report::About<E>::of, line 4004'
     change: '`result.status == Status::Ignored` is always true'
   - id: m296d3cfa
-    at: 'report::About<E>::of, line 3971'
+    at: 'report::About<E>::of, line 3975'
     change: '`other.function == mutant.function` is always false'
   - id: m4f16fe1b
-    at: 'report::About<E>::of, line 3971'
+    at: 'report::About<E>::of, line 3975'
     change: '`other.file == mutant.file` is always true'
   - id: m8493f380
-    at: 'report::About<E>::of, line 3971'
+    at: 'report::About<E>::of, line 3975'
     change: '`other.file == mutant.file` is always false'
   - id: mc4811f33
-    at: 'report::About<E>::of, line 4000'
+    at: 'report::About<E>::of, line 4004'
     change: '`result.status == Status::Ignored` is always false'
   - id: md12d99d4
-    at: 'report::About<E>::of, line 3971'
+    at: 'report::About<E>::of, line 3975'
     change: '`&&` becomes `||`'
   - id: m24cfe35e
     at: 'report::Format::name, line 88'
@@ -7057,190 +7105,190 @@ baseline:
     at: 'report::Vocabulary::with_misses, line 157'
     change: 'returns `""` instead'
   - id: m2b1d8842
-    at: 'report::about, line 4133'
+    at: 'report::about, line 4137'
     change: '`row(out, "last run", about.last_words.clone(), Vec::new());` is removed'
   - id: m43ff7a41
-    at: 'report::about, line 4132'
+    at: 'report::about, line 4136'
     change: '`row(out, "site", about.site.clone(), Vec::new());` is removed'
   - id: m4d4f1248
-    at: 'report::about, line 4109'
+    at: 'report::about, line 4113'
     change: '`row( out, "operator", format!("{}: {}", about.operator, about.operator_description), Vec::new(), );` is removed'
   - id: m5a0195dc
-    at: 'report::about, line 4078'
+    at: 'report::about, line 4082'
     change: '`-` becomes `+`'
   - id: m7ea1b182
-    at: 'report::about, line 4131'
+    at: 'report::about, line 4135'
     change: '`row(out, "id", about.id.clone(), vec![about.id_note.into()]);` is removed'
   - id: mc309327d
-    at: 'report::about, line 4100'
+    at: 'report::about, line 4104'
     change: '`row_styled(out, label, first, rest, &|line: &str| line.to_string());` is removed'
   - id: md8d93e00
-    at: 'report::about, line 4102'
+    at: 'report::about, line 4106'
     change: '`row_styled( out, "change", format!("{} → {}", about.from, about.to), vec![CHANGE_NOTE.into()], &|line: &str| style.bold(line), );` is removed'
   - id: mfa6e5528
-    at: 'report::about, line 4117'
+    at: 'report::about, line 4121'
     change: '`row( out, "arid", format!("{}: {}", rule.id(), rule.description()), vec![ format!("docs: {}", rule.url()), "to run it, add to mutastic.yaml:".into(), ], );` is removed'
   - id: m30f760e3
     at: 'report::accused, line 1463'
     change: 'returns `Vec::new()` instead'
   - id: m0dc03f85
-    at: 'report::agent, line 2845'
+    at: 'report::agent, line 2849'
     change: '`let Some(none) = no_tests(report, words)` is always false'
   - id: m1fac8e4c
-    at: 'report::agent, line 2946'
+    at: 'report::agent, line 2950'
     change: '`.take(10)` is left out'
   - id: m206332ec
-    at: 'report::agent, line 2920'
+    at: 'report::agent, line 2924'
     change: '`gaps > 0` is always false'
   - id: m26ab5c23
-    at: 'report::agent, line 2932'
+    at: 'report::agent, line 2936'
     change: '`gaps >= 2` is always true'
   - id: m361eae5d
-    at: 'report::agent, line 2932'
+    at: 'report::agent, line 2936'
     change: '`gaps >= 2` is always false'
   - id: m3fe52500
-    at: 'report::agent, line 2884'
+    at: 'report::agent, line 2888'
     change: '`changed.is_empty()` is always false'
   - id: m4fd06a22
-    at: 'report::agent, line 2849'
+    at: 'report::agent, line 2853'
     change: '`flaky.fails_alone` is always true'
   - id: m58a2f624
-    at: 'report::agent, line 3009'
+    at: 'report::agent, line 3013'
     change: '`.filter(|(at, _)| at == line)` is left out'
   - id: m619551ab
-    at: 'report::agent, line 2807'
+    at: 'report::agent, line 2811'
     change: '`report.results.is_empty()` is always false'
   - id: m666e31ba
-    at: 'report::agent, line 2920'
+    at: 'report::agent, line 2924'
     change: '`gaps > 0` is always true'
   - id: m74ee6ae4
-    at: 'report::agent, line 2935'
+    at: 'report::agent, line 2939'
     change: '`let Some(line) = not_mutated_unsafe(report)` is always false'
   - id: m7dd9707d
-    at: 'report::agent, line 3004'
+    at: 'report::agent, line 3008'
     change: '`lines.sort_unstable();` is removed'
   - id: m879f87e8
-    at: 'report::agent, line 2850'
+    at: 'report::agent, line 2854'
     change: '`out.push_str(&failing_alone_line(flaky));` is removed'
   - id: m8f042611
-    at: 'report::agent, line 3009'
+    at: 'report::agent, line 3013'
     change: '`at == line` is always true'
   - id: m9797571c
-    at: 'report::agent, line 2884'
+    at: 'report::agent, line 2888'
     change: '`changed.is_empty()` is always true'
   - id: m9cc54248
-    at: 'report::agent, line 2932'
+    at: 'report::agent, line 2936'
     change: '`>=` becomes `>`'
   - id: m9f7ea877
-    at: 'report::agent, line 2894'
+    at: 'report::agent, line 2898'
     change: '`unconfirmed.is_empty()` is always false'
   - id: mae20f00c
-    at: 'report::agent, line 2863'
+    at: 'report::agent, line 2867'
     change: '`none_reached(report)` is always true'
   - id: mb7e0d05e
-    at: 'report::agent, line 2863'
+    at: 'report::agent, line 2867'
     change: '`none_reached(report)` is always false'
   - id: mb9e2ce4b
-    at: 'report::agent, line 2954'
+    at: 'report::agent, line 2958'
     change: '`entries.len() > 10` is always false'
   - id: mba68f557
-    at: 'report::agent, line 2866'
+    at: 'report::agent, line 2870'
     change: '`let Some(not_compared) = report .comparison .as_ref() .and_then(|found| found.not_compared())` is always false'
   - id: mc16d4f4b
-    at: 'report::agent, line 2894'
+    at: 'report::agent, line 2898'
     change: '`unconfirmed.is_empty()` is always true'
   - id: mc195f525
-    at: 'report::agent, line 2954'
+    at: 'report::agent, line 2958'
     change: '`>` becomes `>=`'
   - id: mc717f2f9
-    at: 'report::agent, line 3005'
+    at: 'report::agent, line 3009'
     change: '`lines.dedup();` is removed'
   - id: mcd3faeac
-    at: 'report::agent, line 2849'
+    at: 'report::agent, line 2853'
     change: '`flaky.fails_alone` is always false'
   - id: mcee4b40b
-    at: 'report::agent, line 2995'
+    at: 'report::agent, line 2999'
     change: '`let Some(advice) = advice` is always false'
   - id: md2b036a9
-    at: 'report::agent, line 2920'
+    at: 'report::agent, line 2924'
     change: '`>` becomes `>=`'
   - id: md41cf71c
-    at: 'report::agent, line 2881'
+    at: 'report::agent, line 2885'
     change: '`out.push_str(&agent_reports(report));` is removed'
   - id: m608c9a93
-    at: 'report::agent_entry, line 3188'
+    at: 'report::agent_entry, line 3192'
     change: '`each.iter().filter(|(_, test)| test.is_some()).count() > 1` is always false'
   - id: m7db907bc
-    at: 'report::agent_entry, line 3188'
+    at: 'report::agent_entry, line 3192'
     change: '`each.iter().filter(|(_, test)| test.is_some()).count() > 1` is always true'
   - id: m90f0c059
-    at: 'report::agent_entry, line 3188'
+    at: 'report::agent_entry, line 3192'
     change: '`.filter(|(_, test)| test.is_some())` is left out'
   - id: ma242e6ad
-    at: 'report::agent_entry, line 3189'
+    at: 'report::agent_entry, line 3193'
     change: '`own` is always false'
   - id: mb89116fc
-    at: 'report::agent_entry, line 3196'
+    at: 'report::agent_entry, line 3200'
     change: '`own` is always false'
   - id: md87d2565
-    at: 'report::agent_entry, line 3211'
+    at: 'report::agent_entry, line 3215'
     change: 'returns `String::new()` instead'
   - id: mdffbde02
-    at: 'report::agent_entry, line 3188'
+    at: 'report::agent_entry, line 3192'
     change: '`>` becomes `>=`'
   - id: me4758180
-    at: 'report::agent_entry, line 3189'
+    at: 'report::agent_entry, line 3193'
     change: '`own` is always true'
   - id: mefce9da7
-    at: 'report::agent_entry, line 3160'
+    at: 'report::agent_entry, line 3164'
     change: '`other_shown.after.is_empty()` is always false'
   - id: mf055b4f2
-    at: 'report::agent_entry, line 3160'
+    at: 'report::agent_entry, line 3164'
     change: '`other_shown.after.is_empty()` is always true'
   - id: mf6349cee
-    at: 'report::agent_entry, line 3196'
+    at: 'report::agent_entry, line 3200'
     change: '`own` is always true'
   - id: m020d8a16
-    at: 'report::agent_fates, line 3104'
+    at: 'report::agent_fates, line 3108'
     change: '`out.push_str(&untrusted::fence(&agent_entry(view, &entry, words)));` is removed'
   - id: md68c4c5a
-    at: 'report::agent_fates, line 3093'
+    at: 'report::agent_fates, line 3097'
     change: '`result.status == Status::Survived` is always false'
   - id: m0c26763a
-    at: 'report::agent_reports, line 3058'
+    at: 'report::agent_reports, line 3062'
     change: 'returns `String::new()` instead'
   - id: m330a3743
-    at: 'report::agent_reports, line 3050'
+    at: 'report::agent_reports, line 3054'
     change: '`report.written.is_empty()` is always false'
   - id: m6403345b
-    at: 'report::agent_reports, line 3050'
+    at: 'report::agent_reports, line 3054'
     change: '`report.written.is_empty()` is always true'
   - id: m10f00274
-    at: 'report::agent_verdict, line 3119'
+    at: 'report::agent_verdict, line 3123'
     change: '`report.failing_alone().is_empty()` is always false'
   - id: m47ac96f9
-    at: 'report::agent_verdict, line 3124'
+    at: 'report::agent_verdict, line 3128'
     change: '`report.passed()` is always true'
   - id: m55f63edd
-    at: 'report::agent_verdict, line 3124'
+    at: 'report::agent_verdict, line 3128'
     change: 'returns `String::new()` instead'
   - id: m6c58e448
-    at: 'report::agent_verdict, line 3120'
+    at: 'report::agent_verdict, line 3124'
     change: 'returns `String::new()` instead'
   - id: mc50081d6
-    at: 'report::agent_verdict, line 3123'
+    at: 'report::agent_verdict, line 3127'
     change: 'returns `String::new()` instead'
   - id: md590a247
-    at: 'report::agent_verdict, line 3124'
+    at: 'report::agent_verdict, line 3128'
     change: '`report.passed()` is always false'
   - id: me6d52259
-    at: 'report::agent_verdict, line 3125'
+    at: 'report::agent_verdict, line 3129'
     change: 'returns `String::new()` instead'
   - id: mf2b1ea9f
-    at: 'report::agent_verdict, line 3119'
+    at: 'report::agent_verdict, line 3123'
     change: '`report.failing_alone().is_empty()` is always true'
   - id: mc759d8d0
-    at: 'report::at_typed, line 3247'
+    at: 'report::at_typed, line 3251'
     change: 'returns `Vec::new()` instead'
   - id: m3259282f
     at: 'report::audit::AridAudit::event, line 138'
@@ -7537,40 +7585,40 @@ baseline:
     at: 'report::encoded, line 209'
     change: 'returns `String::new()` instead'
   - id: m27890b9a
-    at: 'report::explained, line 3803'
+    at: 'report::explained, line 3807'
     change: 'returns `String::new()` instead'
   - id: mb52d77c4
-    at: 'report::explained, line 3805'
+    at: 'report::explained, line 3809'
     change: '`result.status == Status::Survived` is always false'
   - id: mde67aacb
-    at: 'report::explained, line 3818'
+    at: 'report::explained, line 3822'
     change: '`about(&mut out, &view, result, last, style);` is removed'
   - id: mf6a4d88a
-    at: 'report::explained, line 3806'
+    at: 'report::explained, line 3810'
     change: '`card( &mut out, &view, &Entry { main: result, also: Vec::new(), }, style, );` is removed'
   - id: m175d9675
-    at: 'report::explained_jsonl, line 4185'
+    at: 'report::explained_jsonl, line 4189'
     change: 'returns `String::new()` instead'
   - id: m2f8b478f
-    at: 'report::explained_jsonl, line 4183'
+    at: 'report::explained_jsonl, line 4187'
     change: '`out.push_str(&event.to_string());` is removed'
   - id: m3415fb02
-    at: 'report::explained_jsonl, line 4142'
+    at: 'report::explained_jsonl, line 4146'
     change: '`let Some(result) = explained_result(report)` is always false'
   - id: m5b0bd18c
-    at: 'report::explained_jsonl, line 4143'
+    at: 'report::explained_jsonl, line 4147'
     change: 'returns `String::new()` instead'
   - id: meecd1ecf
-    at: 'report::explained_jsonl, line 4184'
+    at: 'report::explained_jsonl, line 4188'
     change: '`out.push(''\n'');` is removed'
   - id: m0becb165
-    at: 'report::explained_result, line 3781'
+    at: 'report::explained_result, line 3785'
     change: '`report.found.mutants[result.mutant].id == id` is always true'
   - id: m14d759f6
-    at: 'report::explained_result, line 3774'
+    at: 'report::explained_result, line 3778'
     change: '`?` becomes `.unwrap()`'
   - id: me7a0fa1a
-    at: 'report::explained_result, line 3781'
+    at: 'report::explained_result, line 3785'
     change: '`report.found.mutants[result.mutant].id == id` is always false'
   - id: mb0377d3c
     at: 'report::failed_once, line 821'
@@ -8260,7 +8308,7 @@ baseline:
     at: 'report::id_list, line 1718'
     change: 'returns `String::new()` instead'
   - id: m7da7773a
-    at: 'report::inputs, line 3665'
+    at: 'report::inputs, line 3669'
     change: 'returns `None` instead'
   - id: m08600491
     at: 'report::is_legacy, line 769'
@@ -8272,109 +8320,109 @@ baseline:
     at: 'report::is_legacy, line 769'
     change: 'returns `true` instead'
   - id: m11f4b724
-    at: 'report::jsonl, line 3404'
+    at: 'report::jsonl, line 3408'
     change: '`report.watched.is_empty()` is always false'
   - id: m2f5d00ec
-    at: 'report::jsonl, line 3377'
+    at: 'report::jsonl, line 3381'
     change: '`let Some(found) = report .comparison .as_ref() .filter(|found| found.other_operators.is_none())` is always false'
   - id: m3314d3ec
-    at: 'report::jsonl, line 3310'
+    at: 'report::jsonl, line 3314'
     change: '`report.threshold.fract() == 0.0` is always true'
   - id: m4e171aa7
-    at: 'report::jsonl, line 3272'
+    at: 'report::jsonl, line 3276'
     change: '`report.revised.contains_key(&result.mutant)` is always false'
   - id: m575cd890
-    at: 'report::jsonl, line 3404'
+    at: 'report::jsonl, line 3408'
     change: '`report.watched.is_empty()` is always true'
   - id: m59a6abdb
-    at: 'report::jsonl, line 3256'
+    at: 'report::jsonl, line 3260'
     change: '`lines.push(run_started::<E>( &report.project.package, E::run_fields(&report.ext), report.share.as_ref().map(crate::run::Tag::json), &at_typed(report), E::property_tests(&report.project), ));` is removed'
   - id: m71dcac90
-    at: 'report::jsonl, line 3334'
+    at: 'report::jsonl, line 3338'
     change: '`none_reached(report)` is always false'
   - id: m7f018f2d
-    at: 'report::jsonl, line 3334'
+    at: 'report::jsonl, line 3338'
     change: '`none_reached(report)` is always true'
   - id: m82cc977e
-    at: 'report::jsonl, line 3325'
+    at: 'report::jsonl, line 3329'
     change: '`report.only` is always true'
   - id: m83f0030d
-    at: 'report::jsonl, line 3272'
+    at: 'report::jsonl, line 3276'
     change: '`report.revised.contains_key(&result.mutant)` is always true'
   - id: m8feaa1e0
-    at: 'report::jsonl, line 3407'
+    at: 'report::jsonl, line 3411'
     change: '`report.order_dependent.is_empty()` is always false'
   - id: m94369d2c
-    at: 'report::jsonl, line 3323'
+    at: 'report::jsonl, line 3327'
     change: '`report.at.is_empty()` is always true'
   - id: m9a82c5bf
-    at: 'report::jsonl, line 3275'
+    at: 'report::jsonl, line 3279'
     change: '`lines.push(revised);` is removed'
   - id: ma28fd710
-    at: 'report::jsonl, line 3267'
+    at: 'report::jsonl, line 3271'
     change: '`.filter(|_| !report.streamed)` is left out'
   - id: mbf1db642
-    at: 'report::jsonl, line 3448'
+    at: 'report::jsonl, line 3452'
     change: '`lines.push(finished);` is removed'
   - id: mda16eddb
-    at: 'report::jsonl, line 3323'
+    at: 'report::jsonl, line 3327'
     change: '`report.at.is_empty()` is always false'
   - id: me558f2d9
-    at: 'report::jsonl, line 3407'
+    at: 'report::jsonl, line 3411'
     change: '`report.order_dependent.is_empty()` is always true'
   - id: mf5c6ea06
-    at: 'report::jsonl, line 3310'
+    at: 'report::jsonl, line 3314'
     change: '`report.threshold.fract() == 0.0` is always false'
   - id: mf9828b7c
-    at: 'report::jsonl, line 3255'
+    at: 'report::jsonl, line 3259'
     change: '`report.streamed` is always false'
   - id: mfae72058
-    at: 'report::jsonl, line 3255'
+    at: 'report::jsonl, line 3259'
     change: '`report.streamed` is always true'
   - id: mfb7647d0
-    at: 'report::jsonl, line 3325'
+    at: 'report::jsonl, line 3329'
     change: '`report.only` is always false'
   - id: mff447916
-    at: 'report::jsonl, line 3426'
+    at: 'report::jsonl, line 3430'
     change: '`let Some(audit) = audit::AridAudit::of(report)` is always false'
   - id: m3b80c17d
-    at: 'report::last_run, line 3764'
+    at: 'report::last_run, line 3768'
     change: '`mutant["id"] == id` is always true'
   - id: m5b81724c
-    at: 'report::last_run, line 3761'
+    at: 'report::last_run, line 3765'
     change: '`?` becomes `.unwrap()`'
   - id: m9eb11d2e
-    at: 'report::last_run, line 3760'
+    at: 'report::last_run, line 3764'
     change: 'returns `None` instead'
   - id: ma359c748
-    at: 'report::last_run, line 3764'
+    at: 'report::last_run, line 3768'
     change: '`mutant["id"] == id` is always false'
   - id: mb68ce67b
-    at: 'report::last_run, line 3759'
+    at: 'report::last_run, line 3763'
     change: '`?` becomes `.unwrap()`'
   - id: me9168ab3
-    at: 'report::last_run, line 3758'
+    at: 'report::last_run, line 3762'
     change: '`?` becomes `.unwrap()`'
   - id: m19fb74c4
-    at: 'report::last_words, line 4044'
+    at: 'report::last_words, line 4048'
     change: 'returns `String::new()` instead'
   - id: m1a1fa613
-    at: 'report::last_words, line 4042'
+    at: 'report::last_words, line 4046'
     change: 'returns `String::new()` instead'
   - id: m299af145
-    at: 'report::last_words, line 4041'
+    at: 'report::last_words, line 4045'
     change: 'returns `String::new()` instead'
   - id: m4d759d45
-    at: 'report::last_words, line 4033'
+    at: 'report::last_words, line 4037'
     change: 'returns `String::new()` instead'
   - id: m72f83a43
-    at: 'report::last_words, line 4031'
+    at: 'report::last_words, line 4035'
     change: 'returns `String::new()` instead'
   - id: mbe1404c6
-    at: 'report::last_words, line 4043'
+    at: 'report::last_words, line 4047'
     change: 'returns `String::new()` instead'
   - id: mde8f0773
-    at: 'report::last_words, line 4040'
+    at: 'report::last_words, line 4044'
     change: 'returns `String::new()` instead'
   - id: md5263f40
     at: 'report::left_out_nothing, line 1370'
@@ -8422,76 +8470,76 @@ baseline:
     at: 'report::mutant_command, line 670'
     change: 'returns `String::new()` instead'
   - id: m002fd385
-    at: 'report::mutant_event, line 3635'
+    at: 'report::mutant_event, line 3639'
     change: '`let Some(call) = E::starting_call(function, found)` is always false'
   - id: m02e75d9e
-    at: 'report::mutant_event, line 3625'
+    at: 'report::mutant_event, line 3629'
     change: '`let Some((test, found)) = missed.then(|| suggested(view, result)).flatten()` is always false'
   - id: m0b1a0374
-    at: 'report::mutant_event, line 3585'
+    at: 'report::mutant_event, line 3589'
     change: '`let Some(near) = mutant.near_unsafe` is always false'
   - id: m1ff5a520
-    at: 'report::mutant_event, line 3641'
+    at: 'report::mutant_event, line 3645'
     change: '`result.status == Status::Timeout` is always true'
   - id: m2203b015
-    at: 'report::mutant_event, line 3598'
+    at: 'report::mutant_event, line 3602'
     change: '`let Some(case) = E::caught_case(view.project, result)` is always false'
   - id: m30450d0a
-    at: 'report::mutant_event, line 3521'
+    at: 'report::mutant_event, line 3525'
     change: '`same_but_brackets(text, &claim, (&mutant.caret, after))` is always false'
   - id: m3a4de388
-    at: 'report::mutant_event, line 3575'
+    at: 'report::mutant_event, line 3579'
     change: '`result.status == Status::Ignored` is always false'
   - id: m3cb89473
-    at: 'report::mutant_event, line 3624'
+    at: 'report::mutant_event, line 3628'
     change: '`result.status == Status::Survived` is always false'
   - id: m3e731f5f
-    at: 'report::mutant_event, line 3641'
+    at: 'report::mutant_event, line 3645'
     change: '`let Some(limit) = result.limit.filter(|_| result.status == Status::Timeout)` is always false'
   - id: m431f29bf
-    at: 'report::mutant_event, line 3565'
+    at: 'report::mutant_event, line 3569'
     change: '`fields.shift_insert(at, "docs".to_string(), json!(docs));` is removed'
   - id: m683b160e
-    at: 'report::mutant_event, line 3563'
+    at: 'report::mutant_event, line 3567'
     change: '`key == "operator"` is always false'
   - id: m6ac28743
-    at: 'report::mutant_event, line 3644'
+    at: 'report::mutant_event, line 3648'
     change: '`missed` is always false'
   - id: m6e3d2eba
-    at: 'report::mutant_event, line 3564'
+    at: 'report::mutant_event, line 3568'
     change: '`+` becomes `-`'
   - id: m7a9d1760
-    at: 'report::mutant_event, line 3604'
+    at: 'report::mutant_event, line 3608'
     change: '`result.killed_by_all.is_empty()` is always false'
   - id: m7ae2adc4
-    at: 'report::mutant_event, line 3577'
+    at: 'report::mutant_event, line 3581'
     change: '`let Some(rule) = E::arid_rule(reason)` is always false'
   - id: m802bfea9
-    at: 'report::mutant_event, line 3563'
+    at: 'report::mutant_event, line 3567'
     change: '`key == "operator"` is always true'
   - id: ma3f01899
-    at: 'report::mutant_event, line 3604'
+    at: 'report::mutant_event, line 3608'
     change: '`result.killed_by_all.is_empty()` is always true'
   - id: mcc90b6d3
-    at: 'report::mutant_event, line 3572'
+    at: 'report::mutant_event, line 3576'
     change: '`result.status != Status::Timeout` is always true'
   - id: mcf8634ce
-    at: 'report::mutant_event, line 3521'
+    at: 'report::mutant_event, line 3525'
     change: '`same_but_brackets(text, &claim, (&mutant.caret, after))` is always true'
   - id: md2b1ab2a
-    at: 'report::mutant_event, line 3582'
+    at: 'report::mutant_event, line 3586'
     change: '`let Some(partner) = crate::sites::partner_of(mutant)` is always false'
   - id: mdc944de3
-    at: 'report::mutant_event, line 3641'
+    at: 'report::mutant_event, line 3645'
     change: '`result.status == Status::Timeout` is always false'
   - id: me567fed5
-    at: 'report::mutant_event, line 3619'
+    at: 'report::mutant_event, line 3623'
     change: '`let Some(inputs) = inputs(result)` is always false'
   - id: mef7153fb
-    at: 'report::mutant_event, line 3575'
+    at: 'report::mutant_event, line 3579'
     change: '`result.status == Status::Ignored` is always true'
   - id: mf3e94366
-    at: 'report::mutant_event, line 3627'
+    at: 'report::mutant_event, line 3631'
     change: '`let Some(found) = found` is always false'
   - id: m010c91b5
     at: 'report::mutants_row, line 2435'
@@ -8764,7 +8812,7 @@ baseline:
     at: 'report::none_reached_line, line 1350'
     change: 'returns `String::new()` instead'
   - id: m9f2e2c96
-    at: 'report::not_built, line 2801'
+    at: 'report::not_built, line 2805'
     change: 'returns `None` instead'
   - id: m218d08f0
     at: 'report::not_covered, line 2056'
@@ -8818,40 +8866,40 @@ baseline:
     at: 'report::not_covered_places, line 1985'
     change: '`by_place.sort_by_key(|((function, line), _)| (found.iter().position(|f| f == function), *line));` is removed'
   - id: maea430f8
-    at: 'report::not_mutated, line 2742'
+    at: 'report::not_mutated, line 2746'
     change: 'returns `Vec::new()` instead'
   - id: m53affde6
-    at: 'report::not_mutated_unsafe, line 2785'
+    at: 'report::not_mutated_unsafe, line 2789'
     change: '`count > 0` is always false'
   - id: ma296abe6
-    at: 'report::not_mutated_unsafe, line 2785'
+    at: 'report::not_mutated_unsafe, line 2789'
     change: '`>` becomes `>=`'
   - id: mc3893c48
-    at: 'report::not_mutated_unsafe, line 2785'
+    at: 'report::not_mutated_unsafe, line 2789'
     change: 'returns `None` instead'
   - id: me0c806ea
-    at: 'report::not_mutated_unsafe, line 2785'
+    at: 'report::not_mutated_unsafe, line 2789'
     change: '`count > 0` is always true'
+  - id: m17f22ef8
+    at: 'report::on_new_misses, line 2735'
+    change: 'returns `String::new()` instead'
   - id: m561eb471
-    at: 'report::on_new_misses, line 2718'
+    at: 'report::on_new_misses, line 2720'
     change: '`added.is_empty()` is always false'
   - id: m7ef78bd4
-    at: 'report::on_new_misses, line 2718'
+    at: 'report::on_new_misses, line 2720'
     change: '`judged.below_floor(report)` is always true'
-  - id: m9c5bd778
-    at: 'report::on_new_misses, line 2719'
-    change: 'returns `String::new()` instead'
   - id: m9f6c5f9c
-    at: 'report::on_new_misses, line 2718'
+    at: 'report::on_new_misses, line 2720'
     change: '`judged.below_floor(report)` is always false'
   - id: ma69aa68b
-    at: 'report::on_new_misses, line 2718'
+    at: 'report::on_new_misses, line 2720'
     change: '`added.is_empty()` is always true'
   - id: mad2c42cd
-    at: 'report::on_new_misses, line 2718'
+    at: 'report::on_new_misses, line 2720'
     change: '`&&` becomes `||`'
-  - id: mba4bfd21
-    at: 'report::on_new_misses, line 2731'
+  - id: md2c405ec
+    at: 'report::on_new_misses, line 2721'
     change: 'returns `String::new()` instead'
   - id: m0d2c2c5b
     at: 'report::only_flaky, line 858'
@@ -8884,31 +8932,31 @@ baseline:
     at: 'report::or_only_flaky, line 1543'
     change: '`report.flaky.is_empty()` is always false'
   - id: m120c4629
-    at: 'report::outcome_card, line 3896'
+    at: 'report::outcome_card, line 3900'
     change: '`result.covered_by.is_empty()` is always false'
   - id: m27944799
-    at: 'report::outcome_card, line 3893'
+    at: 'report::outcome_card, line 3897'
     change: '`.filter(|note| !crate::words::says_missed(note))` is left out'
   - id: m64c441f9
-    at: 'report::outcome_card, line 3898'
+    at: 'report::outcome_card, line 3902'
     change: '`notes.push(format!("covered by {}", names(&result.covered_by)));` is removed'
   - id: m6b5068f3
-    at: 'report::outcome_card, line 3887'
+    at: 'report::outcome_card, line 3891'
     change: '`before_and_after(out, &g, &view.changed_lines(mutant), style);` is removed'
   - id: m74fe6773
-    at: 'report::outcome_card, line 3896'
+    at: 'report::outcome_card, line 3900'
     change: '`result.covered_by.is_empty()` is always true'
   - id: m9c293fa1
-    at: 'report::outcome_card, line 3905'
+    at: 'report::outcome_card, line 3909'
     change: '`index == 0` is always true'
   - id: mb28263e5
-    at: 'report::outcome_card, line 3888'
+    at: 'report::outcome_card, line 3892'
     change: '`operator_line(out, &g, mutant.operator, docs.as_deref(), style);` is removed'
   - id: md857a000
-    at: 'report::outcome_card, line 3901'
+    at: 'report::outcome_card, line 3905'
     change: '`notes.extend(result.flaky_catch_by.as_deref().map(flaky_catch));` is removed'
   - id: mdc7a7574
-    at: 'report::outcome_card, line 3900'
+    at: 'report::outcome_card, line 3904'
     change: '`notes.extend(result.false_catch_by.as_deref().map(false_catch));` is removed'
   - id: m9e70e3fd
     at: 'report::percent, line 1002'
@@ -8971,13 +9019,13 @@ baseline:
     at: 'report::replace_words, line 1708'
     change: '`next == ''_''` is always false'
   - id: m82292bdf
-    at: 'report::round1, line 3456'
+    at: 'report::round1, line 3460'
     change: 'returns `0.0` instead'
   - id: m8340d26b
-    at: 'report::round1, line 3456'
+    at: 'report::round1, line 3460'
     change: '`/` becomes `*`'
   - id: mb14954b3
-    at: 'report::round1, line 3456'
+    at: 'report::round1, line 3460'
     change: '`*` becomes `/`'
   - id: m01e215a8
     at: 'report::rows, line 2356'
@@ -9085,55 +9133,55 @@ baseline:
     at: 'report::run_failed, line 1013'
     change: '`strip_prefix` becomes `strip_suffix`'
   - id: m158f52ee
-    at: 'report::run_started, line 3227'
+    at: 'report::run_started, line 3231'
     change: '`fields.insert("decline".into(), json!(DECLINE));` is removed'
   - id: m636bc7d3
-    at: 'report::run_started, line 3234'
+    at: 'report::run_started, line 3238'
     change: '`at.is_empty()` is always true'
   - id: m9b942de0
-    at: 'report::run_started, line 3226'
+    at: 'report::run_started, line 3230'
     change: '`fields.insert("rule".into(), json!(RULE));` is removed'
   - id: mc0161a43
-    at: 'report::run_started, line 3228'
+    at: 'report::run_started, line 3232'
     change: '`fields.extend(own);` is removed'
   - id: mc949b110
-    at: 'report::run_started, line 3239'
+    at: 'report::run_started, line 3243'
     change: '`let Some(properties) = properties` is always false'
   - id: mddd31166
-    at: 'report::run_started, line 3231'
+    at: 'report::run_started, line 3235'
     change: '`let Some(share) = share` is always false'
   - id: me8d2ec03
-    at: 'report::run_started, line 3225'
+    at: 'report::run_started, line 3229'
     change: '`fields.insert("project".into(), json!(package));` is removed'
   - id: mfb438b6c
-    at: 'report::run_started, line 3234'
+    at: 'report::run_started, line 3238'
     change: '`at.is_empty()` is always false'
   - id: m1c1fe86e
     at: 'report::running, line 1075'
     change: 'returns `String::new()` instead'
   - id: mbbc71c59
-    at: 'report::said_input, line 4203'
+    at: 'report::said_input, line 4207'
     change: 'returns `String::new()` instead'
   - id: m012c5b1b
-    at: 'report::same_but_brackets, line 3505'
+    at: 'report::same_but_brackets, line 3509'
     change: 'returns `false` instead'
   - id: m5d3b148c
-    at: 'report::same_but_brackets, line 3499'
+    at: 'report::same_but_brackets, line 3503'
     change: '`min` becomes `max`'
   - id: m78ec6d08
-    at: 'report::same_but_brackets, line 3502'
+    at: 'report::same_but_brackets, line 3506'
     change: '`-` becomes `+`'
   - id: m7edac95c
-    at: 'report::same_but_brackets, line 3502'
+    at: 'report::same_but_brackets, line 3506'
     change: '`local.replace_range(range.start - region.start..range.end - region.start, by);` is removed'
   - id: m81fc1daa
-    at: 'report::same_but_brackets, line 3502'
+    at: 'report::same_but_brackets, line 3506'
     change: '`-` becomes `+`'
   - id: m89a7bfd4
-    at: 'report::same_but_brackets, line 3505'
+    at: 'report::same_but_brackets, line 3509'
     change: 'returns `true` instead'
   - id: mb4e7a04b
-    at: 'report::same_but_brackets, line 3499'
+    at: 'report::same_but_brackets, line 3503'
     change: '`max` becomes `min`'
   - id: m13c59eff
     at: 'report::sarif::directory_uri, line 177'
@@ -9208,7 +9256,7 @@ baseline:
     at: 'report::score_row, line 2568'
     change: '`report.covered_score().is_some()` is always false'
   - id: mde77cebb
-    at: 'report::sites_plain, line 3746'
+    at: 'report::sites_plain, line 3750'
     change: 'returns `String::new()` instead'
   - id: m8178ec8a
     at: 'report::skip_kind, line 2509'
@@ -9226,22 +9274,22 @@ baseline:
     at: 'report::skipped_by_kind, line 2467'
     change: '`+=` becomes `-=`'
   - id: m3efc67f4
-    at: 'report::suggested, line 3683'
+    at: 'report::suggested, line 3687'
     change: '`?` becomes `.unwrap()`'
   - id: mbb933f22
-    at: 'report::suggested, line 3696'
+    at: 'report::suggested, line 3700'
     change: 'returns `None` instead'
   - id: m11b2aa12
-    at: 'report::suggestion, line 3733'
+    at: 'report::suggestion, line 3737'
     change: '`named.meaning.is_empty()` is always true'
   - id: m3b0e93cc
-    at: 'report::suggestion, line 3728'
+    at: 'report::suggestion, line 3732'
     change: '`let Some(named) = view.named(result)` is always false'
   - id: m927685df
-    at: 'report::suggestion, line 3733'
+    at: 'report::suggestion, line 3737'
     change: '`named.meaning.is_empty()` is always false'
   - id: mefdf73cd
-    at: 'report::suggestion, line 3712'
+    at: 'report::suggestion, line 3716'
     change: '`min` becomes `max`'
   - id: m00ff59fd
     at: 'report::summary, line 2110'
@@ -9298,13 +9346,13 @@ baseline:
     at: 'report::tests_left_out, line 2596'
     change: 'returns `String::new()` instead'
   - id: m691c5fac
-    at: 'report::timed_out, line 3792'
+    at: 'report::timed_out, line 3796'
     change: 'returns `String::new()` instead'
   - id: m7179657f
-    at: 'report::timed_out, line 3791'
+    at: 'report::timed_out, line 3795'
     change: 'returns `String::new()` instead'
   - id: m4a011470
-    at: 'report::token, line 3486'
+    at: 'report::token, line 3490'
     change: 'returns `None` instead'
   - id: m48cc7042
     at: 'report::unmatched_line, line 1365'
@@ -9508,7 +9556,7 @@ baseline:
     at: 'report::watched_line, line 955'
     change: 'returns `String::new()` instead'
   - id: m6bc774fd
-    at: 'report::whole_number, line 4195'
+    at: 'report::whole_number, line 4199'
     change: '`<` becomes `<=`'
   - id: m0819096e
     at: 'report::worst_at, line 2542'
@@ -10929,3 +10977,59 @@ baseline:
   - id: m5846c37c
     at: 'working_files::WorkingFiles::written, line 56'
     change: '`written.sort();` is removed'
+# These timed out when the baseline was taken, which counts as caught: one missed now isn't new.
+timeouts:
+  - id: m4e953c18
+    at: 'config::Configuring::test_names, line 65'
+    change: '`module = above;` is removed'
+  - id: mff918444
+    at: 'gate_budget::Budget::count_wait_before_run, line 70'
+    change: '`min` becomes `max`'
+  - id: m68d54a72
+    at: 'gate_count::wait, line 179'
+    change: '`Instant::now() >= until` is always false'
+  - id: m2dc5f195
+    at: 'likely::check, line 73'
+    change: '`.filter(|test| !handled.contains(*test))` is left out'
+  - id: ma529b230
+    at: 'likely::check, line 79'
+    change: '`handled.extend(to_drop.iter().cloned());` is removed'
+  - id: me4d4688e
+    at: 'likely::check, line 76'
+    change: '`to_drop.is_empty()` is always false'
+  - id: m4b3b2988
+    at: 'progress::Inner<E>::tick, line 1135'
+    change: '`state.stopped` is always false'
+  - id: mbb69f849
+    at: 'progress::Progress<E>::finished, line 604'
+    change: '`let Some(mut state) = self.inner.lock()` is always false'
+  - id: m205b8a7a
+    at: 'report::files::logs, line 193'
+    change: '`rest = tail;` is removed'
+  - id: m82ca2763
+    at: 'report::link_ids, line 218'
+    change: '`rest.is_empty()` is always false'
+  - id: md1f10912
+    at: 'report::link_ids, line 231'
+    change: '`+` becomes `-`'
+  - id: mfdd0fcee
+    at: 'report::link_ids, line 231'
+    change: '`rest = &rest[plain.len() + escape.len()..];` is removed'
+  - id: m472452f4
+    at: 'report::replace_words, line 1711'
+    change: '`rest = after;` is removed'
+  - id: m5a416cb4
+    at: 'report::replace_words, line 1704'
+    change: '`+` becomes `-`'
+  - id: m97dbd69c
+    at: 'twins::mark::first, line 51'
+    change: '`at = set[at];` is removed'
+  - id: m9c639f6b
+    at: 'twins::mark::first, line 49'
+    change: '`set[at] != at` is always true'
+  - id: m3f7ebce1
+    at: 'work_lock::hold, line 30'
+    change: '`holding == directory` is always false'
+  - id: m5f6776ed
+    at: 'work_lock::hold, line 30'
+    change: '`held.iter().any(|(holding, _)| holding == directory)` is always false'

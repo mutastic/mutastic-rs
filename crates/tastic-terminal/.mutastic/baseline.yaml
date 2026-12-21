@@ -81,3 +81,23 @@ baseline:
   - id: m8dc77e87
     at: 'width, line 169'
     change: 'returns `None` instead'
+# These timed out when the baseline was taken, which counts as caught: one missed now isn't new.
+timeouts:
+  - id: m17846f9b
+    at: '<Listener<H> as Drop>::drop, line 257'
+    change: '`self.stop.store(true, Ordering::Relaxed);` is removed'
+  - id: m2aa94355
+    at: 'Listener<H>::start, line 240'
+    change: '`asked.store(true, Ordering::Relaxed);` is removed'
+  - id: m63baec75
+    at: 'Listener<H>::start, line 238'
+    change: '`stopping.load(Ordering::Relaxed)` is always false'
+  - id: m66f19d2f
+    at: 'Listener<H>::start, line 238'
+    change: '`stopping.load(Ordering::Relaxed)` is always true'
+  - id: m919ef3b4
+    at: 'Listener<H>::start, line 239'
+    change: '`key() == Some(b''t'')` is always false'
+  - id: me6559646
+    at: 'Listener<H>::start, line 239'
+    change: '`key() == Some(b''t'')` is always true'
