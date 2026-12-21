@@ -14,12 +14,14 @@
 # many, and `mutastic baseline crates/<crate> --prune` drops them. A new crate takes its baseline
 # (`mutastic baseline crates/<crate>`) in the pull request that adds it.
 #
-# The mutastic that judges is the released one, installed by its installer at the version below,
-# not the one this checkout builds, as self.yml's is: a change to how mutastic finds or runs
-# mutants is judged by a mutastic that doesn't have it, so it can't pass itself. The baselines
-# were taken by this version. Move it forward on purpose, and prune or take the baselines again
-# with the new version in the same pull request, as a newer mutastic may find what an older one
-# didn't. Actions are pinned to a commit: a tag can be moved.
+# The mutastic that judges is built from a fixed commit of main, MUTASTIC_JUDGE below, not from the
+# checkout, as self.yml's is: a change to how mutastic finds or runs mutants is judged by a
+# mutastic that doesn't have it, so it can't pass itself. It's a commit rather than a release
+# because the baselines' `timeouts:` (decision 85), which keep a mutant that timed out when the
+# baseline was taken from failing the run when a faster machine finishes it, came after 1.5.4.
+# The baselines were taken by this commit. Move it forward on purpose, to a later commit or a
+# release, and prune or take the baselines again with it in the same pull request, as a newer
+# mutastic may find what an older one didn't. Actions are pinned to a commit: a tag can be moved.
 name: Mutants
 
 on:
@@ -33,7 +35,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  MUTASTIC_NATIVE_VERSION: 1.5.4
+  # main after #369, which added the baselines' timeouts.
+  MUTASTIC_JUDGE: 63fe89eb8a7a5f6c069bac5dd554553bbc55bef3
   # The tests run mutastic many times over, as ci.yml's do: none of those runs is this job's, so
   # none annotates it or adds to its summary, and none prints `::warning` lines among the events
   # the samples tests read (self.yml).
@@ -49,11 +52,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The judging mutastic, built once from MUTASTIC_JUDGE for the jobs below, as self.yml builds its
+  # own from the checkout.
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.MUTASTIC_JUDGE }}
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: judge-${{ env.MUTASTIC_JUDGE }}
+      - run: cargo build --release --locked --bin mutastic
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutastic-judge
+          path: target/release/mutastic
+          retention-days: 1
+
   # The shares the change's mutants run in, a crate at a time: none for a crate the change doesn't
   # touch, and for one it does, a share for every 8 mutants on its changed lines, from 1 to 6, so
   # each ends inside its job's 30 minutes (scripts/mutant-shards.sh says how it counts). Read from
   # the tree, so a new crate is run without a change here.
   crates:
+    needs: judge
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -65,9 +89,13 @@ jobs:
           fetch-depth: 0
       # mutastic reads each crate through cargo to list its mutants; it builds nothing.
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutastic-judge
+          path: ${{ runner.temp }}/judge
       - run: |
-          curl -fsSL https://mutastic.io/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          chmod +x "$RUNNER_TEMP/judge/mutastic"
+          echo "$RUNNER_TEMP/judge" >> "$GITHUB_PATH"
       - id: shards
         run: sh scripts/mutant-shards.sh "$BASE" >> "$GITHUB_OUTPUT"
         env:
@@ -79,7 +107,7 @@ jobs:
   # mutants, two at a time, as self.yml's shares do: each test process takes fixture copies no
   # other holds, so two mutants at once share no folder.
   changed:
-    needs: crates
+    needs: [judge, crates]
     if: needs.crates.outputs.shards != '[]'
     name: mutants (${{ matrix.crate }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ubuntu-latest
@@ -94,9 +122,13 @@ jobs:
           # The history back to where the change left main, which --since diffs against.
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutastic-judge
+          path: ${{ runner.temp }}/judge
       - run: |
-          curl -fsSL https://mutastic.io/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          chmod +x "$RUNNER_TEMP/judge/mutastic"
+          echo "$RUNNER_TEMP/judge" >> "$GITHUB_PATH"
       # No new miss in this share: --fail-on-new judges each share on the crate's baseline, so a
       # miss fails the share that ran it. A crate in one share runs as a whole --since run does.
       - run: >-
@@ -120,7 +152,7 @@ jobs:
   # crates job that didn't finish. It runs whatever came before, so it's never skipped, which a
   # required check would count as passing.
   mutants:
-    needs: [crates, changed]
+    needs: [judge, crates, changed]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
