@@ -1,0 +1,103 @@
+# The mutants this project missed when its baseline was taken, written by `mutastic baseline`.
+# Commit it. A miss that isn't here is new: the gate holds only new misses. As tests
+# catch these, `mutastic baseline --prune` drops them; it never takes in new misses.
+operators: defaults
+baseline:
+  - id: m0fd0a09d
+    at: '<Guard as Drop>::drop, line 163'
+    change: '`sys::guard(false);` is removed'
+  - id: m214cacf2
+    at: '<Listener<H> as Drop>::drop, line 259'
+    change: '`let _ = reader.join();` is removed'
+  - id: mb57a10ac
+    at: '<Listener<H> as Drop>::drop, line 258'
+    change: '`let Some(reader) = self.reader.take()` is always false'
+  - id: m53b3e7a9
+    at: 'Guard::take, line 156'
+    change: '`sys::guard(true);` is removed'
+  - id: m813e8322
+    at: 'Keys::listening, line 204'
+    change: 'returns `true` instead'
+  - id: ma78d7830
+    at: 'Keys::listening, line 204'
+    change: 'returns `false` instead'
+  - id: m90ff74bd
+    at: 'catch_interrupts, line 111'
+    change: '`sys::guard(on);` is removed'
+  - id: m95889651
+    at: 'catch_interrupts, line 110'
+    change: '`CATCHING.store(on, Ordering::Relaxed);` is removed'
+  - id: m922d91d9
+    at: 'listen_for_signals, line 179'
+    change: '`sys::listen_for_signals();` is removed'
+  - id: m7db8b583
+    at: 'stopping, line 98'
+    change: 'returns `true` instead'
+  - id: mff6d9bbb
+    at: 'stopping, line 98'
+    change: 'returns `false` instead'
+  - id: mf893745e
+    at: 'sys::<Held as Drop>::drop, line 178'
+    change: '`give_back(&C, &MODES);` is removed'
+  - id: m8027c7b5
+    at: 'sys::Held::take, line 172'
+    change: 'returns `None` instead'
+  - id: md8f8a24a
+    at: 'sys::ffi::on_leave, line 319'
+    change: '`super::on_leave(signum);` is removed'
+  - id: m44bcbe1a
+    at: 'sys::guard, line 164'
+    change: '`guard_with(&C, on);` is removed'
+  - id: mf0605631
+    at: 'sys::key, line 188'
+    change: 'returns `None` instead'
+  - id: m18c1a53c
+    at: 'sys::on_leave, line 201'
+    change: '`signum == SIGTERM` is always false'
+  - id: m2149a3cc
+    at: 'sys::on_leave, line 201'
+    change: '`signum == SIGINT` is always true'
+  - id: m39713859
+    at: 'sys::on_leave, line 201'
+    change: '`signum == SIGINT` is always false'
+  - id: m4b0972a3
+    at: 'sys::on_leave, line 205'
+    change: '`super::caught(before)` is always false'
+  - id: m4d2a54a9
+    at: 'sys::on_leave, line 201'
+    change: '`||` becomes `&&`'
+  - id: m6592f755
+    at: 'sys::on_leave, line 201'
+    change: '`signum == SIGTERM` is always true'
+  - id: md68d82b0
+    at: 'sys::on_leave, line 205'
+    change: '`super::caught(before)` is always true'
+  - id: me0c520cd
+    at: 'sys::on_leave, line 209'
+    change: '`on_signal(&C, &MODES, &super::TAB, signum);` is removed'
+  - id: m41bea06d
+    at: 'sys::width, line 156'
+    change: 'returns `None` instead'
+  - id: m8dc77e87
+    at: 'width, line 169'
+    change: 'returns `None` instead'
+# These timed out when the baseline was taken, which counts as caught: one missed now isn't new.
+timeouts:
+  - id: m17846f9b
+    at: '<Listener<H> as Drop>::drop, line 257'
+    change: '`self.stop.store(true, Ordering::Relaxed);` is removed'
+  - id: m2aa94355
+    at: 'Listener<H>::start, line 240'
+    change: '`asked.store(true, Ordering::Relaxed);` is removed'
+  - id: m63baec75
+    at: 'Listener<H>::start, line 238'
+    change: '`stopping.load(Ordering::Relaxed)` is always false'
+  - id: m66f19d2f
+    at: 'Listener<H>::start, line 238'
+    change: '`stopping.load(Ordering::Relaxed)` is always true'
+  - id: m919ef3b4
+    at: 'Listener<H>::start, line 239'
+    change: '`key() == Some(b''t'')` is always false'
+  - id: me6559646
+    at: 'Listener<H>::start, line 239'
+    change: '`key() == Some(b''t'')` is always true'

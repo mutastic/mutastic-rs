@@ -1,0 +1,590 @@
+# The mutants this project missed when its baseline was taken, written by `mutastic baseline`.
+# Commit it. A miss that isn't here is new: the gate holds only new misses. As tests
+# catch these, `mutastic baseline --prune` drops them; it never takes in new misses.
+operators: defaults
+baseline:
+  - id: m0711937e
+    at: 'commands::CliOption::example_for, line 131'
+    change: '`strip_prefix` becomes `strip_suffix`'
+  - id: m254f511c
+    at: 'commands::CliOption::example_for, line 136'
+    change: '`command.takes_id` is always false'
+  - id: m259a3b2c
+    at: 'commands::CliOption::example_for, line 141'
+    change: 'returns `String::new()` instead'
+  - id: m28419f2c
+    at: 'commands::CliOption::example_for, line 129'
+    change: '`self .example .strip_prefix(D::TOOL) .is_some_and(|rest| rest.starts_with('' ''))` is always false'
+  - id: m2e1d8850
+    at: 'commands::CliOption::example_for, line 136'
+    change: '`D::WITHOUT_ID.contains(&self.name)` is always false'
+  - id: m59a1fe4d
+    at: 'commands::CliOption::example_for, line 136'
+    change: '`&&` becomes `||`'
+  - id: m65831e7d
+    at: 'commands::CliOption::example_for, line 132'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m84891adb
+    at: 'commands::CliOption::example_for, line 136'
+    change: '`D::WITHOUT_ID.contains(&self.name)` is always true'
+  - id: ma0bc1619
+    at: 'commands::CliOption::example_for, line 136'
+    change: '`command.takes_id` is always true'
+  - id: mcfb16fee
+    at: 'commands::CliOption::example_for, line 134'
+    change: 'returns `String::new()` instead'
+  - id: mef84ac48
+    at: 'commands::CliOption::example_for, line 129'
+    change: '`self .example .strip_prefix(D::TOOL) .is_some_and(|rest| rest.starts_with('' ''))` is always true'
+  - id: m3b20bdb7
+    at: 'commands::CliOption::synopsis, line 123'
+    change: 'returns `String::new()` instead'
+  - id: m47c31494
+    at: 'commands::CliOption::synopsis, line 122'
+    change: 'returns `String::new()` instead'
+  - id: md04ccf17
+    at: 'commands::CliOption::synopsis, line 121'
+    change: 'returns `String::new()` instead'
+  - id: m90a8f94c
+    at: 'commands::Kind::name, line 91'
+    change: 'returns `""` instead'
+  - id: ma7938432
+    at: 'commands::Kind::name, line 89'
+    change: 'returns `""` instead'
+  - id: mb8af0081
+    at: 'commands::Kind::name, line 90'
+    change: 'returns `""` instead'
+  - id: mcbbca2d1
+    at: 'commands::Kind::name, line 92'
+    change: 'returns `""` instead'
+  - id: m034818a2
+    at: 'commands::accepts, line 195'
+    change: 'returns `Ok(())` instead'
+  - id: m051fb1db
+    at: 'commands::accepts, line 177'
+    change: '`let Some(option) = option::<D>(name)` is always false'
+  - id: m090ac55a
+    at: 'commands::accepts, line 194'
+    change: '`value.is_some()` is always true'
+  - id: m130138a1
+    at: 'commands::accepts, line 178'
+    change: 'returns `Ok(())` instead'
+  - id: m51d36646
+    at: 'commands::accepts, line 194'
+    change: '`&&` becomes `||`'
+  - id: m98045e8c
+    at: 'commands::accepts, line 194'
+    change: '`option.kind == Kind::Flag` is always true'
+  - id: maedb4297
+    at: 'commands::accepts, line 183'
+    change: '`let Some(command) = command` is always false'
+  - id: mb171dc7f
+    at: 'commands::accepts, line 185'
+    change: 'returns `Ok(())` instead'
+  - id: mbaaf110a
+    at: 'commands::accepts, line 194'
+    change: '`option.kind == Kind::Flag` is always false'
+  - id: mbdf2dcd4
+    at: 'commands::accepts, line 194'
+    change: '`value.is_some()` is always false'
+  - id: mf4065437
+    at: 'commands::accepts, line 184'
+    change: '`option.commands.contains(&command.name)` is always false'
+  - id: mfa502753
+    at: 'commands::accepts, line 184'
+    change: '`option.commands.contains(&command.name)` is always true'
+  - id: m14ddc9c1
+    at: 'commands::command, line 154'
+    change: '`command.name == name` is always false'
+  - id: m67094f5f
+    at: 'commands::command, line 154'
+    change: '`command.name == name` is always true'
+  - id: ma0affea8
+    at: 'commands::command, line 154'
+    change: 'returns `None` instead'
+  - id: m10b84eeb
+    at: 'commands::command_markdown, line 328'
+    change: 'returns `String::new()` instead'
+  - id: m5cf58dd2
+    at: 'commands::command_markdown, line 323'
+    change: '`options.is_empty()` is always true'
+  - id: mb8ad8f58
+    at: 'commands::command_markdown, line 323'
+    change: '`options.is_empty()` is always false'
+  - id: m28251c30
+    at: 'commands::command_model, line 235'
+    change: '`model.insert("page".into(), command.page.into());` is removed'
+  - id: m3b5b2434
+    at: 'commands::command_model, line 241'
+    change: '`model.insert("examples".into(), examples.into());` is removed'
+  - id: m4008907e
+    at: 'commands::command_model, line 236'
+    change: '`model.insert("synopsis".into(), command.synopsis.into());` is removed'
+  - id: m51bcd600
+    at: 'commands::command_model, line 237'
+    change: '`model.insert("summary".into(), command.summary.into());` is removed'
+  - id: m70d2922a
+    at: 'commands::command_model, line 238'
+    change: '`model.insert("detail".into(), command.detail.into());` is removed'
+  - id: m71cbb4f2
+    at: 'commands::command_model, line 234'
+    change: '`model.insert("name".into(), command.name.into());` is removed'
+  - id: m857cd87d
+    at: 'commands::command_model, line 240'
+    change: '`model.insert(D::TAKES_ID_KEY.into(), command.takes_id.into());` is removed'
+  - id: mb6bd82a9
+    at: 'commands::command_model, line 242'
+    change: '`model.insert("options".into(), options.into());` is removed'
+  - id: mdefe7f1c
+    at: 'commands::command_model, line 239'
+    change: '`model.insert("exits".into(), command.exits.into());` is removed'
+  - id: m2dccf90a
+    at: 'commands::entries_markdown, line 381'
+    change: 'returns `String::new()` instead'
+  - id: m2ff25c27
+    at: 'commands::entries_markdown, line 389'
+    change: '`entry.detail.is_empty()` is always true'
+  - id: m5a872ffd
+    at: 'commands::entries_markdown, line 384'
+    change: '`code` is always true'
+  - id: m8bdb5095
+    at: 'commands::entries_markdown, line 384'
+    change: '`code` is always false'
+  - id: m9348b04d
+    at: 'commands::entries_markdown, line 389'
+    change: '`entry.detail.is_empty()` is always false'
+  - id: mb1ebf52a
+    at: 'commands::json, line 283'
+    change: '`text.push(''\n'');` is removed'
+  - id: md64dee95
+    at: 'commands::json, line 284'
+    change: 'returns `String::new()` instead'
+  - id: m1830159b
+    at: 'commands::markdown, line 312'
+    change: '`page.push_str("\n## Exit codes\n\n");` is removed'
+  - id: m38cbbfd1
+    at: 'commands::markdown, line 313'
+    change: '`page.push_str(&entries_markdown(D::EXIT_CODES, false));` is removed'
+  - id: m54cb230a
+    at: 'commands::markdown, line 311'
+    change: '`page.push_str(&entries_markdown(D::ENVIRONMENT, true));` is removed'
+  - id: m5a3b4ce6
+    at: 'commands::markdown, line 304'
+    change: '`page.push_str(&command_markdown::<D>(command));` is removed'
+  - id: m6149e97a
+    at: 'commands::markdown, line 302'
+    change: '`page.push_str("- [Environment](#environment) and [exit codes](#exit-codes)\n");` is removed'
+  - id: m634ad0c8
+    at: 'commands::markdown, line 314'
+    change: 'returns `String::new()` instead'
+  - id: m7b6c2ad4
+    at: 'commands::markdown, line 306'
+    change: '`page.push_str("\n## Options\n");` is removed'
+  - id: m911cda5b
+    at: 'commands::markdown, line 310'
+    change: '`page.push_str("\n## Environment\n\n");` is removed'
+  - id: me499c9d7
+    at: 'commands::markdown, line 294'
+    change: '`page.push_str(&format!( "- [`{} {}`](#{}): {}\n", D::TOOL, command.name, command.page, command.summary ));` is removed'
+  - id: mea44ffb4
+    at: 'commands::markdown, line 308'
+    change: '`page.push_str(&option_markdown::<D>(option));` is removed'
+  - id: m1ed28958
+    at: 'commands::option, line 159'
+    change: '`option.name == name` is always false'
+  - id: md1a16dcd
+    at: 'commands::option, line 159'
+    change: '`option.name == name` is always true'
+  - id: mddff05c2
+    at: 'commands::option, line 159'
+    change: 'returns `None` instead'
+  - id: m20e84a20
+    at: 'commands::option_markdown, line 350'
+    change: '`option.choices.is_empty()` is always true'
+  - id: m24165fa0
+    at: 'commands::option_markdown, line 356'
+    change: '`option.environment.is_empty()` is always false'
+  - id: m3592af07
+    at: 'commands::option_markdown, line 350'
+    change: '`option.choices.is_empty()` is always false'
+  - id: m8b57b669
+    at: 'commands::option_markdown, line 370'
+    change: 'returns `String::new()` instead'
+  - id: ma43e545e
+    at: 'commands::option_markdown, line 345'
+    change: '`commands.sort_by_key(|command| command.name);` is removed'
+  - id: mbdccdf08
+    at: 'commands::option_markdown, line 356'
+    change: '`option.environment.is_empty()` is always true'
+  - id: m732ef64e
+    at: 'commands::option_model, line 252'
+    change: '`commands.sort_by_key(|command| command.name);` is removed'
+  - id: m00b4a284
+    at: 'commands::options_for, line 166'
+    change: '`.filter(|option| option.commands.contains(&command))` is left out'
+  - id: m247ab47a
+    at: 'commands::options_for, line 164'
+    change: 'returns `Vec::new()` instead'
+  - id: m6b920615
+    at: 'commands::runners, line 222'
+    change: '`each.insert((*runner).into(), format!("{before}{command_line}").into());` is removed'
+  - id: mf293910c
+    at: 'commands::runners, line 220'
+    change: '`each.insert("commandLine".into(), command_line.into());` is removed'
+  - id: md1a78b9f
+    at: 'failure::<Failure as std::fmt::Display>::fmt, line 70'
+    change: 'returns `Ok(())` instead'
+  - id: m3aefe27f
+    at: 'failure::applicability, line 127'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m99f8a6d4
+    at: 'failure::applicability, line 131'
+    change: '`command.contains(''…'')` is always false'
+  - id: m9a31b840
+    at: 'failure::applicability, line 128'
+    change: '`ends_with` becomes `starts_with`'
+  - id: m17ea4d9e
+    at: 'failure::corrected_line, line 80'
+    change: '`args[at] == typed` is always false'
+  - id: m1b155cad
+    at: 'failure::corrected_line, line 79'
+    change: '`arg == typed` is always false'
+  - id: m3c797f74
+    at: 'failure::corrected_line, line 88'
+    change: '`option.is_empty()` is always false'
+  - id: m4b40f4f5
+    at: 'failure::help_among, line 172'
+    change: '`.filter(|line| tools.iter().any(|tool| line.starts_with(tool)))` is left out'
+  - id: m5a48861b
+    at: 'failure::help_among, line 171'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m61560bbf
+    at: 'failure::help_among, line 171'
+    change: '`.filter(|line| !line.starts_with('' ''))` is left out'
+  - id: m5c07eec3
+    at: 'failure::offered, line 161'
+    change: '`names.retain(|name| !name.is_empty());` is removed'
+  - id: m5fdc494b
+    at: 'failure::offered, line 154'
+    change: '`trim_end_matches` becomes `trim_start_matches`'
+  - id: m03f5d98f
+    at: 'help::described, line 149'
+    change: 'returns `Vec::new()` instead'
+  - id: m2e30d49d
+    at: 'help::described, line 146'
+    change: '`option.environment.is_empty()` is always true'
+  - id: m4a46d401
+    at: 'help::described, line 143'
+    change: '`option.choices.is_empty()` is always true'
+  - id: m52cbef47
+    at: 'help::described, line 143'
+    change: '`option.choices.is_empty()` is always false'
+  - id: m5a520206
+    at: 'help::described, line 146'
+    change: '`option.environment.is_empty()` is always false'
+  - id: mc24c0291
+    at: 'help::described, line 147'
+    change: '`text.push_str(&format!(". Also: {}", option.environment));` is removed'
+  - id: mc9017c01
+    at: 'help::described, line 144'
+    change: '`text.push_str(&format!(" ({})", option.choices.join(", ")));` is removed'
+  - id: mb1ae3073
+    at: 'help::entries, line 163'
+    change: '`max` becomes `min`'
+  - id: mce916894
+    at: 'help::entries, line 165'
+    change: '`+` becomes `-`'
+  - id: mefe502f2
+    at: 'help::entries, line 166'
+    change: 'returns `Vec::new()` instead'
+  - id: md790ab3a
+    at: 'help::example_lines, line 179'
+    change: 'returns `Vec::new()` instead'
+  - id: m002740f3
+    at: 'help::general, line 44'
+    change: '`out.extend(described(option));` is removed'
+  - id: m0f793838
+    at: 'help::general, line 50'
+    change: '`out.extend(wrapped( &format!( "{} <command> --help says more about each. Docs: {}", D::TOOL, D::DOCS ), WIDTH, ));` is removed'
+  - id: m17c2c83a
+    at: 'help::general, line 42'
+    change: '`out.push(format!("{group}:"));` is removed'
+  - id: m4a703470
+    at: 'help::general, line 43'
+    change: '`o.group == group` is always false'
+  - id: m4d65fcf9
+    at: 'help::general, line 35'
+    change: '`out.extend( D::EXAMPLES .iter() .flat_map(|example| example_lines(example)), );` is removed'
+  - id: m75ac6388
+    at: 'help::general, line 47'
+    change: '`out.extend(section("Environment:", D::ENVIRONMENT));` is removed'
+  - id: m76a3858a
+    at: 'help::general, line 48'
+    change: '`out.extend(section("Exit codes:", D::EXIT_CODES));` is removed'
+  - id: m83ac7bc9
+    at: 'help::general, line 58'
+    change: 'returns `String::new()` instead'
+  - id: m86f7079f
+    at: 'help::general, line 49'
+    change: '`out.push(String::new());` is removed'
+  - id: m89d686d2
+    at: 'help::general, line 23'
+    change: '`out.extend([String::new(), "Usage:".to_string()]);` is removed'
+  - id: ma508b550
+    at: 'help::general, line 43'
+    change: '`o.group == group` is always true'
+  - id: mb60b1a52
+    at: 'help::general, line 34'
+    change: '`out.push("Examples:".to_string());` is removed'
+  - id: mb7ba96f9
+    at: 'help::general, line 41'
+    change: '`out.push(String::new());` is removed'
+  - id: me402f3d2
+    at: 'help::general, line 33'
+    change: '`out.push(String::new());` is removed'
+  - id: mf324263b
+    at: 'help::general, line 32'
+    change: '`out.extend(entries(&usage));` is removed'
+  - id: mf4924498
+    at: 'help::general, line 22'
+    change: '`out.extend(start_here_section::<D>());` is removed'
+  - id: mf6af29b1
+    at: 'help::general, line 43'
+    change: '`.filter(|o| o.group == group)` is left out'
+  - id: m1b81225b
+    at: 'help::groups, line 133'
+    change: '`seen.push(option.group);` is removed'
+  - id: m5ae0d8fa
+    at: 'help::groups, line 132'
+    change: '`seen.contains(&option.group)` is always true'
+  - id: mc9a971d2
+    at: 'help::groups, line 136'
+    change: 'returns `Vec::new()` instead'
+  - id: me8cc9e54
+    at: 'help::groups, line 132'
+    change: '`seen.contains(&option.group)` is always false'
+  - id: m4c97cbd3
+    at: 'help::hanging, line 174'
+    change: 'returns `Vec::new()` instead'
+  - id: m05878e32
+    at: 'help::of, line 116'
+    change: '`out.push(String::new());` is removed'
+  - id: m0fac47a3
+    at: 'help::of, line 106'
+    change: '`out.push(String::new());` is removed'
+  - id: m18b110ff
+    at: 'help::of, line 119'
+    change: '`out.extend(described(option));` is removed'
+  - id: m1e994f64
+    at: 'help::of, line 100'
+    change: '`out.extend(wrapped( &format!("{}. {}", command.summary, command.detail), WIDTH, ));` is removed'
+  - id: m2cee2f20
+    at: 'help::of, line 123'
+    change: '`out.push(String::new());` is removed'
+  - id: m579d6c35
+    at: 'help::of, line 115'
+    change: '`options.is_empty()` is always false'
+  - id: m5b40ef67
+    at: 'help::of, line 107'
+    change: '`out.push("Examples:".to_string());` is removed'
+  - id: m5d29f6fb
+    at: 'help::of, line 124'
+    change: '`out.push(format!("Docs: {}reference/{}/", D::DOCS, command.page));` is removed'
+  - id: m615ac506
+    at: 'help::of, line 108'
+    change: '`out.extend( command .examples .iter() .flat_map(|example| example_lines(example)), );` is removed'
+  - id: m63fb0c12
+    at: 'help::of, line 117'
+    change: '`out.push("Options:".to_string());` is removed'
+  - id: m64a6a581
+    at: 'help::of, line 122'
+    change: '`out.extend(section("Exit codes:", D::EXIT_CODES));` is removed'
+  - id: m7df36505
+    at: 'help::of, line 125'
+    change: 'returns `String::new()` instead'
+  - id: m8d73e874
+    at: 'help::of, line 115'
+    change: '`options.is_empty()` is always true'
+  - id: ma915e007
+    at: 'help::of, line 104'
+    change: '`out.push(String::new());` is removed'
+  - id: mc6054b75
+    at: 'help::of, line 105'
+    change: '`out.extend(wrapped(&format!("Exits {}", command.exits), WIDTH));` is removed'
+  - id: m5c18163c
+    at: 'help::section, line 156'
+    change: 'returns `Vec::new()` instead'
+  - id: m783a4fc0
+    at: 'help::section, line 155'
+    change: '`out.extend(entries(listed));` is removed'
+  - id: m1c496899
+    at: 'help::start_here, line 66'
+    change: 'returns `String::new()` instead'
+  - id: m4212f011
+    at: 'help::start_here, line 65'
+    change: '`D::START_HERE.is_empty()` is always false'
+  - id: m5115e126
+    at: 'help::start_here, line 79'
+    change: 'returns `String::new()` instead'
+  - id: mb7633486
+    at: 'help::start_here, line 69'
+    change: '`out.extend(start_here_section::<D>());` is removed'
+  - id: mced15843
+    at: 'help::start_here, line 65'
+    change: '`D::START_HERE.is_empty()` is always true'
+  - id: md5892945
+    at: 'help::start_here, line 71'
+    change: '`out.extend(wrapped( &format!( "{} --help shows every command and option. Docs: {}", D::TOOL, D::DOCS ), WIDTH, ));` is removed'
+  - id: md91f6750
+    at: 'help::start_here, line 70'
+    change: '`out.push(String::new());` is removed'
+  - id: m8a055a66
+    at: 'help::start_here_section, line 93'
+    change: 'returns `Vec::new()` instead'
+  - id: mad9b46a1
+    at: 'help::start_here_section, line 90'
+    change: '`D::START_HERE.is_empty()` is always false'
+  - id: mff753c3d
+    at: 'help::start_here_section, line 90'
+    change: '`D::START_HERE.is_empty()` is always true'
+  - id: mc6a920b3
+    at: 'help::tagline, line 84'
+    change: 'returns `String::new()` instead'
+  - id: m6110b6f9
+    at: 'mistyped::choice, line 177'
+    change: 'returns `String::new()` instead'
+  - id: mf36211a4
+    at: 'mistyped::choice, line 182'
+    change: 'returns `String::new()` instead'
+  - id: m29e72b63
+    at: 'mistyped::command, line 19'
+    change: 'returns `String::new()` instead'
+  - id: m2866bd83
+    at: 'mistyped::command_at, line 25'
+    change: '`at == 0` is always true'
+  - id: m3066a0da
+    at: 'mistyped::command_at, line 25'
+    change: '`word.starts_with(''-'')` is always true'
+  - id: m39f7b932
+    at: 'mistyped::command_at, line 30'
+    change: '`words.extend( args.iter() .enumerate() .filter(|(i, _)| *i != at) .map(|(_, w)| w.clone()), );` is removed'
+  - id: m65a4e8d0
+    at: 'mistyped::command_at, line 25'
+    change: '`at == 0` is always false'
+  - id: m7d23bfc6
+    at: 'mistyped::command_at, line 33'
+    change: '`*i != at` is always true'
+  - id: m877b90aa
+    at: 'mistyped::command_at, line 33'
+    change: '`*i != at` is always false'
+  - id: m99aaa117
+    at: 'mistyped::command_at, line 42'
+    change: 'returns `String::new()` instead'
+  - id: m9b415111
+    at: 'mistyped::command_at, line 50'
+    change: 'returns `String::new()` instead'
+  - id: ma02c42dd
+    at: 'mistyped::command_at, line 25'
+    change: '`starts_with` becomes `ends_with`'
+  - id: mc09212dd
+    at: 'mistyped::command_at, line 25'
+    change: '`word.starts_with(''-'')` is always false'
+  - id: md01b1b15
+    at: 'mistyped::command_at, line 36'
+    change: 'returns `String::new()` instead'
+  - id: mf67d8207
+    at: 'mistyped::command_at, line 25'
+    change: '`&&` becomes `||`'
+  - id: mf728e22d
+    at: 'mistyped::command_at, line 55'
+    change: 'returns `String::new()` instead'
+  - id: mdd9d0451
+    at: 'mistyped::commands_usage, line 65'
+    change: 'returns `String::new()` instead'
+  - id: m48de671f
+    at: 'mistyped::line, line 14'
+    change: 'returns `String::new()` instead'
+  - id: mde01bed9
+    at: 'mistyped::listed, line 195'
+    change: 'returns `String::new()` instead'
+  - id: m2cb07732
+    at: 'mistyped::not_one_of, line 188'
+    change: 'returns `String::new()` instead'
+  - id: m78539f40
+    at: 'mistyped::option, line 101'
+    change: '`takes_value(option)` is always true'
+  - id: mc88fddab
+    at: 'mistyped::option, line 107'
+    change: 'returns `String::new()` instead'
+  - id: mcd5b447d
+    at: 'mistyped::option, line 94'
+    change: 'returns `String::new()` instead'
+  - id: mdbd81f95
+    at: 'mistyped::option, line 93'
+    change: '`let Some(close) = similar::closest(name, candidates.iter().copied())` is always false'
+  - id: me441e099
+    at: 'mistyped::option, line 101'
+    change: '`takes_value(option)` is always false'
+  - id: m19f6bccd
+    at: 'mistyped::options_of, line 78'
+    change: '`names.push("help");` is removed'
+  - id: m653e8163
+    at: 'mistyped::options_of, line 79'
+    change: 'returns `Vec::new()` instead'
+  - id: mb903b381
+    at: 'mistyped::placeholder, line 165'
+    change: 'returns `String::new()` instead'
+  - id: md0c08fc8
+    at: 'mistyped::placeholder, line 164'
+    change: 'returns `String::new()` instead'
+  - id: m4c7dd1bd
+    at: 'mistyped::spaced, line 121'
+    change: '`+` becomes `-`'
+  - id: m8a86be97
+    at: 'mistyped::spaced, line 123'
+    change: '`starts_with` becomes `ends_with`'
+  - id: m942d02d8
+    at: 'mistyped::spaced, line 121'
+    change: 'returns `None` instead'
+  - id: m0a5dadc1
+    at: 'mistyped::takes_value, line 115'
+    change: 'returns `true` instead'
+  - id: m9f8d6a07
+    at: 'mistyped::takes_value, line 115'
+    change: 'returns `false` instead'
+  - id: m3c613ac6
+    at: 'mistyped::value, line 146'
+    change: '`D::SAY_WHAT_THEY_NEED.contains(&name)` is always true'
+  - id: m514f74ca
+    at: 'mistyped::value, line 146'
+    change: '`D::SAY_WHAT_THEY_NEED.contains(&name)` is always false'
+  - id: m81da6098
+    at: 'mistyped::value, line 149'
+    change: '`option.choices.is_empty()` is always true'
+  - id: ma7462527
+    at: 'mistyped::value, line 154'
+    change: 'returns `None` instead'
+  - id: me12434f0
+    at: 'mistyped::value, line 136'
+    change: '`?` becomes `.unwrap()`'
+  - id: mf108713f
+    at: 'mistyped::value, line 149'
+    change: '`option.choices.is_empty()` is always false'
+  - id: mf412f55f
+    at: 'mistyped::value, line 137'
+    change: 'returns `None` instead'
+  - id: m01213605
+    at: 'routing::build_in, line 50'
+    change: '`?` becomes `.unwrap()`'
+  - id: m5cc3b446
+    at: 'routing::build_in, line 59'
+    change: '`name.len() > kind.len()` is always true'
+  - id: m811383e5
+    at: 'routing::build_in, line 59'
+    change: '`>` becomes `>=`'
+  - id: m948481bb
+    at: 'routing::build_in, line 55'
+    change: '`names.sort();` is removed'
+  - id: mededba7f
+    at: 'routing::build_in, line 46'
+    change: '`builds.dirs.is_empty()` is always false'
