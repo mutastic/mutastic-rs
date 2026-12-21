@@ -119,6 +119,10 @@ baseline:
     change: '`>=` becomes `>`'
 ```
 
+The mutants that timed out when it was taken follow the misses, in the same shape, under
+`timeouts:`: a faster machine may finish one with no test failing, and `run --fail-on-new` then
+says it rather than call it new. `gate` and `next` read only the misses.
+
 `mutastic baseline` won't write over a baseline that's there, and `--prune` won't make one. A
 mutant's id is a hash of what it is, without its line, so the baseline holds while code around a
 mutant moves. A mutant whose change is different is a different mutant, and new.
