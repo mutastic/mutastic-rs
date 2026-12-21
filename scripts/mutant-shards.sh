@@ -6,12 +6,14 @@
 #
 # It prints `shards=` and a JSON list of {crate, shard, shards}, for $GITHUB_OUTPUT, and a line a
 # crate to stderr. A crate whose Rust files the change doesn't touch gets no share, so no job. One
-# it touches gets a share for every 12 mutants on its changed lines, at least 1 and at most 6, so
+# it touches gets a share for every 8 mutants on its changed lines, at least 1 and at most 6, so
 # each ends inside its job's 30 minutes. Most of a share of crates/mutastic is fixed: it builds
-# the crate and runs its 476 tests once for coverage before its first mutant. On 21 Dec 2026
-# (#367, 47 mutants of report.rs in two shares) that took 16 and 21 minutes, and the mutants took
-# about 27 s each with 2 workers, slow ones running to their timeout: the share of 25 took 27m36s
-# and the share of 22 was cut at 30 minutes, 12 mutants in.
+# the crate, about 2 minutes, and runs its 476 tests once for coverage, 13 to 19 minutes, before
+# its first mutant. Its mutants then take 30 to 45 s each with 2 workers, as many run to their
+# timeout. On 21 Dec 2026 (#367, 47 mutants of report.rs), two shares of 22 and 25 were cut at
+# 30 minutes and took 27m44s, and four of 10 to 13 took 18m49s to 29m53s: 8 leave a few minutes
+# spare. A change with more than 48 mutants in a crate overfills its 6 shares, and they may be
+# cut at their time.
 #
 # The count only sizes the shares. What runs is still `mutastic run --since`, which finds the
 # mutants itself, so a crate whose changed files hold none still gets its one share. mutastic's
@@ -20,7 +22,7 @@
 set -eu
 
 base=$1
-per=12
+per=8
 most=6
 since=$(git merge-base HEAD "$base")
 list=$(mktemp)
