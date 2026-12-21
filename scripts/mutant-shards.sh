@@ -5,11 +5,13 @@
 #   sh scripts/mutant-shards.sh BASE    # e.g. origin/main
 #
 # It prints `shards=` and a JSON list of {crate, shard, shards}, for $GITHUB_OUTPUT, and a line a
-# crate to stderr. A crate the change doesn't touch gets no share, so no job. One it touches gets a
-# share for every 30 mutants on its changed lines, at least 1 and at most 6. Each share builds the
-# crate (under 2 minutes) and runs its tests once for coverage (14 minutes for crates/mutastic),
-# then its mutants, about 16 s each with 2 workers, and must end inside its job's 30 minutes: on
-# 20 Dec 2026 the Self run's shares took 13m49s for coverage and 57m37s for 210 mutants.
+# crate to stderr. A crate whose Rust files the change doesn't touch gets no share, so no job. One
+# it touches gets a share for every 12 mutants on its changed lines, at least 1 and at most 6, so
+# each ends inside its job's 30 minutes. Most of a share of crates/mutastic is fixed: it builds
+# the crate and runs its 476 tests once for coverage before its first mutant. On 21 Dec 2026
+# (#367, 47 mutants of report.rs in two shares) that took 16 and 21 minutes, and the mutants took
+# about 27 s each with 2 workers, slow ones running to their timeout: the share of 25 took 27m36s
+# and the share of 22 was cut at 30 minutes, 12 mutants in.
 #
 # The count only sizes the shares. What runs is still `mutastic run --since`, which finds the
 # mutants itself, so a crate whose changed files hold none still gets its one share. mutastic's
@@ -18,7 +20,7 @@
 set -eu
 
 base=$1
-per=30
+per=12
 most=6
 since=$(git merge-base HEAD "$base")
 list=$(mktemp)
@@ -29,9 +31,11 @@ shards='[]'
 for dir in crates/*/; do
   crate=${dir#crates/}
   crate=${crate%/}
-  git diff --quiet "$since" -- "$dir" && continue
+  # Only Rust files hold mutants: a crate whose change is its manifest, its README or its
+  # baseline has none to run.
+  git diff --quiet "$since" -- "$dir*.rs" && continue
   # Each changed hunk's new lines, as path:first:last; a hunk that only removes lines has none.
-  git diff -U0 --no-color --no-ext-diff --no-renames "$since" -- "$dir" | awk '
+  git diff -U0 --no-color --no-ext-diff --no-renames "$since" -- "$dir*.rs" | awk '
     /^\+\+\+ b\// { file = substr($2, 3) }
     /^@@/ {
       split($3, new, ",")

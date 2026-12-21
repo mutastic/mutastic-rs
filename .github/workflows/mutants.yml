@@ -50,7 +50,7 @@ concurrency:
 
 jobs:
   # The shares the change's mutants run in, a crate at a time: none for a crate the change doesn't
-  # touch, and for one it does, a share for every 30 mutants on its changed lines, from 1 to 6, so
+  # touch, and for one it does, a share for every 12 mutants on its changed lines, from 1 to 6, so
   # each ends inside its job's 30 minutes (scripts/mutant-shards.sh says how it counts). Read from
   # the tree, so a new crate is run without a change here.
   crates:
@@ -109,7 +109,9 @@ jobs:
         if: success() || failure()
         with:
           name: mutation-report-${{ matrix.crate }}-${{ matrix.shard }}-of-${{ matrix.shards }}-${{ github.run_attempt }}
-          path: target/mutastic/mutation.*
+          path: |
+            target/mutastic/mutation.*
+            target/mutastic/shares/*/mutation.*
           if-no-files-found: ignore
           retention-days: 7
 
