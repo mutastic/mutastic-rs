@@ -1,0 +1,86 @@
+# Temporary: takes each crate's baseline again with the mutastic the Mutants workflow judges with,
+# built from main at MUTASTIC_JUDGE, so each baseline keeps its timeouts (decision 85). Removed
+# before this pull request merges.
+#
+# crates/mutastic's comes from the shares of the Self run of 20 Dec 2026 (run 50603346320), on
+# 1244496, where its code is 1.5.4's: the commit reports 1.5.4 too, which --from-shards requires,
+# and finds the same mutants. The other crates are run whole on MUTASTIC_JUDGE, as self.yml runs
+# them.
+name: Baseline once
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MUTASTIC_JUDGE: 63fe89eb8a7a5f6c069bac5dd554553bbc55bef3
+  MUTASTIC_GITHUB: "off"
+  MUTASTIC_RS_TEST_SCRATCH: /tmp
+
+jobs:
+  judge:
+    if: github.head_ref == 'ci/pr-mutants'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.MUTASTIC_JUDGE }}
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: judge-${{ env.MUTASTIC_JUDGE }}
+      - run: cargo build --release --locked --bin mutastic
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: judge-once
+          path: target/release/mutastic
+          retention-days: 1
+
+  take:
+    needs: judge
+    name: take (${{ matrix.crate }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [mutastic, mutastic-core, mutastic-rs, tastic-cli, tastic-output, tastic-terminal]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.crate == 'mutastic' && '12444965f58451209c5577b1e4362b434eafd7da' || env.MUTASTIC_JUDGE }}
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: judge-once
+          path: ${{ runner.temp }}/judge
+      - run: |
+          chmod +x "$RUNNER_TEMP/judge/mutastic"
+          echo "$RUNNER_TEMP/judge" >> "$GITHUB_PATH"
+      - if: matrix.crate == 'mutastic'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: share-*
+          path: shares
+          run-id: 50603346320
+          github-token: ${{ github.token }}
+      - run: rm -f "crates/${{ matrix.crate }}/.mutastic/baseline.yaml"
+      - if: matrix.crate == 'mutastic'
+        run: mutastic baseline crates/mutastic --from-shards=shares
+      - if: matrix.crate != 'mutastic'
+        run: mutastic baseline "crates/${{ matrix.crate }}" --workers=2
+      - run: |
+          mutastic --version
+          f="crates/${{ matrix.crate }}/.mutastic/baseline.yaml"
+          echo "misses: $(sed -n '/^baseline:/,/^timeouts:/p' "$f" | grep -c -- '- id:')"
+          echo "timeouts: $(sed -n '/^timeouts:/,$p' "$f" | grep -c -- '- id:')"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: baseline-${{ matrix.crate }}
+          path: crates/${{ matrix.crate }}/.mutastic/baseline.yaml
+          include-hidden-files: true
