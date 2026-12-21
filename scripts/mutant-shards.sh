@@ -11,9 +11,9 @@
 # the crate, about 2 minutes, and runs its 476 tests once for coverage, 13 to 19 minutes, before
 # its first mutant. Its mutants then take 30 to 45 s each with 2 workers, as many run to their
 # timeout. On 21 Dec 2026 (#367, 47 mutants of report.rs), two shares of 22 and 25 were cut at
-# 30 minutes and took 27m44s, and four of 10 to 13 took 18m49s to 29m53s: 8 leave a few minutes
-# spare. A change with more than 48 mutants in a crate overfills its 6 shares, and they may be
-# cut at their time.
+# 30 minutes and took 27m44s, four of 10 to 13 took 18m49s to 29m53s, and six of 5 to 9, at 8 a
+# share, took 18m11s to 25m03s. A change with more than 48 mutants in a crate overfills its 6
+# shares, and they may be cut at their time.
 #
 # The count only sizes the shares. What runs is still `mutastic run --since`, which finds the
 # mutants itself, so a crate whose changed files hold none still gets its one share. mutastic's
