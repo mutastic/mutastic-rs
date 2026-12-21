@@ -245,7 +245,7 @@ fn run_watched(
         };
     };
     let (printed, reader) = read_shared(child.stdout.take());
-    let errors = read_all(child.stderr.take());
+    let (errors, errors_reader) = read_shared(child.stderr.take());
     let mut running = Running::new(each, floor, names, crate::limits::test_threads());
     let mut pause = Duration::from_micros(200);
     let status = loop {
@@ -264,10 +264,9 @@ fn run_watched(
         }
     };
     let took = started.elapsed();
-    let _ = reader.join();
-    let text = String::from_utf8_lossy(&printed.lock().unwrap_or_else(PoisonError::into_inner))
-        .into_owned();
-    let stderr = errors.join().unwrap_or_default();
+    drained([reader, errors_reader], DRAIN);
+    let text = text_of(&printed);
+    let stderr = text_of(&errors);
     drop(temp);
     let Some(status) = status else {
         return Outcome {
@@ -387,17 +386,46 @@ impl Drop for RunTemp {
 /// Stops a test process that ran out of time, with every process it started. A test can start a
 /// build or a server of its own, and a mutant can make one run on: left running, it would take
 /// memory and cores from the next mutants' tests, a build of a big crate gigabytes of it.
+///
+/// The tree is stopped before it's killed, a level at a time until no process in it is new: a
+/// process that is still running between the look at the tree and the kill can start another,
+/// which the kill misses, and a build starts one every moment. Missed, it runs on with no parent
+/// to wait for it, holding whatever it was given, the test's pipes among them.
 #[cfg(unix)]
 fn kill_tree(child: &mut std::process::Child) {
-    let descendants = descendants(child.id());
-    let _ = child.kill();
-    if !descendants.is_empty() {
-        let _ = Command::new("kill")
-            .arg("-KILL")
-            .args(descendants.iter().map(u32::to_string))
-            .stderr(Stdio::null())
-            .status();
+    signal("STOP", &[child.id()]);
+    let mut stopped: Vec<u32> = Vec::new();
+    for _ in 0..STOP_ROUNDS {
+        let new: Vec<u32> = descendants(child.id())
+            .into_iter()
+            .filter(|pid| !stopped.contains(pid))
+            .collect();
+        if new.is_empty() {
+            break;
+        }
+        signal("STOP", &new);
+        stopped.extend(new);
     }
+    let _ = child.kill();
+    signal("KILL", &stopped);
+}
+
+/// How many times the tree is looked at for processes not yet stopped: each look stops what it
+/// finds, so a tree deeper than this, still starting processes, is all a later look could add.
+#[cfg(unix)]
+const STOP_ROUNDS: usize = 16;
+
+/// Sends `signal`, `STOP` or `KILL`, to each process of `pids`.
+#[cfg(unix)]
+fn signal(signal: &str, pids: &[u32]) {
+    if pids.is_empty() {
+        return;
+    }
+    let _ = Command::new("kill")
+        .arg(format!("-{signal}"))
+        .args(pids.iter().map(u32::to_string))
+        .stderr(Stdio::null())
+        .status();
 }
 
 #[cfg(windows)]
@@ -620,14 +648,29 @@ fn read_shared(
     (printed, reader)
 }
 
-fn read_all(stream: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<String> {
-    std::thread::spawn(move || {
-        let mut text = String::new();
-        if let Some(mut stream) = stream {
-            let _ = stream.read_to_string(&mut text);
+/// How long a test process's output is still read once the process has ended. What it printed
+/// is in the pipe by then, read in a moment. A process it started and left running, a test's
+/// server or a build a mutant made hang, holds the pipe open after it, and the run's end would
+/// wait on that for as long as it runs: hours, in a container where nothing kills it.
+const DRAIN: Duration = Duration::from_secs(2);
+
+/// Waits up to `limit` for the readers to reach the end of their pipes. A reader still waiting
+/// then is left to end when the pipe's last holder does: the run keeps what it read so far.
+fn drained<const N: usize>(readers: [std::thread::JoinHandle<()>; N], limit: Duration) {
+    let until = Instant::now() + limit;
+    while readers.iter().any(|reader| !reader.is_finished()) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    for reader in readers {
+        if reader.is_finished() {
+            let _ = reader.join();
         }
-        text
-    })
+    }
+}
+
+/// What a reader has kept of a pipe, as text.
+fn text_of(printed: &Mutex<Vec<u8>>) -> String {
+    String::from_utf8_lossy(&printed.lock().unwrap_or_else(PoisonError::into_inner)).into_owned()
 }
 
 #[cfg(unix)]
