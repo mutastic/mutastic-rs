@@ -103,6 +103,12 @@ example. Each side has to be a whole number that can't change on the way: a para
 the `x` of a `Some(x)`, without `mut` and bound once, a field of one, or a literal. A float, a type
 that's inferred or generic, or a name a macro is given, and the mutants run.
 
+Where the test before it in an `||` or `&&` already decides the one value where the change differs,
+it's skipped as equivalent too: `a > 2` made `a >= 2` differs only when `a` is 2, so in `a > 0 ||
+a > 2`, where `a > 0` already holds at 2, the `||` never asks it there. So in `a > 3 && a >= 2`,
+where `a > 3` already fails at 2. The number has to be one that can't change on the way, as above,
+compared with an integer literal by both tests.
+
 <!-- from: fixtures/operators/src/conditions.rs -->
 ```rust
 pub fn is_newer(
