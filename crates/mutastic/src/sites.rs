@@ -31,6 +31,7 @@ use crate::rust_edition::Rust;
 mod arid_sites;
 mod c_results;
 pub mod callable;
+mod decided;
 mod edge;
 mod extended;
 mod guarded;
@@ -1672,6 +1673,7 @@ impl Finder<'_> {
             .or_else(|| unsigned::divides_unsigned(node, operator))
             .or_else(|| guarded::never_equal(node, &change, self.module, &self.facts.structs))
             .or_else(|| edge::same_at_edge(node, &change, self.module, &self.facts.structs))
+            .or_else(|| decided::decided_before(node, &change, self.module, &self.facts.structs))
             .or_else(|| profile::decided_by_profile(node, &change))
             .or_else(|| {
                 threads::reason(operator, node, &replacement, self.facts.reads_thread_names)
@@ -2842,6 +2844,50 @@ mod tests {
         .map(|(a, b)| (a.to_string(), b.to_string()))
         .collect();
         assert_eq!(skipped, expected);
+    }
+
+    /// A boundary the test before it decides at its edge is equivalent (mutastic#429): in
+    /// `a > 0 || a > 2`, `a >= 2` differs only at 2, where `a > 0` already holds.
+    #[test]
+    fn a_boundary_the_test_before_decides_is_skipped() {
+        let source = "pub fn after_an_or(a: i32) -> bool { a > 0 || a > 2 }\n\
+             pub fn after_an_and(a: i32) -> bool { a > 3 && a >= 2 }\n\
+             pub fn in_a_chain(a: i32, b: bool) -> bool { b || 5 > a || (a < 2) }\n\
+             pub fn not_decided(a: i32) -> bool { a > 2 || a > 0 }\n\
+             pub fn other_number(a: i32, b: i32) -> bool { b > 0 || a > 2 }\n\
+             pub fn changes(mut a: i32) -> bool { a += 1; a > 0 || a > 2 }\n";
+        let found = found_by(source, &[BOUNDARY]);
+        let reasons: Vec<(String, String)> = found
+            .mutants
+            .iter()
+            .map(|m| {
+                (
+                    source[m.site.clone()].to_string(),
+                    m.skipped.clone().unwrap_or_else(|| "run".to_string()),
+                )
+            })
+            .collect();
+        let decided = |name: &str, edge: &str, decider: &str| {
+            format!(
+                "equivalent: differs only when {name} is {edge}. That can't happen because the \
+                 {decider} before it already decides that value, so this test never sees it."
+            )
+        };
+        let expected: Vec<(String, String)> = vec![
+            ("a > 0".into(), "run".into()),
+            ("a > 2".into(), decided("a", "2", "a > 0")),
+            ("a > 3".into(), "run".into()),
+            ("a >= 2".into(), decided("a", "2", "a > 3")),
+            ("5 > a".into(), "run".into()),
+            ("a < 2".into(), decided("a", "2", "5 > a")),
+            ("a > 2".into(), "run".into()),
+            ("a > 0".into(), "run".into()),
+            ("b > 0".into(), "run".into()),
+            ("a > 2".into(), "run".into()),
+            ("a > 0".into(), "run".into()),
+            ("a > 2".into(), "run".into()),
+        ];
+        assert_eq!(reasons, expected);
     }
 
     #[test]
