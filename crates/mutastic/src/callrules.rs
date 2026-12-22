@@ -28,17 +28,27 @@ use crate::failure::{Code, Failure};
 /// One call operator.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CallRule {
+    /// Its id, `namespace/name`, lower case: `acme/remove-trim`.
     pub id: &'static str,
+    /// Its `explanation:`, given as the operator's explanation.
     pub explanation: String,
+    /// The set it's in: `defaults`, when the file doesn't say, `stronger` or `extended`.
     pub tier: String,
+    /// The types it's for, from `owners:`: for the reader, not checked.
     pub owners: Vec<String>,
+    /// The method names it matches a call by; for a rename, the names it renames.
     pub methods: Vec<String>,
+    /// What it does to a call it matches.
     pub rewrite: Rewrite,
+    /// A card's change mark, before [`CallRule::fill`]: `` `.{name}()` changed `` when not given.
     pub changed: String,
+    /// A card's headline, before [`CallRule::fill`].
     pub headline: String,
+    /// A card's help, before [`CallRule::fill`].
     pub help: String,
 }
 
+/// What a call operator does to a call it matches, from its `rewrite:`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Rewrite {
     /// `recv.name(..)` becomes `recv`.
@@ -52,7 +62,9 @@ pub enum Rewrite {
     Unchecked,
     /// `recv.name(..)` becomes `recv.other(A, B)`.
     Call {
+        /// The method called instead.
         name: String,
+        /// What it's called with, as written after `with`.
         arguments: Vec<String>,
     },
 }
@@ -118,6 +130,7 @@ pub fn load(rules: Vec<CallRule>) {
     let _ = LOADED.set(rules);
 }
 
+/// The operators kept for this run by [`load`]; none before it.
 pub fn loaded() -> &'static [CallRule] {
     LOADED.get().map_or(&[], Vec::as_slice)
 }
@@ -139,6 +152,8 @@ pub fn read(file: &Path, from: &str) -> Result<Vec<CallRule>, Failure> {
     parse(&text, &name).map_err(|error| Code::Config.with(error))
 }
 
+/// The operators in `text`, a rules file's, or what's wrong with it; `name` names the file in the
+/// error.
 pub fn parse(text: &str, name: &str) -> Result<Vec<CallRule>, String> {
     let mut rules = Vec::new();
     let mut fields: Vec<(String, String, usize)> = Vec::new();

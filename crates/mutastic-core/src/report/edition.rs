@@ -188,7 +188,9 @@ impl Case {
 /// no declaration to point at: its file is the one its module is in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
+    /// The test's file, relative to the workspace.
     pub file: PathBuf,
+    /// The line and column of its name, when the file declares it there.
     pub at: Option<(usize, usize)>,
 }
 
@@ -199,11 +201,15 @@ pub struct SuggestedTest {
     pub place: String,
     /// The module's path, `rates::tests`.
     pub module: String,
+    /// The test's name.
     pub name: String,
     /// The test, one line each, unindented.
     pub lines: Vec<String>,
+    /// The call the test makes.
     pub call: String,
+    /// What the call gives today.
     pub today: String,
+    /// What it gives with the mutant in.
     pub mutated: String,
 }
 
@@ -230,6 +236,7 @@ pub struct Named {
 /// come first in what the probe found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CallShape {
+    /// The function's parameters' names, in order.
     pub parameters: Vec<String>,
     /// The receiver's type and the names it's made with.
     pub receiver: Option<(String, Vec<String>)>,

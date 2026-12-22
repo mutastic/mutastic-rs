@@ -69,6 +69,7 @@ pub fn edge(operator: &str, operands: &[String]) -> Option<Edge> {
 pub struct Built {
     /// The test, as the run names it.
     pub test: String,
+    /// The whole numbers it makes the receiver with, one for each of the receiver's parameters.
     pub values: Vec<i128>,
 }
 
@@ -185,8 +186,11 @@ pub fn named_constants(line: &str, text: &str) -> Vec<i128> {
 
 /// Where a probe runs: its binary, the directory, and its name.
 pub struct Probe<'a> {
+    /// The test binary the probe is in.
     pub binary: &'a Binary,
+    /// The directory it runs in.
     pub cwd: &'a Path,
+    /// The probe's test name: `rates::__mutastic_probe_3`.
     pub name: &'a str,
 }
 

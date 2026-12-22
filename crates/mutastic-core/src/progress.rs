@@ -66,7 +66,9 @@ pub trait Terminal {
     /// What clears the tab's progress.
     const TAB_CLEARED: &'static str;
 
+    /// Takes hold of the terminal for the live block, until the guard is dropped.
     fn guard() -> Self::Guard;
+    /// Starts listening for keys on the terminal's input.
     fn keys() -> Self::Keys;
     /// Whether `keys` hears a key.
     fn listening(keys: &Self::Keys) -> bool;
@@ -87,34 +89,62 @@ pub trait Terminal {
 /// Where a run is, as it tells its progress.
 pub enum Step<'a, X: Extension> {
     /// The one build of every mutant is starting, by the build tool the project's read named.
-    Building { mutants: usize, builder: Builder },
+    Building {
+        /// The mutants chosen to run.
+        mutants: usize,
+        /// The build tool, as the progress names it.
+        builder: Builder,
+    },
     /// The build tool is at work on the build.
     Compiling(Building<'a>),
     /// The build is done: each round's step, the mutants withdrawn as they didn't compile, and
     /// the settings it built with.
     Built {
+        /// The mutants chosen to run.
         mutants: usize,
+        /// How long the build took.
         took: Duration,
+        /// Each round's step, in the order built.
         rounds: &'a [&'a str],
+        /// How many mutants were withdrawn as they didn't compile.
         withdrawn: usize,
+        /// The settings it built with, the build's profile for `run-started`.
         profile: &'a Value,
         /// `run-started`'s `propertyTests`, read once the build has resolved the frameworks'
         /// versions.
         properties: Option<Value>,
     },
     /// A worker of the coverage pass starts a test.
-    TestStarted { worker: usize, name: &'a str },
+    TestStarted {
+        /// The worker that runs it.
+        worker: usize,
+        /// The test's name.
+        name: &'a str,
+    },
     /// The coverage pass has run `done` of its `total` tests.
-    Tested { done: usize, total: usize },
+    Tested {
+        /// How many tests have run.
+        done: usize,
+        /// How many tests the pass runs.
+        total: usize,
+    },
     /// The check for tests that depend on their order, after the coverage pass, has run `done` of
     /// its `total` test binaries.
-    Ordering { done: usize, total: usize },
+    Ordering {
+        /// How many test binaries have run.
+        done: usize,
+        /// How many test binaries the check runs.
+        total: usize,
+    },
     /// The tests ran once each, recording what they reach; the mutants run next.
     Covered {
+        /// How many tests the coverage pass has.
         tests: usize,
         /// The compiler's version.
         toolchain: &'a str,
+        /// How long the coverage pass took.
         took: Duration,
+        /// How many mutants run next.
         mutants: usize,
         /// The tests left out because they failed, then passed when run again.
         flaky: usize,
@@ -130,22 +160,34 @@ pub enum Step<'a, X: Extension> {
         /// The mutants found, and those of them about to run, by index: what a run of every
         /// mutant plans by, such as how many a run of a change would take of them (decision 74).
         found: &'a Crate<X>,
+        /// Those of `found` about to run, by index: none for an estimate.
         chosen: &'a [usize],
         /// The workers the mutants run on.
         workers: usize,
     },
     /// The results are the shares' (`--from-shards`): none run here.
-    FromShares { summary: &'a str, mutants: usize },
+    FromShares {
+        /// The line to show: how many shares, from where, with how many mutants.
+        summary: &'a str,
+        /// How many mutants have results.
+        mutants: usize,
+    },
     /// No mutant is there to run, so nothing is built and no test runs.
     NothingToRun,
     /// A worker starts a mutant, expected to take `expected`, as its covering tests did; it's
     /// slow past `slow`, and timed out at `limit`.
     MutantStarted {
+        /// The worker that runs it.
         worker: usize,
+        /// The mutants found.
         found: &'a Crate<X>,
+        /// The mutant, by its index in `found`.
         mutant: usize,
+        /// What it's expected to take.
         expected: Duration,
+        /// How long it runs before it's slow.
         slow: Duration,
+        /// How long it runs before it's timed out.
         limit: Duration,
         /// The tests that cover it.
         tests: usize,
@@ -154,33 +196,51 @@ pub enum Step<'a, X: Extension> {
     /// it's of; `cost` is what it was expected to take, in `runs` test runs. Its
     /// `mutant-finished` goes out live.
     MutantFinished {
+        /// The mutant's result.
         result: &'a MutantResult,
+        /// The mutants it's one of.
         found: &'a Crate<X>,
+        /// The project it's in.
         project: &'a Project<X>,
+        /// The worker that ran it.
         worker: usize,
+        /// What it was expected to take.
         cost: Duration,
+        /// The test runs it was expected to take.
         runs: usize,
     },
     /// Every mutant of one source file has its result, in the order found, `took` after its first
     /// started.
     FileFinished {
+        /// The mutants found.
         found: &'a Crate<X>,
+        /// The file's results, in the order found.
         results: &'a [MutantResult],
+        /// How long since the file's first mutant started.
         took: Duration,
     },
     /// Every mutant has its result.
-    Ran { took: Duration },
+    Ran {
+        /// How long the mutants took.
+        took: Duration,
+    },
     /// Every mutant has its result, and what comes after them is under way: `doing`, with `done`
     /// of its `total` done, or both 0 for a step that isn't counted.
     Checking {
+        /// What's under way.
         doing: &'static str,
+        /// How many of `total` are done.
         done: usize,
+        /// How many there are in all: 0 for a step that isn't counted.
         total: usize,
     },
     /// The check is over: of the `missed` mutants, a test to suggest was found for `found`.
     Checked {
+        /// How many mutants no test caught.
         missed: usize,
+        /// How long the check took.
         took: Duration,
+        /// How many of the missed mutants have a test to suggest.
         found: usize,
     },
 }
@@ -209,8 +269,11 @@ fn ended_from_outside(with: &str) -> bool {
 /// line at each phase and a heartbeat between, for logs, CI and agents; or `none`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Shown {
+    /// A live block redrawn in place on a terminal.
     Bar,
+    /// A plain line at each phase, and a heartbeat between.
     Counter,
+    /// No progress at all.
     None,
 }
 
@@ -433,8 +496,11 @@ struct State<S> {
 /// What `run-started` says besides the build's profile, for the live events: the edition's own
 /// ([`Progressing::Started`]), the share, for `--shard`, and the lines asked for, for `--at`.
 pub struct Events<S> {
+    /// The edition's own fields of `run-started`.
     pub started: S,
+    /// The share, for `--shard`: `None` for a whole run.
     pub share: Option<serde_json::Value>,
+    /// The lines asked for, for `--at`, as typed.
     pub at: Vec<String>,
 }
 
@@ -591,6 +657,7 @@ impl<E: Progressing> Progress<E> {
         }
     }
 
+    /// Takes the run's next step, to show it and send its events.
     pub fn step(&self, step: Step<E>) {
         let Some(mut state) = self.inner.lock() else {
             return;

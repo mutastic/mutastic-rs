@@ -22,16 +22,22 @@ const WRITABLE: &[&str] = &["bool", "char", "String", "&str", "&'static str"];
 /// `Marker`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Made {
+    /// With the type's `new`: `Pricing::new()`.
     New,
+    /// With a struct literal of these fields: `Window { start: 1, end: 10 }`.
     Fields(Vec<String>),
+    /// With a tuple struct's constructor: `Pair(1, 2)`.
     Tuple,
+    /// As a unit struct: `Marker`.
     Unit,
 }
 
 /// A receiver made with whole numbers: the type, how it's made, and the numbers it takes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Receiver {
+    /// The type's name: `Pricing`.
     pub type_name: String,
+    /// How it's made.
     pub made: Made,
     /// By name (a field's or `new`'s parameter's) and type.
     pub parameters: Vec<(String, String)>,
@@ -44,15 +50,20 @@ pub struct Receiver {
 /// from it up to the function's, imports its parent's items.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TestModule {
+    /// The module's name: `tests`.
     pub name: String,
+    /// Whether it has `use super::*;`.
     pub glob: bool,
+    /// Its body's text; empty for a module in a file of its own.
     pub text: String,
+    /// Each module inside it, by its path from it, and whether a call from there needs no path.
     pub nested: BTreeMap<String, bool>,
 }
 
 /// How a test calls a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Callable {
+    /// The function's name.
     pub name: String,
     /// A method's receiver.
     pub receiver: Option<Receiver>,
@@ -60,6 +71,7 @@ pub struct Callable {
     pub owner: Option<String>,
     /// The function's own parameters, by name and type: all whole numbers.
     pub parameters: Vec<(String, String)>,
+    /// Its return type, as written: a whole number, `bool`, `char`, `String` or a `&str`.
     pub returns: String,
     /// Where the probe goes in the original text: after the function, or the `impl` it's in.
     pub after: usize,
@@ -69,6 +81,7 @@ pub struct Callable {
     pub scope: String,
     /// Whether the module is the file's own, rather than one written inline in it.
     pub file_scope: bool,
+    /// The test module beside it or its `impl`, where a suggested test goes, if there is one.
     pub tests: Option<TestModule>,
 }
 
@@ -116,6 +129,7 @@ impl Callable {
 pub const PROBE: &str = "__mutastic_probe_";
 
 impl Receiver {
+    /// The receiver made with `values`, its type written after `prefix`: `Pricing::new(5)`.
     pub fn make(&self, values: &[String], prefix: &str) -> String {
         let ty = format!("{prefix}{}", self.type_name);
         match &self.made {

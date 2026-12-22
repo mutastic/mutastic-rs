@@ -59,5 +59,6 @@ pub struct Run {
     /// The settings the user's crate was built with, from Cargo: `opt_level`, `debug_assertions`,
     /// `overflow_checks`.
     pub profile: serde_json::Value,
+    /// How much of the code in and around `unsafe` got mutants.
     pub unsafe_mode: UnsafeMode,
 }

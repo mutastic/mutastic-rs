@@ -266,6 +266,7 @@ pub fn published(releases: &str, shelf: &Shelf) -> Option<Vec<String>> {
     latest(releases, shelf).ok().map(|version| vec![version])
 }
 
+/// The time now, in seconds since the Unix epoch.
 pub fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -352,7 +353,9 @@ pub fn present() -> Option<(String, PathBuf)> {
 
 /// The Java edition to run: its command, and the JDK it runs on, when mutastic found one.
 pub struct Engine {
+    /// The Java edition's command.
     pub command: PathBuf,
+    /// The JDK it runs on, when mutastic found one.
     pub jdk: Option<PathBuf>,
 }
 
@@ -765,6 +768,7 @@ fn needs(tool: &str, shelf: &Shelf) -> String {
     )
 }
 
+/// Fetches `url` to `to` with `curl`: whether it did, or an error when curl can't be run.
 pub fn download(url: &str, to: &Path, shelf: &Shelf) -> Result<bool, String> {
     Command::new("curl")
         .args(["-fsSL", "-o"])

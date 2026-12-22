@@ -21,24 +21,34 @@ pub enum Phase {
     /// The build tool's round: its step, `check` or `build` for Cargo, its number, the units
     /// finished and the latest it started.
     Building {
+        /// The build's step, in the build tool's word.
         step: String,
+        /// The round, from 1.
         round: usize,
+        /// The units the step has finished.
         units: usize,
+        /// The build tool's latest line.
         last: String,
     },
     /// The coverage pass: tests run so far, of how many; then, once they've all run, the check
     /// for tests that depend on their order, with the test binaries it's run so far, of how many.
     Coverage {
+        /// The tests run so far.
         done: usize,
+        /// The tests the pass runs.
         total: usize,
+        /// The order check, once it's started: the test binaries it's run so far, of how many.
         order: Option<(usize, usize)>,
     },
     /// The mutants, counted in [`Counts`].
     Mutants,
     /// After the mutants: `doing`, `done` of `total`, or both 0 when it isn't counted.
     Checking {
+        /// What's under way.
         doing: &'static str,
+        /// How many of `total` are done.
         done: usize,
+        /// How many there are in all: 0 when it isn't counted.
         total: usize,
     },
     /// Between phases, or after the last: nothing live.
@@ -48,11 +58,17 @@ pub enum Phase {
 /// The mutants' results so far.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
+    /// The mutants with a result.
     pub done: usize,
+    /// The mutants in all.
     pub total: usize,
+    /// How many a test caught.
     pub caught: usize,
+    /// How many were missed: every test that covers them passed.
     pub missed: usize,
+    /// How many no test covers.
     pub not_covered: usize,
+    /// How many timed out.
     pub timed_out: usize,
     /// Skipped, or a runtime error: in no fate, and not scored.
     pub unscored: usize,
@@ -63,14 +79,18 @@ pub struct Counts {
 pub struct Worker {
     /// `src/lib.rs:26 discount() >= becomes >`, or a test's name.
     pub doing: String,
+    /// How long it's been running.
     pub elapsed: Duration,
+    /// Whether it's run past what's slow for it.
     pub slow: bool,
 }
 
 /// Everything a frame shows.
 #[derive(Clone, Debug)]
 pub struct View<'a> {
+    /// What the run is doing now.
     pub phase: &'a Phase,
+    /// The mutants' results so far.
     pub counts: &'a Counts,
     /// The phase's own clock.
     pub elapsed: Duration,
@@ -104,6 +124,7 @@ pub struct Builder {
 use tastic_output::glyphs::SPINNER;
 use tastic_output::paint::{AMBER, BOLD, DIM, GREEN, RED};
 
+/// `text` in the color `code` names when `style` has color; else `text` as it is.
 pub fn paint(style: Style, code: &str, text: &str) -> String {
     tastic_output::paint::paint(style.color, code, text)
 }
@@ -392,11 +413,17 @@ pub fn heartbeat_line(view: &View) -> Option<String> {
 /// A running mutant for the dump: its id, where it is, its timer against what it should take, and
 /// the tests that cover it.
 pub struct Held<'a> {
+    /// The mutant's id.
     pub id: &'a str,
+    /// Where it is and what it changes, as the live block shows it.
     pub doing: &'a str,
+    /// How long it's been running.
     pub elapsed: Duration,
+    /// What it's expected to take.
     pub expected: Duration,
+    /// Whether it's run past what's slow for it.
     pub slow: bool,
+    /// The tests that cover it.
     pub tests: usize,
 }
 

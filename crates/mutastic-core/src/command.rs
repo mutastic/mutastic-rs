@@ -159,6 +159,8 @@ pub fn start<E: Commanding>(parsed: &Parsed<E>, files: bool) -> Progress<E> {
     Progress::start(shown, style, (files, parsed.workers), threshold)
 }
 
+/// The engine's options from what was typed, to run the mutants `only` names, or every mutant
+/// when it's empty. `--since`, `--shard` and suggestions are left off: the command sets those.
 pub fn options<E: Commanding>(parsed: &Parsed<E>, only: Vec<String>) -> Options<E> {
     crate::engine::Options {
         only,
@@ -180,6 +182,9 @@ pub fn options<E: Commanding>(parsed: &Parsed<E>, only: Vec<String>) -> Options<
     }
 }
 
+/// `run`: runs the package's mutants, or those `--only`, `--at`, `--since` or `--shard` choose,
+/// then writes its reports and says whether it passed. With `--from-shards`, puts the shares'
+/// results together instead.
 pub fn run<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     no_baseline_to_fail_on::<E>(parsed)?;
     if let Some(shares) = &parsed.from_shards {
@@ -997,6 +1002,8 @@ pub fn set_named<E: Commanding>(ids: &str) -> String {
     format!("{} operators", ids.split(',').count())
 }
 
+/// `verify <id>...`: runs the mutants named and says what became of each. Exits 0 when every one
+/// is settled, 1 when one isn't, and [`TESTS_FAIL`] when a test that caught one fails on its own.
 pub fn verify<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     let (only, taken) = verify_ids(&parsed.positional);
     if only.is_empty() {

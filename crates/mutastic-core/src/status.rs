@@ -1,12 +1,18 @@
 //! A mutant's fate, as every edition names it: in the mutation-testing report schema, in the
 //! events, and in what `verify` judges.
 
+/// What became of a mutant when it ran, or why it didn't.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Status {
+    /// A test failed with it in: caught.
     Killed,
+    /// Every test that covers it passed with it in: missed.
     Survived,
+    /// The tests ran past their time limit with it in, which counts as caught.
     Timeout,
+    /// No test covers it, or only tests that fail without it: missed.
     NoCoverage,
+    /// Skipped, not run: out of the score.
     Ignored,
     /// Crashed where the crash may be undefined behaviour, or where std's own debug check of an
     /// unsafe precondition stopped it: no test can be said to have caught it. Out of the score.
@@ -71,6 +77,7 @@ impl Status {
         .find(|status| status.schema_name() == name)
     }
 
+    /// Whether the tests caught it: killed, or timed out.
     pub fn detected(self) -> bool {
         matches!(self, Status::Killed | Status::Timeout)
     }

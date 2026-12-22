@@ -37,12 +37,14 @@ pub use mutastic_core::parts::Building as Compiling;
 
 pub use mutastic_core::parts::Round;
 
+/// A test binary the build made, from Cargo's `compiler-artifact` message.
 #[derive(Clone, Debug)]
 pub struct Binary {
     /// The target's name: the crate's for its library, the file's for an integration test.
     pub target: String,
     /// `lib`, `bin` or `test`.
     pub kind: String,
+    /// Where the executable is.
     pub path: PathBuf,
     /// The variables cargo sets for its package when it runs it: `CARGO_PKG_*`.
     pub env: Vec<(String, String)>,
@@ -65,6 +67,7 @@ pub type Built = mutastic_core::parts::Built<Binary, Cargo>;
 /// The one build, as the core's run takes it: with a recorder and a probe for each function in
 /// `recorders` (a probe only where a test could call it).
 pub struct Build<'a> {
+    /// The functions to build a recorder and a probe for.
     pub recorders: &'a BTreeSet<usize>,
 }
 
@@ -431,6 +434,8 @@ pub fn profile_args() -> Vec<String> {
     .collect()
 }
 
+/// Sets the environment of `command`, a Cargo build of `project`'s copy: mutastic as its rustc
+/// wrapper, its target directory, and what the wrapper reads.
 pub fn environment(command: &mut Command, project: &Project) {
     // The wrapper is this binary; a library caller (a test) names the binary with MUTASTIC_EXE.
     let wrapper = std::env::var_os("MUTASTIC_EXE")

@@ -46,7 +46,9 @@ pub struct Asked<'a> {
     pub project: &'a str,
     /// The directory `mutastic` was pointed at, as the commands offered name it.
     pub dir: &'a str,
+    /// How the queue is shown: `--format`.
     pub format: Format,
+    /// How the queue is styled: colour, links and the words for a mutant's fate.
     pub style: Style,
     /// How many items to show: `--top`, 1 unless given.
     pub top: usize,
@@ -133,8 +135,11 @@ pub fn spread<F: Ord, P: Ord>(places: impl Iterator<Item = (F, P)>, count: usize
 /// and the value it was ranked on.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Factor {
+    /// Its name in the events: `baseline`, `operator` or `coveringTests`.
     pub signal: &'static str,
+    /// What it says, for a person.
     pub why: String,
+    /// The value the item was ranked on.
     pub value: Value,
 }
 

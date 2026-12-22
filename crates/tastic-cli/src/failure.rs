@@ -30,6 +30,7 @@ pub const RAISED: &[&str] = &[
 pub struct Failure {
     /// As the event and the errors page write it: `unknown-option`.
     pub code: &'static str,
+    /// What a person reads after the tool's name.
     pub message: String,
     /// A word of the command line, and the close name to write in its place: the line, so
     /// corrected, follows the message, once the line is known.

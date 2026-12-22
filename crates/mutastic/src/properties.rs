@@ -29,10 +29,15 @@ pub use mutastic_core::report::said_input as said;
 /// A property-testing framework a package's tests can use, in the order they're named.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Framework {
+    /// The `proptest` crate.
     Proptest,
+    /// The `quickcheck` crate.
     Quickcheck,
+    /// The `arbtest` crate.
     Arbtest,
+    /// The `bolero` crate.
     Bolero,
+    /// The `proptastic` crate.
     Proptastic,
 }
 

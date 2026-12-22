@@ -45,8 +45,11 @@ const HEADER: &[&str] = &[
 /// One mutant, with where it is and what it changes, for the reader.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
+    /// The mutant's id: `mb2f8ae57`.
     pub id: String,
+    /// Where it is: `pricing::Pricing::discount, line 26`.
     pub at: String,
+    /// What it changes, in words: `` `>=` becomes `>` ``.
     pub change: String,
 }
 
@@ -131,6 +134,7 @@ pub fn operators(dir: &Path) -> Option<String> {
         .filter(|operators| !operators.is_empty())
 }
 
+/// Whether the project has a baseline file.
 pub fn exists(dir: &Path) -> bool {
     dir.join(FILE).is_file()
 }

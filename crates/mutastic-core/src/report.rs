@@ -37,7 +37,9 @@ pub use edition::{
     SuggestedTest,
 };
 
+/// The schema the `jsonl` events carry.
 pub const SCHEMA: &str = "mutastic.events/v1";
+/// The rule an agent works by: tests change, production code doesn't.
 pub const RULE: &str =
     "add or change tests only; never change production code to make a mutant go away: tell the person";
 
@@ -46,6 +48,8 @@ pub const RULE: &str =
 /// what the mutant found.
 pub const NO_REWRITE: &str =
     "Never change production code to make a mutant go away: tell the person.";
+/// What an agent is told to do with a mutant it shouldn't write a test for: propose ignoring it,
+/// with the reason.
 pub const DECLINE: &str = "if a mutant's case can't happen in practice, or the change is one no caller can see, don't contrive a test: propose ignoring it, for a person to accept, as the kind it is (equivalent, unreachable, telemetry, deprecated or accepted-risk), with the reason in two sentences: the one case where it differs, and why that can't happen";
 /// With two or more mutants to write a test for, how an agent takes them: a task list, then one at
 /// a time, each proved before the next. The Java edition and the HTML report's Copy as prompt say
@@ -60,17 +64,25 @@ pub fn tasks(verify: &str) -> String {
 /// why that can't happen, for a person to check in place of a test.
 pub const REASON: &str = "Differs only when <case>. That can't happen because <why>.";
 
+/// How a result is shown, as `--format` names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
+    /// Whole cards, for people.
     Full,
+    /// Each card's head, without its help, suggested test or commands.
     Brief,
+    /// A line for each line with a missed mutant, for logs.
     Concise,
+    /// The missed mutants of each file by function, a line each.
     Grouped,
+    /// Text for coding agents.
     Agent,
+    /// The `mutastic.events/v1` stream, for tools.
     Jsonl,
 }
 
 impl Format {
+    /// The format `--format` names `name`: `None` for a name it doesn't take.
     pub fn parse(name: &str) -> Option<Format> {
         match name {
             "full" => Some(Format::Full),
@@ -101,9 +113,13 @@ impl Format {
 /// locations are links a terminal can open, and the words a person reads for a mutant's fate.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Style {
+    /// Whether colour is on.
     pub color: bool,
+    /// Whether file locations are links a terminal can open.
     pub links: bool,
+    /// The words a person reads for a mutant's fate.
     pub words: Vocabulary,
+    /// How a label such as `MISSED` is drawn in colour.
     pub labels: Labels,
     /// `--each-mutant`: a card for every missed mutant, not one for the mutants of each line.
     pub each_mutant: bool,
@@ -118,12 +134,15 @@ pub use tastic_output::paint::Labels;
 /// survived) is the literature's. Machine formats always use the standard statuses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Vocabulary {
+    /// Caught and missed: the default.
     #[default]
     Plain,
+    /// Killed and survived.
     Classic,
 }
 
 impl Vocabulary {
+    /// The vocabulary `--vocabulary` names `name`: `None` for a name it doesn't take.
     pub fn parse(name: &str) -> Option<Vocabulary> {
         match name {
             "plain" => Some(Vocabulary::Plain),
@@ -711,6 +730,7 @@ pub struct Standing {
     pub covering: usize,
     /// Where it is in the code: its file and line.
     pub file: String,
+    /// Where it is in the code: its line.
     pub line: usize,
 }
 
@@ -3832,7 +3852,9 @@ fn sites_plain(text: &str) -> String {
 /// How the last full run went for a mutant, from its `mutation.json`: its status, and the test
 /// that caught it if one did.
 pub struct LastRun {
+    /// Its status, as `mutation.json` writes it.
     pub status: String,
+    /// The test that caught it, if one did.
     pub caught_by: Option<String>,
     /// The name the catching test's code gives it to be shown by, when it gives one.
     pub caught_by_display_name: Option<String>,

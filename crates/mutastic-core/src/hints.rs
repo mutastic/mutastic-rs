@@ -155,6 +155,7 @@ pub struct Ran<'a> {
     pub took: Duration,
     /// Its mutants, skipped ones aside, each at its file in `workspace`.
     pub mutants: Vec<&'a Mutant>,
+    /// The workspace's directory, the mutants' files relative to it.
     pub workspace: &'a Path,
     /// The ids of its missed mutants, in the order found.
     pub missed: Vec<&'a str>,
@@ -351,6 +352,7 @@ impl Scope {
 /// A scope, with how many of the run's mutants it would check.
 #[derive(Clone, Copy, Debug)]
 pub struct Counted<'a> {
+    /// The scope counted.
     pub scope: &'a Scope,
     /// The mutants on its lines.
     pub within: usize,

@@ -24,12 +24,16 @@ const SLOT: &str = "<script type=\"application/json\" id=\"mutation-report\"></s
 /// A report a run can write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    /// The JSON report, `mutation.json` unless `--report` names another path.
     Json,
+    /// The HTML report, `mutation.html` unless `--report` names another path.
     Html,
+    /// The SARIF report, `mutation.sarif` unless `--report` names another path.
     Sarif,
 }
 
 impl Kind {
+    /// The report `--report` names `name`: `None` for a name it doesn't take.
     pub fn parse(name: &str) -> Option<Kind> {
         match name {
             "json" => Some(Kind::Json),

@@ -17,7 +17,9 @@ use crate::failure::{Code, Failure, NeedsGit};
 /// The lines changed since a commit, by file (whole paths), and what they're since, as given.
 #[derive(Clone, Debug, Default)]
 pub struct ChangedLines {
+    /// What they're changed since, as given: `main`, `HEAD~1`.
     pub since: String,
+    /// The changed lines, 1-based, by file's whole path.
     pub lines: BTreeMap<PathBuf, BTreeSet<usize>>,
 }
 

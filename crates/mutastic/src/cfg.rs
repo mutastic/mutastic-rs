@@ -52,8 +52,11 @@ const NEVER: &[&str] = &["doc", "doctest", "miri", "rustfmt", "clippy", "proc_ma
 /// Whether a predicate holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Truth {
+    /// It holds.
     Yes,
+    /// It doesn't hold.
     No,
+    /// It can't be told from what's known.
     Unknown,
 }
 

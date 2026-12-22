@@ -46,10 +46,12 @@ pub fn checked(left_out: &[LeftOut], tests: &BTreeSet<String>) -> Vec<LeftOut> {
     core::checked::<Rust>(left_out, tests)
 }
 
+/// Every mutant `operators` make in `project`, unsafe code left alone.
 pub fn find(project: &Project, operators: &[&str]) -> Crate {
     find_with(project, operators, UnsafeMode::Skip)
 }
 
+/// Every mutant `operators` make in `project`, with unsafe code as `mode` says.
 pub fn find_with(project: &Project, operators: &[&str], mode: UnsafeMode) -> Crate {
     sites::Sites { unsafe_mode: mode }.find(project, operators)
 }
@@ -64,6 +66,8 @@ pub fn find_all(project: &Project) -> Crate {
     find_with(project, &all, UnsafeMode::All)
 }
 
+/// Runs mutastic on `project` with `options`, telling `progress` how it goes, and gives the
+/// report.
 pub fn run(
     project: &Project,
     options: &Options,
@@ -551,6 +555,8 @@ impl<'a> Suggestions<'a> {
     }
 }
 
+/// The compiler's version, `1.83.0`, from `--version` of `RUSTC` or else `rustc`; `unknown` when
+/// it can't be read.
 pub fn rustc_version() -> String {
     std::process::Command::new(std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into()))
         .arg("--version")

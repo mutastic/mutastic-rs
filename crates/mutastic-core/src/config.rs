@@ -68,17 +68,21 @@ pub trait Configuring {
     }
 }
 
+/// The project's configuration file, in its directory.
 pub const FILE: &str = "mutastic.yaml";
 
 /// A project's decision: skip the mutants in some code, mutate code a filter would skip, or name
 /// calls of its own that only write output.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Rule {
+    /// Whether it's a `mutate:` rule.
     pub mutate: bool,
     /// An `output:` rule: calls of the functions or macros `target` names only write output, as
     /// a logger's do, and are skipped as `mutastic:output` with the rule's reason.
     pub output: bool,
+    /// The pattern the rule names: `shop::generated::**`.
     pub target: String,
+    /// Why, as `reason:` gives it.
     pub reason: String,
     /// A `mutate:` rule's `arid:` list: the ids of the arid rules it brings back
     /// (`mutastic:output`); empty for every arid skip, and for a `skip:` rule.
@@ -173,14 +177,17 @@ fn glob<E: Configuring>(pattern: &str, text: &str) -> bool {
     matches(pattern.as_bytes(), text.as_bytes(), stop)
 }
 
+/// What a project's `mutastic.yaml` says, with what any file it `extends:` says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Configuration {
+    /// `rules:`: the file's own first, then those of a file it extends.
     pub rules: Vec<Rule>,
     /// Rules files, each found from the file that names it: once read, the path from where the
     /// first file was read.
     pub plugins: Vec<PathBuf>,
     /// Where each of `plugins` is named, `mutastic.yaml line 4`, for an error about it.
     pub plugins_from: Vec<String>,
+    /// `operators:`, each entry as written: empty when it chooses none.
     pub operators: Vec<String>,
     /// Where each of `operators` is written, `mutastic.yaml line 4`, for an error about it.
     pub operators_from: Vec<String>,
@@ -786,6 +793,7 @@ fn continues(raw: &str, indent: usize) -> bool {
     raw.trim().is_empty() || raw.len() - raw.trim_start().len() > indent
 }
 
+/// `line` without its `#` comment: one at the start, or after a space.
 pub fn without_comment(line: &str) -> &str {
     let bytes = line.as_bytes();
     for at in 0..bytes.len() {

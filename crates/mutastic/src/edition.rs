@@ -62,10 +62,14 @@ const NOT_SEARCHED: &[&str] = &["target", "build", "node_modules", "out"];
 /// How deep below a project a nested build of the other edition is looked for.
 const NESTED_DEPTH: usize = 6;
 
+/// An edition of mutastic, which a command can go to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edition {
+    /// This one, for a Cargo package.
     Rust,
+    /// The Java edition, for a Maven or Gradle build.
     Java,
+    /// The Swift edition, for a SwiftPM package, or an Xcode project or workspace.
     Swift,
 }
 
@@ -73,6 +77,7 @@ impl Edition {
     /// Every edition, in the order a choice of them is offered.
     pub const ALL: &[Edition] = &[Edition::Rust, Edition::Java, Edition::Swift];
 
+    /// The edition `name` is, as `--edition` takes it: `rust`, `java` or `swift`.
     pub fn parse(name: &str) -> Option<Edition> {
         Edition::ALL
             .iter()
@@ -93,6 +98,7 @@ impl Edition {
 /// Where a command goes, and why.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Route {
+    /// The edition that runs the command.
     pub edition: Edition,
     /// The directory whose build file decided, if one did.
     pub project: Option<PathBuf>,

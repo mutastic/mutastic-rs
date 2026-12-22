@@ -31,6 +31,7 @@ const EVERY_COMMAND: &[&str] = &[
     "baseline",
 ];
 
+/// Every command `mutastic` takes, as `--help` and the docs show it.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "run",
@@ -243,6 +244,7 @@ pub const COMMANDS: &[Command] = &[
     },
 ];
 
+/// Every option, with the commands that take it.
 pub const OPTIONS: &[CliOption] = &[
     CliOption {
         name: "threshold",
@@ -666,6 +668,7 @@ pub const OPTIONS: &[CliOption] = &[
     },
 ];
 
+/// The environment variables mutastic reads, and what each does.
 pub const ENVIRONMENT: &[Entry] = &[
     Entry {
         name: "MUTASTIC_FORMAT",
@@ -870,6 +873,7 @@ pub const ENVIRONMENT: &[Entry] = &[
     },
 ];
 
+/// The codes mutastic exits with, and what each means.
 pub const EXIT_CODES: &[Entry] = &[
     Entry {
         name: "0",

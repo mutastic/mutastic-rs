@@ -46,6 +46,7 @@ enum Declared {
 }
 
 impl<'a> Places<'a> {
+    /// Places for `project`'s tests, with no file read yet.
     pub fn new(project: &'a Project) -> Places<'a> {
         Places {
             project,

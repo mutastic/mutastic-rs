@@ -31,7 +31,9 @@ pub const KINDS: &[&str] = &[
     "accepted-risk",
 ];
 
+/// The ignores, from the project's directory.
 pub const FILE: &str = ".mutastic/ignores.yaml";
+/// The ignores proposed and waiting for a person, from the project's directory.
 pub const PROPOSALS: &str = ".mutastic/proposals.yaml";
 
 const HEADER: &[&str] = &[
@@ -50,11 +52,17 @@ const PROPOSALS_HEADER: &[&str] = &[
 /// One decision, with what a reader needs to review it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
+    /// The mutant's id: `m855c8e3c`.
     pub id: String,
+    /// Where it is, for the reader: `pricing::Pricing::discount, line 26`.
     pub at: String,
+    /// What it changes, for the reader: `` `>=` becomes `>` ``.
     pub change: String,
+    /// The line the decision was made on: once it changes, the decision no longer holds.
     pub code: String,
+    /// Why the mutant isn't tested.
     pub reason: String,
+    /// The sort of decision, see [`KINDS`]: empty when none was given.
     pub kind: String,
 }
 
@@ -81,6 +89,8 @@ pub fn read(dir: &Path) -> Result<Vec<Entry>, Failure> {
     read_file(&dir.join(FILE), FILE).map_err(|error| Code::Config.with(error))
 }
 
+/// The proposals in `dir`'s `.mutastic/proposals.yaml`, none without one: one it can't read is a
+/// configuration error.
 pub fn proposed(dir: &Path) -> Result<Vec<Entry>, Failure> {
     read_file(&dir.join(PROPOSALS), PROPOSALS).map_err(|error| Code::Config.with(error))
 }

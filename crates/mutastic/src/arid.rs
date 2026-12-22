@@ -7,7 +7,9 @@
 /// What a rule judges: a whole method, or one site in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
+    /// The whole method.
     Method,
+    /// One site in it.
     Site,
 }
 
@@ -25,11 +27,15 @@ impl Scope {
 /// line of Rust it skips a mutant of.
 #[derive(Debug)]
 pub struct Rule {
+    /// Its id, as output and `mutastic.yaml` name it: `mutastic:messages`.
     pub id: &'static str,
+    /// Whether it judges a whole method or one site.
     pub scope: Scope,
     /// What it skips, in a sentence, in the words of the contract.
     pub description: &'static str,
+    /// The reasons a mutant it skips shows.
     pub reasons: &'static [&'static str],
+    /// A line of Rust it skips a mutant of.
     pub example: &'static str,
 }
 

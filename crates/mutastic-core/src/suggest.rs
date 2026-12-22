@@ -19,6 +19,7 @@ pub const CANDIDATES: usize = 400;
 
 /// The variables a probe reads: where its candidates are, and where it writes its answers.
 pub const PROBE: &str = "MUTASTIC_PROBE";
+/// The variable naming the file a probe writes its answers to, a line for each candidate.
 pub const PROBE_OUT: &str = "MUTASTIC_PROBE_OUT";
 /// Set when the probe runs as the code is: it calls each candidate twice, and says `x` for one
 /// that answers twice differently, which an assertion can't pin.
@@ -124,7 +125,9 @@ pub fn constants<N: Numbers>(line: &str) -> Vec<i128> {
 /// The literal a condition compares a parameter with: `total` and 100 in `total >= 100`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edge {
+    /// The parameter compared: `total`.
     pub parameter: String,
+    /// The literal it's compared with: 100.
     pub value: i128,
 }
 
