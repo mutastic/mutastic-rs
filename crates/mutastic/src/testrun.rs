@@ -83,6 +83,8 @@ pub fn list(binaries: &[Binary], cwd: &Path) -> Result<Vec<Test>, String> {
                 artifact: index,
                 display: shown(binary, &name),
                 name,
+                // libtest gives a test no name to be shown by.
+                display_name: None,
             });
         }
     }

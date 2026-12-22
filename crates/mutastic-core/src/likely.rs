@@ -200,6 +200,7 @@ mod tests {
             reason: None,
             covered_by: covered.iter().map(|t| t.to_string()).collect(),
             killed_by: by.map(str::to_string),
+            killed_by_display_name: None,
             killed_with: None,
             killed_input: None,
             killed_by_all: Vec::new(),

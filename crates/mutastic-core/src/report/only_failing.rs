@@ -225,7 +225,7 @@ fn human_card<E: Reporting>(out: &mut String, view: &View<E>, result: &MutantRes
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::PathBuf;
     use std::time::{Duration, SystemTime};
@@ -266,13 +266,14 @@ mod tests {
 
     /// Not covered: with [`ONLY_FAILING`] as its reason when `only_failing`, `BROKEN` the test that
     /// alone reached it; else neither.
-    fn uncovered(mutant: usize, only_failing: bool) -> MutantResult {
+    pub(in crate::report) fn uncovered(mutant: usize, only_failing: bool) -> MutantResult {
         MutantResult {
             mutant,
             status: Status::NoCoverage,
             reason: only_failing.then(|| ONLY_FAILING.to_string()),
             covered_by: Vec::new(),
             killed_by: None,
+            killed_by_display_name: None,
             killed_with: None,
             killed_input: None,
             killed_by_all: Vec::new(),
@@ -305,7 +306,7 @@ mod tests {
 
     /// A run of `m00000001` and `m00000002`, with `results`: `BROKEN` failed on its own and
     /// reached the first; another test, named for another reason, reached both.
-    fn report(results: Vec<MutantResult>, only: bool) -> Report<Plain> {
+    pub(in crate::report) fn report(results: Vec<MutantResult>, only: bool) -> Report<Plain> {
         let function = Function {
             ordinal: 1,
             name: "total".to_string(),
@@ -388,7 +389,7 @@ mod tests {
         }
     }
 
-    fn style(words: Vocabulary) -> Style {
+    pub(in crate::report) fn style(words: Vocabulary) -> Style {
         Style {
             color: false,
             links: false,

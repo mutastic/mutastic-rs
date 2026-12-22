@@ -404,6 +404,9 @@ fn mutant_more<E: Reporting>(
     if missed {
         more.insert("fix".into(), json!(advice.help));
     }
+    if let Some(name) = &result.killed_by_display_name {
+        more.insert("caughtByDisplayName".into(), json!(name));
+    }
     if let Some(input) = &result.killed_input {
         more.insert("caughtInput".into(), json!(input));
     }
@@ -486,10 +489,24 @@ fn test_files<E: Reporting>(report: &Report<E>) -> Value {
         .iter()
         .flat_map(|result| &result.covered_by)
         .collect();
+    // The name each catching test's code gives it to be shown by, shown beside its name, so the
+    // page shows it beside the test (decision 83).
+    let display_names: BTreeMap<&String, &str> = report
+        .results
+        .iter()
+        .filter_map(|result| {
+            Some((
+                result.killed_by.as_ref()?,
+                result.killed_by_display_name.as_deref()?,
+            ))
+        })
+        .collect();
     let mut by_file: BTreeMap<String, Vec<Value>> = BTreeMap::new();
     let place = E::test_places(&report.project);
     for id in tests {
-        let mut test = json!({ "id": id, "name": id.rsplit("::").next().unwrap_or(id) });
+        let name = id.rsplit("::").next().unwrap_or(id).to_string()
+            + &super::said_display_name::<E>(display_names.get(id).copied());
+        let mut test = json!({ "id": id, "name": name });
         let file = match place(id) {
             Some(place) => {
                 if let Some((line, column)) = place.at {

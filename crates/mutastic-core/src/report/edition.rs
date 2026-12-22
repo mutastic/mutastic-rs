@@ -49,6 +49,10 @@ pub trait Reporting: Edition + Extension + Sized + 'static {
     fn build_args() -> String;
     /// The row of a table the test that caught `result` is, when it's one.
     fn caught_case(project: &Project<Self>, result: &MutantResult) -> Option<Case>;
+    /// A test's display name as the edition's language writes it as a string literal, for
+    /// ` ("…")` after the test (decision 83): `"big orders \u{202E}pay less"`, often by
+    /// [`string_literal`].
+    fn display_name_literal(name: &str) -> String;
     /// `run-started`'s `propertyTests`, for a project that uses a property-testing framework.
     fn property_tests(project: &Project<Self>) -> Option<Value>;
     /// Where each test is written, by the name a run shows it by: each file read once, however
@@ -139,6 +143,37 @@ pub struct Case {
     pub index: usize,
     /// The row as written, on one line: `#[case::at_the_edge(100, 10)]`.
     pub name: String,
+}
+
+/// `text` as a string literal, in Rust's and Swift's shape: in quotes, a quote and a backslash
+/// escaped with a backslash, a line feed, tab, carriage return and NUL as `\n`, `\t`, `\r` and
+/// `\0`, and every other character [`untrusted::hidden`](tastic_output::untrusted::hidden) shows
+/// as an escape as `unicode` writes its code point. Cut first, as any value of the project's is.
+pub fn string_literal(text: &str, unicode: impl Fn(u32) -> String) -> String {
+    let mut shown = String::from('"');
+    for c in tastic_output::untrusted::cut(text).chars() {
+        match c {
+            '"' => shown.push_str("\\\""),
+            '\\' => shown.push_str("\\\\"),
+            '\n' => shown.push_str("\\n"),
+            '\t' => shown.push_str("\\t"),
+            '\r' => shown.push_str("\\r"),
+            '\0' => shown.push_str("\\0"),
+            c if tastic_output::untrusted::hidden(c) => shown.push_str(&unicode(c as u32)),
+            c => shown.push(c),
+        }
+    }
+    shown.push('"');
+    shown
+}
+
+/// ` ("big orders pay less")`, a test's display name as a line says it after the test, as
+/// `E`'s language writes it as a string literal (decision 83); empty for none, or a blank one.
+pub fn said_display_name<E: Reporting>(display_name: Option<&str>) -> String {
+    display_name
+        .filter(|name| !name.trim().is_empty())
+        .map(|name| format!(" ({})", E::display_name_literal(name)))
+        .unwrap_or_default()
 }
 
 impl Case {
@@ -287,6 +322,10 @@ impl Reporting for Plain {
 
     fn caught_case(_: &Project<Self>, _: &MutantResult) -> Option<Case> {
         None
+    }
+
+    fn display_name_literal(name: &str) -> String {
+        string_literal(name, |code| format!("\\u{{{code:x}}}"))
     }
 
     fn property_tests(_: &Project<Self>) -> Option<Value> {

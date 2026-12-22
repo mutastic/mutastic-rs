@@ -22,6 +22,9 @@ pub struct MutantResult {
     pub reason: Option<String>,
     pub covered_by: Vec<String>,
     pub killed_by: Option<String>,
+    /// The name the code of the test that caught it gives it to be shown by, as the code gives
+    /// it, unescaped ([`crate::parts::Test::display_name`]): the events' `caughtByDisplayName`.
+    pub killed_by_display_name: Option<String>,
     pub killed_with: Option<String>,
     /// The input the property test that caught it says it failed on, `xs = [0, 0]`, when one
     /// did and its framework prints it.
