@@ -366,7 +366,8 @@ fn twins_behave_as_the_one_they_are_the_same_as(
 /// reassigned, another side, a guard on other sides, one that doesn't hold, floats) run. So are the
 /// boundaries where both sides give the same value at the edge, and theirs (a branch that isn't a
 /// side, a store of more, floats). So are the zero checks on values proved unsigned, and a signed
-/// one's runs; and `cfg!(debug_assertions)` forced true, and forced false runs.
+/// one's runs; the boundaries the test before them decides, and an undecided one runs; and
+/// `cfg!(debug_assertions)` forced true, and forced false runs.
 #[expect(
     clippy::expect_used,
     reason = "a test's helper: its expect is the test's assertion"
@@ -427,6 +428,8 @@ fn skipped_as_equivalent_behave_as_the_original(
         "smaller",
         "fee_floor",
         "raised",
+        "decided_or",
+        "decided_and",
         "unsigned_zero",
         "unsigned_more",
         "debug_checked",

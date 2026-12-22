@@ -13,6 +13,7 @@ m009a7d29	operators	options::page_size	mutastic/replace-body	{ let custom = if c
 m009dd9bb	operators	arguments::greet	mutastic/default-parameter	 → let name: String = Default::default();
 m00bbd76c	truth	euclid	mutastic/other-arithmetic	x - 2 → (x) * (2)
 m00c4ce5c	truth	compound	mutastic/other-arithmetic	total *= 2 → total += (2)
+m00d3b9c7	truth	decided_and	mutastic/constant-value	2 → 0
 m00d9a680	truth	in_if	mutastic/other-comparison	x >= 3 → (x) != (3)
 m00dd911f	truth	with_try	mutastic/other-arithmetic	y * 2 - 1 → (y * 2) * (1)
 m00f78fb6	operators	options::plausible_age	mutastic/replace-body	{ age.filter(|years| *years < 150) } → None
@@ -59,6 +60,7 @@ m0534b1b3	unsafety	plain::total	mutastic/arithmetic-replacement	a + b → (a) * 
 m05411575	truth	range_ends	mutastic/constant-value	3 → 2
 m05570137	truth	is_even	mutastic/constant-value	2 → 3
 m05851215	truth	Builder::offset	mutastic/other-arithmetic	self.v += by → self.v %= (by)
+m058d1de9	truth	decided_or	mutastic/boundary	a > 0 → (a) >= (0)
 m05a6b787	truth	removes_calls	mutastic/keep-operand	x + 1 → x
 m05aa47ae	truth	arithmetic	mutastic/other-arithmetic	c -= 1 → c *= (1)
 m05ab2a09	operators	arithmetic::slide	mutastic/return-value	steps.rem_euclid(count) → 0
@@ -120,6 +122,7 @@ m0a6b83a4	operators	calls::with_tip	mutastic/keep-operand	total + tip → total
 m0a7ba270	truth	tries	mutastic/other-arithmetic	z * 2 → (z) + (2)
 m0a7c9f42	repeats	four_steps	mutastic/keep-operand	i + 1 → i
 m0a9b5c22	truth	conditions	mutastic/remove-conditional	matches!(x, 1 | 3) → false
+m0aa65e8c	truth	not_decided	mutastic/constant-value	2 → 1
 m0acc07dd	truth	above_nought	mutastic/other-comparison	n != 0 → (n) >= (0)
 m0add827a	operators	arguments::price_with	mutastic/other-arithmetic	base - coupon.unwrap_or(0) → (base) % (coupon.unwrap_or(0))
 m0ade2710	truth	ends	mutastic/constant-value	1 → 0
@@ -160,6 +163,7 @@ m0de371a4	truth	in_else_if	mutastic/constant-value	0 → 1
 m0df0c4cf	truth	optional	mutastic/keep-operand	small + cap * 10 + d * 100 → { let _ = small + cap * 10; d * 100 }
 m0dfc8a71	truth	range_ends	mutastic/other-arithmetic	total * 1000 + part.iter().sum::<i32>() → (total * 1000) / (part.iter().sum::<i32>())
 m0e008d12	truth	rollback	mutastic/replace-body	{ format!( "{} {} {} {} {} {:?} {} {:?}", arithmetic(x), omissions(x), swaps(x), searches(x), arms(x), tries(x), searches(x + 1), ordering(x), ) } → String::new()
+m0e080fd6	truth	not_decided	mutastic/remove-conditional	a > 0 → true
 m0e08b113	operators	conditions::is_newer	mutastic/other-comparison	major != than_major → (major) == (than_major)
 m0e23b46b	truth	optional	mutastic/arithmetic-replacement	small + cap * 10 + d * 100 → (small + cap * 10) * (d * 100)
 m0e3f9157	truth	in_closure	mutastic/return-value	small(x) → true
@@ -227,11 +231,13 @@ m13a51d8e	truth	euclid	mutastic/constant-value	3 → 2
 m13ce3c03	operators	arithmetic::postage	mutastic/return-value	kilos * 3 + 2 → 0
 m13e89fa5	truth	raised	mutastic/constant-value	2 → 1
 m140f6c2f	truth	overflowing	mutastic/keep-operand	a + b * 1000 → { let kept = a; let _ = b * 1000; kept }
+m14130df8	truth	decided_and	mutastic/other-comparison	a >= 2 → (a) != (2)
 m141498ed	operators	iterators::logged_total	mutastic/replace-body	{ values.iter().inspect(|value| log.push(**value)).sum() } → 0
 m142cbe24	truth	range_ends	mutastic/constant-value	0 → 1
 m145dfe60	truth	guards	mutastic/remove-conditional	is_even(v) → false
 m14678617	truth	comparisons	mutastic/other-arithmetic	out += 4 → out /= (4)
 m147da4ba	truth	fields	mutastic/constant-value	2 → 0
+m1485872a	truth	not_decided	mutastic/logical-connector	a > 2 || a > 0 → (a > 2) && (a > 0)
 m14a65c36	operators	options::port	mutastic/replace-body	{ configured.unwrap_or(8080) } → 0
 m14b99f67	truth	returns_early	mutastic/return-value	0 → 1
 m14cb2877	truth	connector	mutastic/other-comparison	x > 1 → (x) == (1)
@@ -246,6 +252,7 @@ m154ff611	truth	in_match_guard	mutastic/remove-conditional	v > 2 → true
 m1573912e	repeats	four_steps	mutastic/math	i + 1 → (i) - (1)
 m158ef1b9	truth	removes_calls	mutastic/constant-value	2 → 1
 m15d6e551	truth	maths	mutastic/constant-value	100 → 101
+m15db6c8f	truth	decided_or	mutastic/constant-value	2 → 3
 m15dfde60	truth	matches_any	stream/swap-match	[1, 2, x].iter().any(|v| *v > 2) → [1, 2, x].iter().all(|v| *v > 2)
 m15e5c56d	truth	not_condition	mutastic/other-arithmetic	x % 2 → (x) - (2)
 m15eb9fe1	truth	fields	mutastic/keep-operand	p.a * 10 → p.a
@@ -266,6 +273,7 @@ m1713be9b	truth	sign_of	mutastic/remove-conditional	a < b → false
 m1715b945	truth	in_match_guard	mutastic/other-comparison	v <= -2 → (v) != (-2)
 m1729eb54	truth	euclid	mutastic/default-parameter	 → let x: i32 = Default::default();
 m177156f2	truth	range_ends	mutastic/math	total += 100 → total -= (100)
+m1773f953	truth	decided_or	mutastic/remove-conditional	a > 0 → false
 m178a035c	truth	returns_bool	mutastic/replace-body	{ x.is_positive() } → true
 m17b226ba	truth	ends	mutastic/constant-value	8 → 1
 m17bbb56f	unsafety	raw::checked	mutastic/other-comparison	x < 0 → (x) >= (0)
@@ -338,10 +346,12 @@ m1d3a7ce2	truth	strings	library/swap-string	s.strip_prefix("ab") → s.strip_suf
 m1d47f918	suggestions	rates::late_fee	mutastic/constant-value	2 → 1
 m1d614a93	truth	above_zero	mutastic/other-comparison	n.get() > 0 → (n.get()) == (0)
 m1d7abe0d	truth	overflowing	mutastic/constant-value	3 → 4
+m1da27d7f	truth	decided_and	mutastic/constant-value	2 → 3
 m1da9becc	truth	overflowing	mutastic/other-arithmetic	c * 100000 → (c) - (100000)
 m1dc0ebad	operators	arguments::between	mutastic/comparison	low <= value → (low) == (value)
 m1dc33654	operators	arguments::between	mutastic/logical-connector	low <= value && value <= high → (low <= value) || (value <= high)
 m1dcf6b6c	truth	sign_of	mutastic/other-comparison	a == b → (a) != (b)
+m1dd66a52	truth	decided	mutastic/replace-body	{ format!("{} {} {}", decided_or(x), decided_and(x), not_decided(x)) } → String::new()
 m1df33f7c	repeats	four_steps	mutastic/math	i + 1 → (i) - (1)
 m1e022878	operators	options::plausible_age	mutastic/other-comparison	*years < 150 → (*years) > (150)
 m1e07a008	truth	order_of	mutastic/other-comparison	b >= a → (b) < (a)
@@ -359,6 +369,7 @@ m1edd8d44	loops	digits	mutastic/constant-value	1 → 0
 m1f07e147	truth	swaps	mutastic/return-value	between(x, 0, 5) → false
 m1f2c515e	truth	other_guard	mutastic/remove-conditional	a != c → false
 m1f40d6a9	truth	arithmetic	mutastic/other-arithmetic	c -= 1 → c /= (1)
+m1f6fb3c3	truth	not_decided	mutastic/other-comparison	a > 2 → (a) <= (2)
 m1f7b3ba7	truth	guarded	mutastic/constant-value	2 → 1
 m1f84840c	operators	conditions::share	mutastic/remove-conditional	parts.get() == 0 → true
 m1f8e061d	truth	not_condition	mutastic/keep-operand	x % 3 → x
@@ -402,6 +413,7 @@ m21d67bab	suggestions	rates::jitter	mutastic/other-arithmetic	nanos % 5 → (nan
 m21fb03c2	truth	split_line	mutastic/comparison	x * 2 >= 4 → (x * 2) == (4)
 m221143f7	truth	omissions	mutastic/omit-call	Builder::default().scale(x) → Builder::default()
 m221f06ef	truth	per_part	mutastic/constant-value	0 → 1
+m222c1255	truth	decided_or	mutastic/remove-conditional	a > 0 → true
 m22398b81	truth	optional	mutastic/keep-operand	small + cap * 10 + d * 100 → { let kept = small + cap * 10; let _ = d * 100; kept }
 m223cc3ab	truth	optional	mutastic/other-arithmetic	d * 100 → (d) + (100)
 m2243cb5a	operators	arithmetic::per_person	mutastic/math	bill / people → (bill) * (people)
@@ -421,6 +433,7 @@ m23a28adb	truth	optional	mutastic/keep-operand	small + cap * 10 → { let kept =
 m23a9b5a6	truth	tries	mutastic/unwrap-try	positive(y - 1)? → positive(y - 1).unwrap()
 m23b68d8f	truth	stored	mutastic/return-value	rx.try_recv().unwrap_or(-1) → 0
 m23ce934b	truth	comparisons	mutastic/remove-conditional	v.len() > 0 → true
+m23d6c8c8	truth	decided_and	mutastic/constant-value	2 → 1
 m23f62e2d	operators	iterators::logged_total	stream/remove-other-stage	values.iter().inspect(|value| log.push(**value)).sum() → values.iter().sum()
 m241d454d	truth	range_ends	mutastic/constant-value	100 → 0
 m2425107e	truth	signed	mutastic/default-parameter	 → let negative: bool = Default::default();
@@ -439,6 +452,7 @@ m24fa1a5e	truth	debug_checked	mutastic/math	x + 1 → (x) - (1)
 m2532e429	truth	omissions	mutastic/constant-value	1 → 2
 m25492b94	truth	maths	mutastic/replace-body	{ let a = x.min(3); let b = std::cmp::max(x, -2); let c = (x as f64 / 2.0).floor() as i32; a * 100 + b * 10 + c } → 0
 m25512053	truth	overflowing	mutastic/replace-body	{ let a = (x as u8).checked_sub(3).unwrap_or(0) as i32; let b = (x as u8).saturating_sub(4) as i32; let c = x.wrapping_mul(3); a + b * 1000 + c * 100000 } → 0
+m25547de9	truth	decided_and	mutastic/remove-conditional	a > 3 → true
 m2559251a	truth	ordering	library/reverse-ordering	a.cmp(b) → b.cmp(a)
 m256e5ece	truth	is_even	mutastic/remove-conditional	v % 2 == 0 → true
 m25834aa5	unsafety	raw::checked	mutastic/other-comparison	x < 0 → (x) == (0)
@@ -515,6 +529,7 @@ m2b338eba	truth	Builder::offset	mutastic/arithmetic-replacement	self.v += by →
 m2b455476	truth	guarded	mutastic/constant-value	-3 → -1
 m2b6227a1	truth	float_below	mutastic/return-value	a < b → true
 m2b7651b9	truth	pipelines	mutastic/other-arithmetic	v * x → (v) % (x)
+m2b765ae1	truth	not_decided	mutastic/return-value	a > 2 || a > 0 → false
 m2b8a1324	truth	other_guard	mutastic/return-value	a < b → true
 m2b932664	truth	assigns	mutastic/math	total + x → (total) - (x)
 m2b9d7b2b	operators	arguments::best_of_three	mutastic/replace-body	{ largest(&[a, b, c]) } → 0
@@ -537,6 +552,7 @@ m2dcf2bfa	truth	signed	mutastic/remove-conditional	negative → true
 m2dded9b2	truth	not_condition	mutastic/constant-value	0 → 1
 m2def405d	truth	assigns	mutastic/keep-operand	total + x → x
 m2df3f942	truth	pipelines	mutastic/other-arithmetic	found + sum * 100 + seen * 10000 → (found + sum * 100) % (seen * 10000)
+m2df4e1b7	truth	not_decided	mutastic/remove-conditional	a > 2 → true
 m2df79a34	truth	split_line	mutastic/remove-conditional	x * 2 >= 4 → true
 m2e355507	truth	range_ends	mutastic/boundary	&digits[..x.clamp(0, 4) as usize] → &digits[..=x.clamp(0, 4) as usize]
 m2e63ddab	truth	ends	mutastic/constant-value	8 → 7
@@ -545,6 +561,7 @@ m2ea8b87c	truth	fee_floor	mutastic/other-comparison	fee < 10 → (fee) >= (10)
 m2ec4225b	truth	wider_returns	mutastic/remove-throw	return Err("big".into()); → 
 m2edb69ce	truth	ordering	mutastic/replace-body	{ let mut v = vec![3, x, 1]; v.sort_by(|a, b| a.cmp(b)); let mut w = vec![x, 2, 5]; w.sort_by(|a, b| a.cmp(&b).reverse()); v.extend(w); v } → Vec::new()
 m2ee6601c	truth	overflowing	mutastic/math	a + b * 1000 → (a) - (b * 1000)
+m2ef29036	truth	decided_or	mutastic/comparison	a > 0 → (a) != (0)
 m2f11fb5d	operators	iterators::any_overdue	stream/swap-match	days_late.iter().any(|days| *days > 30) → days_late.iter().all(|days| *days > 30)
 m2f46f62d	truth	fee_floor	mutastic/boundary	fee < 10 → (fee) <= (10)
 m2f4d3994	truth	guards	mutastic/return-value	1 → 0
@@ -606,6 +623,7 @@ m32d47d5e	operators	arguments::price_with	mutastic/return-value	base - coupon.un
 m32e3c558	truth	reassigned	mutastic/default-parameter	 → let a: i32 = Default::default();
 m32ecee17	truth	overflowing	mutastic/other-arithmetic	a + b * 1000 + c * 100000 → (a + b * 1000) % (c * 100000)
 m32ff93fc	operators	arguments::price_with	mutastic/replace-body	{ base - coupon.unwrap_or(0) } → 0
+m331a3ba9	truth	not_decided	mutastic/constant-value	2 → 3
 m3321544a	operators	arguments::is_percent	mutastic/constant-value	100 → 99
 m3331e671	truth	range_ends	mutastic/constant-value	2 → 1
 m3340cad8	truth	ends	mutastic/other-arithmetic	*end += 10 → *end /= (10)
@@ -614,6 +632,7 @@ m33486674	operators	options::port	mutastic/constant-value	8080 → 0
 m3351d09c	truth	optional	mutastic/arithmetic-replacement	x + 1 → (x) * (1)
 m3357eea7	truth	smaller	mutastic/boundary	a < b → (a) <= (b)
 m336ea849	truth	comparisons	mutastic/boundary	v.len() > 0 → (v.len()) >= (0)
+m33727464	truth	not_decided	mutastic/remove-conditional	a > 2 → false
 m3372cb11	truth	not_a_side	mutastic/return-value	a → 0
 m3374e439	truth	is_even	mutastic/other-arithmetic	v % 2 → (v) / (2)
 m33788443	truth	maths	mutastic/math	a * 100 → (a) / (100)
@@ -649,6 +668,7 @@ m3610505d	operators	returns::quantity	mutastic/return-value	text.parse().map_err
 m36108846	suggestions	window::Window::open_on	optional/swap-present	self.start.is_none() → self.start.is_some()
 m3614b68a	operators	conditions::needs_restock	mutastic/return-value	stock < low → true
 m3617e9ae	operators	arguments::price_with	mutastic/other-arithmetic	base - coupon.unwrap_or(0) → (base) * (coupon.unwrap_or(0))
+m362cdefc	truth	not_decided	mutastic/comparison	a > 2 → (a) != (2)
 m3649aca6	operators	arithmetic::with_fee	mutastic/keep-operand	price + fee → price
 m3654e974	truth	matches_any	mutastic/constant-value	2 → 3
 m3664707f	unsafety	raw::positive	mutastic/comparison	x > 0 → (x) != (0)
@@ -656,6 +676,7 @@ m3675b166	truth	overflowing	mutastic/constant-value	3 → 1
 m3691864c	truth	newer	mutastic/other-comparison	release.minor != minor → (release.minor) == (minor)
 m36a2bd0a	truth	stage_in_for	mutastic/other-arithmetic	total * 10 + v → (total * 10) % (v)
 m36a7db59	unsafety	raw::halve	mutastic/other-arithmetic	x / 2 → (x) - (2)
+m36b4863b	truth	decided_or	mutastic/remove-conditional	a > 2 → false
 m36bc26cb	truth	raised	mutastic/return-value	x → 0
 m36bf30c5	truth	compound	mutastic/math	total *= 2 → total /= (2)
 m36c0d60e	operators	conditions::share	mutastic/default-parameter	 → let total: u32 = Default::default();
@@ -676,6 +697,7 @@ m37fa8d13	truth	stored	mutastic/constant-value	3 → 4
 m381cc001	operators	returns::parse_quantity	mutastic/replace-body	{ let quantity: u32 = text.trim().parse()?; Ok(quantity) } → Ok(0)
 m38288bfb	truth	range_ends	mutastic/constant-value	1 → 0
 m383e0002	pricing	Pricing::shipping	mutastic/return-value	0 → 1
+m384b58f8	truth	decided_or	mutastic/other-comparison	a > 2 → (a) == (2)
 m38592b01	truth	range_ends	mutastic/return-value	total * 1000 + part.iter().sum::<i32>() → 0
 m3875c05b	truth	per_part	mutastic/other-comparison	parts.get() == 0 → (parts.get()) < (0)
 m3882284d	truth	searches	optional/no-default	s.split_once('b').map(|(a, _)| a.len()).unwrap_or(0) → s.split_once('b').map(|(a, _)| a.len()).unwrap()
@@ -690,6 +712,7 @@ m3972d9af	truth	tries	mutastic/default-parameter	 → let x: i32 = Default::defa
 m3974a4c2	operators	arithmetic::postage	mutastic/math	kilos * 3 + 2 → (kilos * 3) - (2)
 m398a530a	operators	library::extension	mutastic/replace-body	{ file.find('.').map(|dot| &file[dot + 1..]) } → None
 m39af6631	truth	positive	mutastic/remove-conditional	x > 0 → false
+m39b785b4	truth	decided_or	mutastic/replace-body	{ a > 0 || a > 2 } → false
 m39c42098	truth	pipelines	mutastic/other-arithmetic	found + sum * 100 + seen * 10000 → (found + sum * 100) / (seen * 10000)
 m39ea0526	truth	between	mutastic/other-comparison	x < hi → (x) == (hi)
 m3a0bf209	operators	arithmetic::with_fee	mutastic/keep-operand	price + fee → fee
@@ -751,9 +774,11 @@ m3f0265d2	truth	arithmetic	mutastic/math	20 - x → (20) + (x)
 m3f122647	truth	rising	mutastic/remove-conditional	a != b → true
 m3f1ab87b	truth	is_one	mutastic/comparison	parts.get() == 1 → (parts.get()) <= (1)
 m3f59ead2	truth	unsigned_more	mutastic/other-comparison	waited.as_secs() > 0 → (waited.as_secs()) == (0)
+m3f74a50b	truth	decided_or	mutastic/constant-value	0 → 1
 m3f823447	truth	is_even	mutastic/comparison	v % 2 == 0 → (v % 2) >= (0)
 m3f825c09	truth	bits	mutastic/constant-value	3 → 1
 m3f85a671	truth	maths	mutastic/other-arithmetic	a * 100 → (a) + (100)
+m3f864ff3	truth	decided_or	mutastic/replace-body	{ a > 0 || a > 2 } → true
 m3f894421	truth	range_ends	mutastic/other-arithmetic	total * 1000 + part.iter().sum::<i32>() → (total * 1000) % (part.iter().sum::<i32>())
 m3fbe28af	operators	arguments::receipt	mutastic/boolean-constant	true → false
 m4063c6d1	operators	arguments::shown	mutastic/remove-conditional	fixed → false
@@ -761,9 +786,11 @@ m40776bd1	truth	stage_in_for	mutastic/keep-operand	total * 10 → total
 m407f883a	truth	between	mutastic/logical-connector	lo <= x && x < hi → (lo <= x) || (x < hi)
 m408bb60c	operators	library::sorted	mutastic/replace-body	{ names.sort_by(|a, b| a.cmp(b)); names } → Vec::new()
 m4093f4f9	truth	loops	mutastic/boundary	for i in 0..10 { if i == x { continue; } if i > 6 { break; } total += i; } → for i in 0..=10 { if i == x { continue; } if i > 6 { break; } total += i; }
+m40beb863	truth	decided_and	mutastic/boundary	a >= 2 → (a) > (2)
 m40cf7f3d	truth	positive	mutastic/other-comparison	x > 0 → (x) == (0)
 m40d0372d	operators	calls::with_tip	mutastic/default-parameter	 → let bill: u32 = Default::default();
 m40f80c2d	truth	record	mutastic/remove-void-call	v.push(value); → 
+m411855da	truth	decided_and	mutastic/remove-conditional	a >= 2 → false
 m412e6852	truth	per_part	mutastic/comparison	parts.get() == 0 → (parts.get()) >= (0)
 m412ff94a	truth	reassigned	mutastic/remove-assignment	c = b; → let _ = b;
 m41402aea	truth	pipelines	mutastic/constant-value	10000 → 9999
@@ -844,6 +871,7 @@ m46d4e4ca	truth	strings	mutastic/remove-conditional	s.starts_with("ab1") → fal
 m46ddde52	truth	flags	mutastic/boundary	x > 0 → (x) >= (0)
 m46e928b5	repeats	four_steps	mutastic/math	i + 1 → (i) - (1)
 m46ebf965	unsafety	plain::guarded	mutastic/replace-body	{ if x < 0 { std::process::abort(); } x } → 0
+m471449d2	truth	decided_or	mutastic/logical-connector	a > 0 || a > 2 → (a > 0) && (a > 2)
 m471dec7b	truth	positive	mutastic/boundary	x > 0 → (x) >= (0)
 m475b3102	truth	stages	mutastic/constant-value	1 → 2
 m476a8599	operators	iterators::any_overdue	mutastic/constant-value	30 → 0
@@ -889,6 +917,7 @@ m4a3fb47c	truth	arms	mutastic/replace-body	{ match x { 0 => 10, 1 | 2 => 20, n i
 m4a5d5475	truth	strings	mutastic/remove-void-call	out.push('s'); → 
 m4a76a928	truth	overflowing	mutastic/keep-operand	b * 1000 → b
 m4a7cad6d	truth	Builder::offset	mutastic/default-parameter	 → let by: i32 = Default::default();
+m4a9c1d96	truth	decided_and	mutastic/logical-connector	a > 3 && a >= 2 → (a > 3) || (a >= 2)
 m4aa8f679	loops	digits	mutastic/math	count += 1 → count -= (1)
 m4acccff6	truth	comparisons	mutastic/constant-value	8 → 7
 m4aee0dd9	truth	debug_checked	mutastic/other-arithmetic	x + 1 → (x) / (1)
@@ -911,6 +940,7 @@ m4c9fc915	truth	fields	mutastic/other-arithmetic	p.a * 10 + p.b → (p.a * 10) /
 m4cc7a175	truth	newer	mutastic/other-comparison	release.major > wanted.major → (release.major) < (wanted.major)
 m4ce1df5f	repeats	four_steps	mutastic/remove-assignment	i = i + 1; → let _ = i + 1;
 m4d030fd1	truth	comparisons	mutastic/arithmetic-replacement	out += 8 → out *= (8)
+m4d07bc06	truth	not_decided	mutastic/constant-value	0 → 1
 m4d08f754	truth	optional	mutastic/other-arithmetic	small + cap * 10 → (small) / (cap * 10)
 m4d30931b	truth	unsigned_zero	mutastic/boundary	(x as u8) > 0 → ((x as u8)) >= (0)
 m4d710744	truth	between	mutastic/remove-conditional	x < hi → false
@@ -939,6 +969,7 @@ m4f13eb3c	operators	returns::is_valid_code	mutastic/replace-body	{ code.len() ==
 m4f17072d	loops	digits	mutastic/replace-body	{ let mut count = 1; while n >= 10 { n /= 10; count += 1; } count } → 0
 m4f32fd5b	truth	not_dominating	mutastic/comparison	a <= b → (a) == (b)
 m4f55c224	operators	conditions::is_weekend	mutastic/other-comparison	matches!(day, 6 | 7) → !matches!(day, 6 | 7)
+m4f6ca15a	truth	not_decided	mutastic/replace-body	{ a > 2 || a > 0 } → false
 m4fafd8cc	truth	checked	mutastic/other-comparison	x > 8 → (x) <= (8)
 m4fbb2e29	truth	overflowing	mutastic/constant-value	3 → 2
 m4fbc5e23	operators	options::plausible_age	mutastic/boundary	*years < 150 → (*years) <= (150)
@@ -962,6 +993,7 @@ m50d39baf	truth	optional	mutastic/constant-value	5 → 4
 m50db22c2	loops	digits	mutastic/other-arithmetic	count += 1 → count /= (1)
 m50e96b21	truth	searches	optional/always-default	s.find(&x.to_string()).map_or(-1, |i| i as i32) → { let _ = s.find(&x.to_string()); -1 }
 m50ec1903	operators	returns::loyalty_points	mutastic/replace-body	{ spent / 10 } → 0
+m50f38b0d	truth	not_decided	mutastic/other-comparison	a > 0 → (a) < (0)
 m5134d787	truth	swaps	mutastic/swap-arguments	between(x, 0, 5) → between(x, 5, 0)
 m51504fac	truth	with_try	mutastic/other-arithmetic	y * 2 - 1 → (y * 2) % (1)
 m515f6f57	truth	wider_returns	mutastic/constant-value	7 → 0
@@ -984,6 +1016,7 @@ m52600125	truth	some_or_not	mutastic/math	y - 2 → (y) + (2)
 m52839162	truth	guarded	mutastic/other-arithmetic	x.unsigned_abs() % 4 → (x.unsigned_abs()) / (4)
 m5284b3e5	truth	other_side	mutastic/replace-body	{ if a != b { a < c } else { false } } → true
 m528ff34e	truth	assigns	mutastic/other-arithmetic	total * 2 → (total) + (2)
+m52906d60	truth	decided_or	mutastic/constant-value	2 → 0
 m52abedd4	truth	per_part	mutastic/math	total / parts.get() → (total) * (parts.get())
 m52c4d98a	truth	guarded	mutastic/constant-value	4 → 3
 m52d684a8	truth	arithmetic	mutastic/other-arithmetic	a * 100 → (a) + (100)
@@ -1041,6 +1074,7 @@ m55c7ff8a	truth	optional	mutastic/constant-value	5 → 0
 m55d9a80a	truth	below_zero	mutastic/return-value	n.get() < 0 → true
 m56090eb0	truth	comparisons	mutastic/constant-value	2 → 1
 m560b12f1	untrusted	label	mutastic/remove-conditional	total >= 100 → false
+m560cddb5	truth	decided_and	mutastic/other-comparison	a > 3 → (a) <= (3)
 m5633eb6b	truth	stages	mutastic/remove-conditional	v % 3 == 0 → false
 m563dfb60	suggestions	rates::in_credit	mutastic/replace-body	{ balance > 0 } → false
 m564f180d	truth	split_line	mutastic/constant-value	4 → 3
@@ -1207,6 +1241,7 @@ m6357acb5	truth	optional	mutastic/constant-value	1 → 2
 m635d4bf2	truth	is_even	mutastic/replace-body	{ v % 2 == 0 } → true
 m638ce931	suggestions	rates::late_fee	mutastic/constant-value	7 → 8
 m639d9d3d	truth	stage_in_for	mutastic/arithmetic-replacement	total * 10 + v → (total * 10) * (v)
+m63a67541	truth	decided_and	mutastic/boundary	a > 3 → (a) >= (3)
 m63b5e509	operators	returns::is_valid_code	mutastic/constant-value	6 → 0
 m63be56bf	truth	in_while	mutastic/other-comparison	n + x < 3 → (n + x) >= (3)
 m63d97ce5	truth	guarded	mutastic/other-comparison	x > -3 → (x) == (-3)
@@ -1224,6 +1259,7 @@ m64ded474	truth	in_match_guard	mutastic/constant-value	-2 → 0
 m64df856c	truth	conditions	mutastic/other-comparison	is_even(x) → !is_even(x)
 m64e754f5	transfers	within_limit	mutastic/constant-value	0x12E7177 → 0
 m64ed948a	truth	arithmetic	mutastic/math	a * 100 → (a) / (100)
+m652becf0	truth	not_decided	mutastic/constant-value	2 → 0
 m65590424	loops	digits	mutastic/comparison	n >= 10 → (n) == (10)
 m655f664d	truth	overflowing	mutastic/math	x.wrapping_mul(3) → x.wrapping_div(3)
 m65742f3c	truth	above_nought	mutastic/return-value	1 → 0
@@ -1265,6 +1301,7 @@ m691cb348	operators	calls::first_visit	mutastic/remove-discarded-call	seen.inser
 m691fbb62	truth	shout	mutastic/default-parameter	 → let text: String = Default::default();
 m6931d554	operators	arithmetic::postage	mutastic/constant-value	2 → 1
 m6931d86f	truth	Plan::share	mutastic/keep-operand	total / self.parts.get() → self.parts.get()
+m693a92ae	truth	decided	mutastic/return-value	format!("{} {} {}", decided_or(x), decided_and(x), not_decided(x)) → String::new()
 m69445aa4	truth	reassigned	mutastic/replace-body	{ let mut c = a; if c != b { c = b; return c >= b; } false } → false
 m696d3c35	operators	control::first_negative	mutastic/other-comparison	*value < 0 → (*value) == (0)
 m6973691c	truth	raised	mutastic/boundary	x < 2 → (x) <= (2)
@@ -1294,6 +1331,7 @@ m6b725845	suggestions	rates::late_fee	mutastic/constant-value	7 → 0
 m6b7abdd6	truth	in_else_if	mutastic/return-value	-1 → 0
 m6b9863ef	unsafety	raw::checked	mutastic/constant-value	0 → 1
 m6ba70da6	operators	calls::first_visit	mutastic/return-value	first → true
+m6baddccb	truth	not_decided	mutastic/other-comparison	a > 2 → (a) == (2)
 m6bb8b661	operators	conditions::free_delivery	mutastic/return-value	total >= 50 → true
 m6bcfe468	operators	arguments::best_of_three	mutastic/drop-vararg	largest(&[a, b, c]) → largest(&[a, b])
 m6bd23a14	truth	per_part_u32	mutastic/constant-value	0 → 1
@@ -1334,6 +1372,7 @@ m6f5eab95	truth	comparisons	mutastic/constant-value	-2 → 0
 m6f84f25c	transfers	within_limit	mutastic/other-comparison	amount <= 0x12E7177 → (amount) > (0x12E7177)
 m6fab0109	operators	arguments::price_with	mutastic/default-parameter	 → let base: u32 = Default::default();
 m6fce071c	truth	checked	mutastic/other-comparison	x < 0 → (x) > (0)
+m6fed57ad	truth	decided_or	mutastic/comparison	a > 2 → (a) != (2)
 m6ff66f50	truth	conditions	mutastic/default-parameter	 → let x: i32 = Default::default();
 m7014f411	truth	removes_calls	mutastic/constant-value	1 → 2
 m706f842c	truth	stored_more	mutastic/other-arithmetic	x + 1 → (x) % (1)
@@ -1363,6 +1402,7 @@ m724ef0d7	suggestions	window::Window::open_on	mutastic/return-value	(self.start.
 m72583e9a	operators	iterators::any_overdue	mutastic/return-value	days_late.iter().any(|days| *days > 30) → true
 m7273c919	operators	arguments::between	mutastic/default-parameter	 → let high: i32 = Default::default();
 m7283bcd7	truth	in_if	mutastic/remove-conditional	x >= 3 → true
+m72b1f9ed	truth	not_decided	mutastic/remove-conditional	a > 0 → false
 m72b62ab9	truth	pipelines	mutastic/constant-value	5 → 4
 m7302d7bd	truth	is_one	mutastic/constant-value	1 → 2
 m73182041	truth	shout	mutastic/return-value	text.to_uppercase() → String::new()
@@ -1506,6 +1546,7 @@ m7e54e30e	operators	returns::<Pieces as std::fmt::Display>::fmt	mutastic/unwrap-
 m7e55e454	operators	arguments::shown	mutastic/other-comparison	fixed → !fixed
 m7e889ac2	operators	arguments::is_percent	mutastic/constant-value	100 → 101
 m7e91e798	transfers	within_limit	mutastic/replace-body	{ amount <= 0x12E7177 } → true
+m7eae63bd	truth	decided_or	mutastic/boundary	a > 2 → (a) >= (2)
 m7ebc2b6b	truth	newer	mutastic/comparison	release.major > wanted.major → (release.major) != (wanted.major)
 m7ec29a70	suggestions	rates::late_fee	mutastic/math	5 + (days_late - 7) * 2 → (5) - ((days_late - 7) * 2)
 m7ec339c8	truth	varargs	mutastic/constant-value	2 → 0
@@ -1557,6 +1598,7 @@ m82b16550	truth	above_zero	mutastic/replace-body	{ let n: std::num::NonZero<u16>
 m82b8682b	truth	other_guard	mutastic/return-value	a < b → false
 m82ecb06e	truth	not_a_side	mutastic/constant-value	1 → 2
 m82fdb48b	operators	arithmetic::per_person	mutastic/keep-operand	bill / people → people
+m83058a18	truth	decided_and	mutastic/replace-body	{ a > 3 && a >= 2 } → false
 m831a210f	unsafety	plain::guarded	mutastic/other-comparison	x < 0 → (x) > (0)
 m83553858	truth	unsigned_zero	mutastic/other-comparison	n == 0 → (n) != (0)
 m835e3c98	truth	searches	library/swap-index-of	s.split_once('b') → s.rsplit_once('b')
@@ -1590,6 +1632,7 @@ m852254a8	truth	overflowing	mutastic/constant-value	100000 → 99999
 m8532868f	operators	arithmetic::with_fee	mutastic/return-value	price + fee → 0
 m85432e6b	truth	optional	mutastic/constant-value	5 → 6
 m8572b70d	truth	stored	mutastic/other-arithmetic	x + 3 → (x) / (3)
+m85887069	truth	decided_and	mutastic/remove-conditional	a >= 2 → true
 m8597c40a	truth	optional	mutastic/constant-value	1 → 0
 m85a79281	truth	above_nought	mutastic/comparison	n != 0 → (n) > (0)
 m85b3ecdd	truth	returns_bool	mutastic/return-value	x.is_positive() → false
@@ -1645,6 +1688,7 @@ m8996c868	truth	euclid	mutastic/constant-value	2 → 1
 m89a625f6	truth	loops	mutastic/remove-conditional	i > 6 → false
 m89be540d	pricing	Pricing::shipping	mutastic/remove-conditional	total < self.free_shipping_from → false
 m89f51cbc	truth	not_condition	mutastic/return-value	x % 3 → 0
+m8a21d704	truth	decided_and	mutastic/other-comparison	a > 3 → (a) < (3)
 m8a538d45	truth	not_dominating	mutastic/remove-conditional	either → true
 m8a9c4c50	truth	above_nought	mutastic/remove-conditional	n == 0 → false
 m8aae0ca9	truth	above_zero	mutastic/constant-value	0 → 1
@@ -1662,6 +1706,7 @@ m8bdc3c6e	truth	range_ends	mutastic/constant-value	4 → 5
 m8be2afb6	truth	guarded	mutastic/constant-value	-3 → 0
 m8c09e71c	suggestions	delivery::Delivery::is_free	mutastic/return-value	total >= self.free_from → true
 m8c3d2dea	truth	euclid	mutastic/constant-value	4 → 5
+m8c55618f	truth	not_decided	mutastic/other-comparison	a > 0 → (a) <= (0)
 m8c5b5209	truth	stage_in_for	mutastic/constant-value	3 → 1
 m8cad0e1e	truth	checked	mutastic/constant-value	8 → 9
 m8d08fc65	truth	overflowing	mutastic/math	(x as u8).checked_sub(3) → (x as u8).checked_add(3)
@@ -1815,14 +1860,18 @@ m98e53e2f	truth	count_of	mutastic/replace-body	{ values.len() } → 0
 m99194f6c	truth	removes_calls	mutastic/math	x * 2 → (x) / (2)
 m992ea6cb	operators	options::plausible_age	mutastic/constant-value	150 → 1
 m9939974b	truth	tries	mutastic/constant-value	1 → 2
+m99901e75	truth	not_decided	mutastic/other-comparison	a > 2 → (a) < (2)
 m999d00d1	truth	stages	mutastic/constant-value	5 → 4
 m99defed9	truth	record	mutastic/constant-value	4 → 5
 m99e35a93	truth	in_closure	mutastic/other-comparison	v <= 2 → (v) >= (2)
 m99ec49aa	truth	euclid	mutastic/math	f64::from(x) - 0.5 → (f64::from(x)) + (0.5)
+m99fd458e	truth	decided_and	mutastic/other-comparison	a >= 2 → (a) <= (2)
 m9a2fe0cb	truth	ends	mutastic/return-value	format!("{first:?} {w:?} {front:?} {least:?} {top:?} {key:?} {last:?}") → String::new()
 m9a4b31f1	pricing	Pricing::with_free_shipping_from	mutastic/default-parameter	 → let free_shipping_from: u32 = Default::default();
 m9a679de1	operators	returns::loyalty_points	mutastic/other-arithmetic	spent / 10 → (spent) + (10)
+m9a6a94fc	truth	decided_and	mutastic/constant-value	3 → 1
 m9a6bf24b	operators	library::capped_discount	mutastic/constant-value	50 → 51
+m9abcc578	truth	decided_and	mutastic/other-comparison	a >= 2 → (a) < (2)
 m9acdb0c1	operators	calls::with_tip	mutastic/return-value	total → 0
 m9aee331d	truth	checked	mutastic/other-comparison	x < 0 → (x) == (0)
 m9af2c1a6	truth	Plan::share	mutastic/default-parameter	 → let total: u32 = Default::default();
@@ -1911,6 +1960,7 @@ ma0df0ca1	truth	in_match_guard	mutastic/return-value	0 → 1
 ma0f22788	transfers	within_limit	mutastic/return-value	amount <= 0x12E7177 → true
 ma0fa708a	operators	arithmetic::postage	mutastic/constant-value	3 → 2
 ma104ca98	operators	conditions::is_newer	mutastic/other-comparison	major > than_major → (major) == (than_major)
+ma10f73b6	truth	decided_or	mutastic/constant-value	2 → 1
 ma1113b1d	truth	newer	mutastic/remove-conditional	release.minor != minor → true
 ma12da6a9	operators	calls::first_visit	mutastic/constant-value	1 → 0
 ma13e30e9	truth	returns_string	mutastic/default-parameter	 → let x: i32 = Default::default();
@@ -1923,6 +1973,7 @@ ma1a38562	truth	optional	mutastic/constant-value	1000 → 1
 ma1c99457	unsafety	raw::first	mutastic/constant-value	1 → 0
 ma1cf211f	truth	range_ends	mutastic/constant-value	0 → 1
 ma1d02f1b	truth	returns_early	mutastic/default-parameter	 → let x: i32 = Default::default();
+ma1db9043	truth	decided_or	mutastic/other-comparison	a > 0 → (a) == (0)
 ma1e34d1a	operators	options::page_size	mutastic/other-comparison	chosen > 0 → (chosen) < (0)
 ma1e5ee79	truth	is_even	mutastic/default-parameter	 → let v: i32 = Default::default();
 ma1f287d8	operators	returns::quantity	mutastic/remove-throw	return Err("no quantity given".into()); → 
@@ -2009,17 +2060,21 @@ ma7e683e9	truth	bits	mutastic/constant-value	6 → 7
 ma810c694	unsafety	raw::first	mutastic/arithmetic-replacement	*values.get_unchecked(0) + 1 → (*values.get_unchecked(0)) * (1)
 ma8466897	truth	smaller	mutastic/remove-conditional	a < b → false
 ma85330f3	truth	optional	optional/no-default	positive(x + 1).unwrap_or_else(|| 7) → positive(x + 1).unwrap()
+ma85c94d7	truth	decided_or	mutastic/return-value	a > 0 || a > 2 → false
 ma8696101	truth	stage_in_for	mutastic/constant-value	10 → 9
+ma872462d	truth	decided_and	mutastic/return-value	a > 3 && a >= 2 → true
 ma885a79d	truth	other_side	mutastic/other-comparison	a < c → (a) > (c)
 ma8909dd6	operators	options::page_size	mutastic/other-comparison	chosen > 0 → (chosen) == (0)
 ma895270f	truth	removes_calls	mutastic/constant-value	1 → 0
 ma89627e5	truth	connector	mutastic/replace-body	{ x > 1 && x != 4 || x == -3 } → true
+ma8acbb77	truth	decided_or	mutastic/other-comparison	a > 0 → (a) <= (0)
 ma8d990e4	operators	arguments::between	mutastic/other-comparison	value <= high → (value) > (high)
 ma8ea36c3	operators	control::delivery_days	mutastic/remove-switch-arm	 → 1 if false
 ma8fc6347	truth	reassigned	mutastic/remove-conditional	c != b → false
 ma90f7ae9	repeats	four_steps	mutastic/keep-operand	i + 1 → i
 ma92e25eb	truth	Builder::value	mutastic/return-value	self.v → 0
 ma9531361	pricing	Pricing::new	mutastic/constant-value	50 → 51
+ma96d4741	truth	decided_or	mutastic/default-parameter	 → let a: i32 = Default::default();
 ma985a6f0	truth	overflowing	mutastic/constant-value	3 → 1
 ma9897eb3	truth	pipelines	mutastic/other-comparison	*v > 2 → (*v) < (2)
 ma9b9f22b	truth	ends	mutastic/constant-value	10 → 11
@@ -2033,6 +2088,7 @@ maa0ad9d3	truth	compound	mutastic/constant-value	3 → 1
 maa0bed08	truth	optional	mutastic/constant-value	2 → 1
 maa0d6628	operators	arithmetic::per_person	mutastic/replace-body	{ bill / people } → 0
 maa16a719	truth	comparisons	mutastic/remove-conditional	x != -2 → true
+maa518f09	truth	decided_and	mutastic/comparison	a >= 2 → (a) == (2)
 maa5cb283	truth	optional	mutastic/keep-operand	d * 100 → d
 maa60f749	truth	fields	mutastic/math	p.a * 10 + p.b → (p.a * 10) - (p.b)
 maa94336d	truth	range_ends	mutastic/constant-value	4 → 0
@@ -2042,6 +2098,7 @@ maace5f2b	operators	arithmetic::has_flag	mutastic/bitwise	flags & flag → (flag
 maad23761	truth	arms	mutastic/return-value	20 → 0
 maade9378	truth	edges	mutastic/other-arithmetic	x % 4 → (x) - (4)
 maae6a2ca	truth	between	mutastic/boundary	x < hi → (x) <= (hi)
+mab3b5d2d	truth	decided_or	mutastic/remove-conditional	a > 2 → true
 mab54874a	operators	calls::first_visit	mutastic/constant-value	1 → 2
 mab61361d	operators	options::page_size	optional/no-default	custom.unwrap_or(20) → custom.unwrap()
 mab91b788	truth	pipelines	mutastic/other-arithmetic	seen * 10000 → (seen) + (10000)
@@ -2053,6 +2110,7 @@ mabcfa907	truth	arithmetic	mutastic/keep-operand	a * 100 → a
 mabe1803d	truth	bits	mutastic/constant-value	6 → 0
 mac0866cd	truth	removes_calls	mutastic/constant-value	1 → 0
 mac2c7368	truth	fields	mutastic/constant-value	10 → 1
+mac2f34d3	truth	decided_and	mutastic/other-comparison	a > 3 → (a) == (3)
 mac37b961	truth	strings	mutastic/omit-call	s.trim_start_matches('a') → s
 mac49c7bc	truth	per_part	mutastic/default-parameter	 → let total: u32 = Default::default();
 mac4eecdb	truth	maths	mutastic/math	b * 10 → (b) / (10)
@@ -2060,6 +2118,7 @@ mac55adfb	truth	sign_of	mutastic/other-comparison	a < b → (a) > (b)
 mac56bc0a	operators	arguments::shown	mutastic/default-parameter	 → let amount: f64 = Default::default();
 mac890763	truth	stages	mutastic/other-arithmetic	v % 3 → (v) - (3)
 mac969cc5	truth	overflowing	mutastic/constant-value	4 → 5
+mac9928c5	truth	decided	mutastic/default-parameter	 → let x: i32 = Default::default();
 maca2b7a9	truth	pipelines	mutastic/other-comparison	*v > 2 → (*v) <= (2)
 maca38988	truth	connector	mutastic/replace-body	{ x > 1 && x != 4 || x == -3 } → false
 macd2c5bb	truth	reassigned	mutastic/remove-conditional	c >= b → true
@@ -2204,6 +2263,7 @@ mb7d4619d	operators	arithmetic::with_fee	mutastic/other-arithmetic	price + fee �
 mb7ecb8a6	truth	per_part_u32	mutastic/other-comparison	parts == 0 → (parts) < (0)
 mb7f1c3c2	truth	optional	mutastic/other-arithmetic	small + cap * 10 + d * 100 + e * 1000 + f → (small + cap * 10 + d * 100 + e * 1000) % (f)
 mb7f674c5	truth	other_side	mutastic/return-value	a < c → false
+mb84267f4	truth	not_decided	mutastic/boundary	a > 2 → (a) >= (2)
 mb85d79d0	truth	unsigned_zero	mutastic/other-comparison	x == 0 → (x) != (0)
 mb87bd8e0	truth	in_else_if	mutastic/other-comparison	x < 0 → (x) == (0)
 mb87f5bd2	truth	precedence	mutastic/other-arithmetic	x / 2 → (x) - (2)
@@ -2304,6 +2364,7 @@ mc07faa8c	truth	per_part	mutastic/other-arithmetic	total / parts.get() → (tota
 mc085455b	truth	flags	mutastic/remove-conditional	x > 0 → true
 mc0da2ab2	truth	per_part_u32	mutastic/comparison	parts == 0 → (parts) <= (0)
 mc0df9ad3	truth	range_ends	mutastic/other-arithmetic	total * 1000 → (total) % (1000)
+mc0eb27f4	truth	not_decided	mutastic/comparison	a > 0 → (a) != (0)
 mc0f4bd78	truth	ends	mutastic/constant-value	0 → 1
 mc10fd435	truth	some_or_not	mutastic/constant-value	2 → 3
 mc12d8e1d	truth	guarded	mutastic/constant-value	2 → 0
@@ -2339,6 +2400,7 @@ mc337861f	truth	optional	mutastic/constant-value	2 → 3
 mc337bdb8	truth	unsigned_zero	mutastic/remove-conditional	x == 0 → true
 mc33d3546	truth	pipelines	mutastic/constant-value	3 → 0
 mc36ce1b0	operators	returns::<Pieces as std::fmt::Display>::fmt	mutastic/replace-body	{ write!(f, "{}", self.0)?; f.write_str(" pcs") } → Ok(())
+mc388a129	truth	decided_and	mutastic/constant-value	3 → 0
 mc39a8dfa	truth	comparisons	mutastic/constant-value	0 → 1
 mc39fba1f	operators	options::display_name	mutastic/null-parameter	 → let nickname: Option<&str> = None;
 mc3afe43a	truth	patterns	mutastic/constant-value	137 → 136
@@ -2352,6 +2414,7 @@ mc4cb6935	operators	returns::<Pieces as std::fmt::Display>::fmt	mutastic/return-
 mc4e6e736	truth	swaps	mutastic/constant-value	5 → 0
 mc4e9b038	truth	Decimal::round_dp	mutastic/other-arithmetic	self.0 / 10i64.pow(places) * 10i64.pow(places) → (self.0 / 10i64.pow(places)) + (10i64.pow(places))
 mc5001bd4	truth	maths	mutastic/other-arithmetic	a * 100 → (a) % (100)
+mc52a1502	truth	decided_and	mutastic/remove-conditional	a > 3 → false
 mc543748c	unsafety	raw::positive	mutastic/other-comparison	x > 0 → (x) == (0)
 mc54697ab	truth	checked	mutastic/other-arithmetic	x * 3 → (x) - (3)
 mc559bd5f	operators	conditions::is_newer	mutastic/replace-body	{ if major != than_major { return major > than_major; } minor > than_minor } → false
@@ -2401,6 +2464,7 @@ mc85a8ba6	suggestions	rates::jitter	mutastic/constant-value	5 → 1
 mc85e415d	truth	other_guard	mutastic/replace-body	{ if a != c { a < b } else { false } } → true
 mc87a33db	truth	Plan::share	mutastic/other-arithmetic	total / self.parts.get() → (total) - (self.parts.get())
 mc89b2da6	truth	fields	mutastic/keep-operand	x * 2 → x
+mc89f1915	truth	not_decided	mutastic/other-comparison	a > 0 → (a) == (0)
 mc8bc66bf	suggestions	rates::late_fee	mutastic/keep-operand	(days_late - 7) * 2 → (days_late - 7)
 mc8d7ade4	operators	library::extension	mutastic/constant-value	1 → 2
 mc8d91a14	operators	options::page_size	mutastic/remove-conditional	chosen > 0 → true
@@ -2419,6 +2483,7 @@ mc9cca9ad	truth	range_ends	mutastic/constant-value	100 → 99
 mc9e13290	pricing	Pricing::discount	mutastic/return-value	0 → 1
 mc9e8a9a3	truth	arms	mutastic/constant-value	5 → 4
 mc9ed4ea8	truth	pipelines	mutastic/keep-operand	sum * 100 → sum
+mc9f12db0	truth	not_decided	mutastic/default-parameter	 → let a: i32 = Default::default();
 mca4ab5dd	operators	arithmetic::postage	mutastic/arithmetic-replacement	kilos * 3 + 2 → (kilos * 3) * (2)
 mca6ae7e0	truth	newer	mutastic/remove-conditional	release.minor > minor → false
 mca766396	truth	compound	mutastic/other-arithmetic	total -= x % 3 → total /= (x % 3)
@@ -2482,6 +2547,7 @@ mcfdbede2	truth	matches_any	mutastic/comparison	*v > 2 → (*v) != (2)
 md0044023	suggestions	window::Window::open_on	mutastic/replace-body	{ (self.start.is_none() || self.start.is_some_and(|start| start <= day)) && i64::from(day) < self.end } → true
 md063e92c	operators	returns::loyalty_points	mutastic/keep-operand	spent / 10 → spent
 md079398b	truth	strings	mutastic/remove-void-call	out.push_str(rest); → 
+md07b9dc5	truth	not_decided	mutastic/return-value	a > 2 || a > 0 → true
 md0817aa8	truth	maths	mutastic/constant-value	-2 → 0
 md08cac0a	operators	options::page_size	mutastic/other-comparison	chosen > 0 → (chosen) <= (0)
 md09bdee5	truth	not_a_side	mutastic/default-parameter	 → let b: i32 = Default::default();
@@ -2527,6 +2593,7 @@ md4e91309	suggestions	discounts::discount	mutastic/remove-conditional	total >= F
 md4f7ef5f	truth	below_zero	mutastic/return-value	n.get() < 0 → false
 md4ff721d	operators	calls::discard	mutastic/replace-body	{ let removed = std::fs::remove_file(path); removed.unwrap(); } → 
 md513f78b	truth	stage_in_for	mutastic/default-parameter	 → let x: i32 = Default::default();
+md5341ee0	truth	decided_or	mutastic/other-comparison	a > 2 → (a) < (2)
 md55d08a0	truth	raised	mutastic/default-parameter	 → let mut x: i32 = Default::default();
 md56e8c39	pricing	Pricing::discount	mutastic/remove-conditional	total >= 100 → true
 md58fdefb	operators	arguments::receipt	mutastic/replace-body	{ shown(amount, true) } → String::new()
@@ -2626,6 +2693,8 @@ mdd863279	truth	comparisons	mutastic/other-comparison	x < 4 → (x) >= (4)
 mdd88a2a9	truth	ordering	mutastic/remove-void-call	v.sort_by(|a, b| a.cmp(b)); → 
 mdd8e9dfb	truth	count_of	mutastic/default-parameter	 → let values: Vec<i32> = Default::default();
 mdd8fbcc3	truth	omissions	mutastic/constant-value	1 → 0
+mddb0c7be	truth	decided_and	mutastic/constant-value	3 → 4
+mddbe03e6	truth	decided_and	mutastic/constant-value	3 → 2
 mddc4cd63	truth	unsigned_more	mutastic/other-comparison	waited.as_secs() > 0 → (waited.as_secs()) < (0)
 mddf122ba	truth	stages	mutastic/constant-value	0 → 1
 mddf55e27	truth	some_or_not	mutastic/return-value	z → 0
@@ -2658,6 +2727,7 @@ me006dcf5	operators	options::display_name	optional/always-default	nickname.unwra
 me0186785	truth	range_ends	mutastic/constant-value	5 → 0
 me047c2f0	truth	arithmetic	mutastic/constant-value	10 → 0
 me04a0ed6	operators	iterators::any_overdue	mutastic/constant-value	30 → 31
+me0626e9a	truth	decided_and	mutastic/replace-body	{ a > 3 && a >= 2 } → true
 me09245ed	truth	loops	mutastic/swap-break	break → continue
 me0933ca7	operators	arithmetic::reversed	mutastic/remove-negation	-balance → balance
 me0a5a15c	truth	range_ends	mutastic/constant-value	4 → 3
@@ -2868,6 +2938,7 @@ mf350e568	truth	removes_calls	mutastic/other-arithmetic	x * 2 → (x) + (2)
 mf359ea03	truth	not_dominating	mutastic/remove-conditional	a <= b → true
 mf3e66daa	unsafety	raw::checked	mutastic/return-value	x → 0
 mf3f69362	truth	constants	mutastic/keep-operand	n * 2 → n
+mf3f99b42	truth	decided_or	mutastic/other-comparison	a > 0 → (a) < (0)
 mf3fa80c0	truth	range_ends	mutastic/other-arithmetic	total * 1000 → (total) + (1000)
 mf415c1d5	truth	comparisons	mutastic/other-arithmetic	out += 1 → out /= (1)
 mf4189d55	truth	with_try	mutastic/math	y * 2 → (y) / (2)
@@ -2892,6 +2963,8 @@ mf59ffc1f	truth	record	mutastic/constant-value	4 → 3
 mf5a01844	operators	conditions::can_ship	mutastic/return-value	paid && in_stock → true
 mf5a84c2d	operators	arithmetic::has_flag	mutastic/replace-body	{ flags & flag != 0 } → true
 mf5b76371	operators	conditions::share	mutastic/constant-value	0 → 1
+mf5ce47b7	truth	not_decided	mutastic/boundary	a > 0 → (a) >= (0)
+mf5d94bc8	truth	decided_and	mutastic/default-parameter	 → let a: i32 = Default::default();
 mf604e0a4	truth	searches	mutastic/constant-value	-1 → 1
 mf608f37d	truth	above_zero	mutastic/remove-conditional	n.get() > 0 → false
 mf611d9e1	truth	stages	mutastic/other-arithmetic	v % 3 → (v) + (3)
@@ -2902,6 +2975,7 @@ mf6305a9b	truth	varargs	mutastic/other-arithmetic	count_of(vec![x, 4, 5]) as i32
 mf6346bc4	truth	flags	mutastic/boolean-constant	false → true
 mf63d6c6c	pricing	Pricing::discount	mutastic/other-comparison	total >= 100 → (total) < (100)
 mf6483137	operators	conditions::is_weekend	mutastic/replace-body	{ matches!(day, 6 | 7) } → true
+mf65d1c8a	truth	not_decided	mutastic/replace-body	{ a > 2 || a > 0 } → true
 mf666b36f	repeats	four_steps	mutastic/other-arithmetic	i + 1 → (i) / (1)
 mf67e9e48	truth	loops	mutastic/remove-conditional	i == x → true
 mf69cf590	truth	returns_early	mutastic/constant-value	5 → 1
@@ -2938,6 +3012,7 @@ mf8e2c15e	operators	conditions::needs_restock	mutastic/other-comparison	stock < 
 mf8e3ba23	truth	raised	mutastic/replace-body	{ if x < 2 { x = 2; } x } → 0
 mf8eb6c3f	truth	optional	mutastic/other-arithmetic	small + cap * 10 + d * 100 → (small + cap * 10) % (d * 100)
 mf8f07c4e	operators	arithmetic::has_flag	mutastic/comparison	flags & flag != 0 → (flags & flag) < (0)
+mf90878e9	truth	decided_and	mutastic/return-value	a > 3 && a >= 2 → false
 mf9110418	truth	positive	mutastic/other-comparison	x > 0 → (x) < (0)
 mf96ef302	truth	in_else_if	mutastic/comparison	x < 0 → (x) != (0)
 mf974a956	truth	smaller_float	mutastic/other-comparison	a < b → (a) > (b)
@@ -2958,6 +3033,7 @@ mfa82e384	truth	pipelines	mutastic/other-arithmetic	found + sum * 100 → (found
 mfa840029	truth	float_below	mutastic/remove-conditional	a < b → false
 mfa8cc314	operators	conditions::is_newer	mutastic/other-comparison	minor > than_minor → (minor) < (than_minor)
 mfa983f2c	truth	wider_returns	mutastic/other-arithmetic	x.unsigned_abs() as u8 + 1 → (x.unsigned_abs() as u8) / (1)
+mfabe24e9	truth	decided_or	mutastic/return-value	a > 0 || a > 2 → true
 mfacfa884	truth	not_dominating	mutastic/return-value	a <= b → true
 mfad7ae68	truth	not_a_side	mutastic/replace-body	{ if a < b { a } else { b + 1 } } → 0
 mfb109b6c	suggestions	rates::late_fee	mutastic/constant-value	7 → 0
@@ -2996,6 +3072,7 @@ mfe02b658	truth	unsigned_more	mutastic/remove-conditional	step == 0 → true
 mfe0fb489	operators	conditions::free_delivery	mutastic/comparison	total >= 50 → (total) == (50)
 mfe17e2a3	truth	assigns	mutastic/constant-value	1 → 0
 mfe31bf11	truth	not_condition	mutastic/constant-value	2 → 0
+mfe56040f	truth	decided_or	mutastic/other-comparison	a > 2 → (a) <= (2)
 mfe588a0f	operators	control::first_negative	optional/empty	Some(index) → None
 mfe628937	truth	patterns	mutastic/constant-value	137 → 0
 mfe6cdaaf	truth	newer	mutastic/other-comparison	release.minor > minor → (release.minor) < (minor)
@@ -3004,6 +3081,7 @@ mfec1e003	operators	arithmetic::has_flag	mutastic/default-parameter	 → let fla
 mfef61435	truth	connector	mutastic/logical-connector	x > 1 && x != 4 || x == -3 → (x > 1 && x != 4) && (x == -3)
 mfefc343b	truth	negations	mutastic/remove-negation	-x → x
 mff10e406	truth	connector	mutastic/comparison	x > 1 → (x) != (1)
+mff117e9e	truth	decided_and	mutastic/comparison	a > 3 → (a) != (3)
 mff1b7ee8	truth	stored_more	mutastic/comparison	x > max → (x) != (max)
 mff254547	operators	library::sorted	mutastic/return-value	names → Vec::new()
 mff45790c	operators	arguments::between	mutastic/comparison	value <= high → (value) == (high)

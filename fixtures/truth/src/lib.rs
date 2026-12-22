@@ -860,6 +860,26 @@ pub fn debug_checked(x: i32) -> i32 {
 
 /// The boundaries where both sides give the same value at the edge, and their near misses, at
 /// pairs that meet it: `b` is `x` for `x` from 0 to 3, and `fee_floor` gets 10 at `x` = 5.
+/// The test before decides the edge: at 2, `a > 0` already holds.
+pub fn decided_or(a: i32) -> bool {
+    a > 0 || a > 2
+}
+
+/// The test before decides the edge: at 2, `a > 3` already fails.
+pub fn decided_and(a: i32) -> bool {
+    a > 3 && a >= 2
+}
+
+/// Not decided: at 0, `a > 2` doesn't hold.
+pub fn not_decided(a: i32) -> bool {
+    a > 2 || a > 0
+}
+
+/// The boundaries the test before them decides, and one it doesn't.
+pub fn decided(x: i32) -> String {
+    format!("{} {} {}", decided_or(x), decided_and(x), not_decided(x))
+}
+
 pub fn edges(x: i32) -> String {
     let b = x % 4;
     format!(
@@ -950,7 +970,7 @@ mod tests {
     fn probe() {
         for x in -6..10 {
             println!(
-                "{x}: {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}",
+                "{x}: {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}",
                 super::all(x),
                 super::more(x),
                 super::stronger(x),
@@ -965,7 +985,8 @@ mod tests {
                 super::ends(x),
                 super::euclid(x),
                 super::flags(x),
-                super::stored(x)
+                super::stored(x),
+                super::decided(x)
             );
         }
     }
