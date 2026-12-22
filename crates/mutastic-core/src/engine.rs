@@ -39,6 +39,7 @@ use crate::status::Status;
 use crate::watch::History;
 
 mod none_left;
+mod settled;
 
 /// What a run tells the person watching, as it goes.
 pub type Progress<'a, E> = Step<'a, E>;
@@ -586,6 +587,7 @@ fn run_from<E: Running>(
             )
         })
         .collect();
+    let unstarted = !covered.unstarted.is_empty();
     let (tests, reach) = steady(listed, covered);
     // Only a run of every mutant: tests that reach none of some of them can be the honest answer.
     let whole = !options.partial()
@@ -684,6 +686,7 @@ fn run_from<E: Running>(
         suspects: &suspects,
         alone: &alone,
         clean_runs: clean_runs(&suspects, flaky.len(), &options.history.watched),
+        unstarted,
     };
     let ran = parallel_on(&indexed, workers, |worker, &(mutant, cost)| {
         if cost.expected > Duration::ZERO {
@@ -886,13 +889,14 @@ fn left_out_checked<E: Running>(
 }
 
 /// The tests the coverage pass found steady, with what each reaches. A flaky test left in would
-/// fail at random against mutants too, and its failures would count as catches it never made.
+/// fail at random against mutants too, and its failures would count as catches it never made;
+/// one that never started reached nothing anyone saw.
 fn steady(listed: Vec<Test>, covered: Covered) -> (Vec<Test>, Vec<Reach>) {
     listed
         .into_iter()
         .zip(covered.reach)
         .enumerate()
-        .filter(|(index, _)| !covered.flaky.contains(index))
+        .filter(|(index, _)| !covered.flaky.contains(index) && !covered.unstarted.contains(index))
         .map(|(_, kept)| kept)
         .unzip()
 }
@@ -1366,15 +1370,19 @@ pub fn clock() -> Option<String> {
     (output.status.success() && time.len() == 8).then_some(time)
 }
 
-/// What the coverage pass found: each test's reach, and which tests are flaky.
+/// What the coverage pass found: each test's reach, which tests are flaky, and which never
+/// started.
 struct Covered {
     reach: Vec<Reach>,
     /// Indexes of the tests that failed, then passed when run again on their own.
     flaky: Vec<usize>,
+    /// Indexes of the tests whose library said nothing of them every time they ran
+    /// ([`Outcome::said_nothing`]): what they reach isn't known.
+    unstarted: Vec<usize>,
 }
 
-/// How many times a test that fails in the coverage pass runs again on its own before it's taken
-/// to fail every time.
+/// How many times a test that fails in the coverage pass, or whose library says nothing of it,
+/// runs again on its own before it's taken to fail, or never to start, every time.
 pub const RERUNS: usize = 3;
 
 /// Runs each test alone, with the switches recording which sites it reaches and the whole
@@ -1382,7 +1390,8 @@ pub const RERUNS: usize = 3;
 /// cost it time ([`crate::limits`]). A test that fails runs again on its own, up to [`RERUNS`]
 /// times: one that passes is flaky, and left out of the run, as in the Java edition. One that
 /// fails every time stops the run, since a test that fails with no mutant in would look as if it
-/// caught every mutant it met.
+/// caught every mutant it met. One whose library says nothing of it runs again the same way, and
+/// one that never starts is left out, unstarted ([`settled`]).
 fn coverage<E: Running>(
     edition: &E,
     project: &Project<E>,
@@ -1434,36 +1443,34 @@ fn coverage<E: Running>(
         });
         covered
     });
-    // Each test that failed runs again, up to RERUNS times, on the workers: a test edition whose
-    // every run is a process of its own (Xcode's) takes minutes for a few failing tests in turn.
-    let failed: Vec<(usize, &Test)> = indexed
+    // Each test that failed, or that its library said nothing of, runs again, up to RERUNS times,
+    // on the workers: a test edition whose every run is a process of its own (Xcode's) takes
+    // minutes for a few failing tests in turn.
+    let unsettled: Vec<(usize, &Test)> = indexed
         .iter()
         .copied()
-        .filter(|&(index, _)| !reached[index].0.passed)
+        .filter(|&(index, _)| settled::unsettled(&reached[index].0))
         .collect();
-    let rerun = parallel_on(&failed, workers, |_, &(index, test)| {
-        let mut last = None;
-        for _ in 0..RERUNS {
-            let covered = cover(index, test);
-            let passed = covered.0.passed;
-            last = Some(covered);
-            if passed {
-                break;
-            }
-        }
-        last
+    let rerun = parallel_on(&unsettled, workers, |_, &(index, test)| {
+        settled::settle(&reached[index].0, || cover(index, test))
     });
     let mut flaky = Vec::new();
     // Each flaky test's run that failed, for the run that has no other test.
     let mut failed_first = Vec::new();
     let mut failing = Vec::new();
-    for (&(index, _), last) in failed.iter().zip(rerun) {
-        let first = last.map(|last| std::mem::replace(&mut reached[index], last));
-        if reached[index].0.passed {
-            flaky.push(index);
-            failed_first.extend(first.map(|(outcome, _)| (index, outcome)));
-        } else {
-            failing.push(index);
+    let mut unstarted = Vec::new();
+    for (&(index, _), (last, settled)) in unsettled.iter().zip(rerun) {
+        if let Some(last) = last {
+            reached[index] = last;
+        }
+        match settled {
+            settled::Settled::Steady => {}
+            settled::Settled::Flaky(first) => {
+                flaky.push(index);
+                failed_first.push((index, first));
+            }
+            settled::Settled::Failing => failing.push(index),
+            settled::Settled::Unstarted => unstarted.push(index),
         }
     }
     if !failing.is_empty() {
@@ -1491,7 +1498,11 @@ fn coverage<E: Running>(
             found
         })
         .collect();
-    Ok(Covered { reach, flaky })
+    Ok(Covered {
+        reach,
+        flaky,
+        unstarted,
+    })
 }
 
 /// Each of `runs`' output, under its test's name, written to the run's `tests.log`, which is
@@ -1904,6 +1915,9 @@ struct Suite<'a, E: Running> {
     alone: &'a crate::order::Alone,
     /// How many times a selection runs with no mutant in, at most ([`clean_runs`]).
     clean_runs: usize,
+    /// Whether a test never started in the coverage pass ([`Covered::unstarted`]): a mutant no
+    /// other test reaches may be one it reaches, so it's not run, not `not covered`.
+    unstarted: bool,
 }
 
 impl<E: Running> Clone for Suite<'_, E> {
@@ -1929,6 +1943,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         suspects,
         alone: _,
         clean_runs: _,
+        unstarted,
     } = *suite;
     let mutant = &found.mutants[index];
     let function = &found.functions[mutant.function];
@@ -1969,7 +1984,11 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         return result;
     }
     if covering.is_empty() {
-        result.status = Status::NoCoverage;
+        if unstarted {
+            result.none_started();
+        } else {
+            result.status = Status::NoCoverage;
+        }
         return result;
     }
     // An artifact at a time, in the edition's order, so the test that catches a mutant is the

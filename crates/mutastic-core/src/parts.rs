@@ -135,6 +135,9 @@ pub struct Outcome {
     /// How many tests the test library said it started: none, when the process ran nothing, or
     /// died or stopped before it could say.
     pub started: usize,
+    /// How many tests the test library said it skipped, as a disabled test or one that skips
+    /// itself is: none started, yet the library said how each went.
+    pub skipped: usize,
 }
 
 /// The reason a mutant whose tests didn't start is left out of the score.
@@ -159,6 +162,13 @@ impl Outcome {
     /// it's not run ([`NONE_STARTED`]).
     pub fn none_started(&self, baseline: usize) -> bool {
         self.started == 0 && baseline > 0
+    }
+
+    /// Whether the test library said nothing of any test it was given: none started and none was
+    /// skipped, as when the process exited before it could say. Such a run passes, yet it ran
+    /// nothing, so what it recorded says nothing of what the tests reach.
+    pub fn said_nothing(&self) -> bool {
+        self.started == 0 && self.skipped == 0
     }
 }
 
@@ -422,6 +432,13 @@ mod tests {
             Duration::ZERO,
         );
         assert!(!both.none_started(2));
+        assert!(nothing.said_nothing());
+        assert!(!both.said_nothing());
+        let skipped = Outcome {
+            skipped: 1,
+            ..Outcome::passed()
+        };
+        assert!(!skipped.said_nothing());
     }
 
     /// What an edition knows of a function, its project or a run, with no default.

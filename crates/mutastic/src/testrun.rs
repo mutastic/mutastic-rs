@@ -242,6 +242,8 @@ fn run_watched(
             signal: None,
             exited: None,
             started: 0,
+            // libtest counts an ignored test among those it says it's running.
+            skipped: 0,
         };
     };
     let (printed, reader) = read_shared(child.stdout.take());
@@ -276,6 +278,7 @@ fn run_watched(
             failure: None,
             took,
             started: started_in(&text),
+            skipped: 0,
             stdout: text,
             stderr,
             signal: None,
@@ -306,6 +309,7 @@ fn run_watched(
         failure,
         took,
         started: started_in(&text),
+        skipped: 0,
         stdout: text,
         stderr,
         signal: signal_of(&status),
