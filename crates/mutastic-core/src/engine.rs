@@ -1036,6 +1036,7 @@ fn skipped(index: usize, reason: String) -> MutantResult {
         reason: Some(reason),
         covered_by: Vec::new(),
         killed_by: None,
+        killed_by_display_name: None,
         killed_with: None,
         killed_input: None,
         killed_by_all: Vec::new(),
@@ -2098,11 +2099,10 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
             if let Some(exit) = exiting(edition, &run, &names) {
                 result.status = Status::Killed;
                 result.killed_with = Some(format!("exit: {code}"));
-                result.killed_by = group
-                    .iter()
-                    .find(|&&t| tests[t].name == exit)
-                    .map(|&t| tests[t].display.clone())
-                    .or(Some(exit));
+                let exiting = group.iter().find(|&&t| tests[t].name == exit);
+                result.killed_by_display_name =
+                    exiting.and_then(|&t| tests[t].display_name.clone());
+                result.killed_by = exiting.map(|&t| tests[t].display.clone()).or(Some(exit));
                 break;
             }
         }
@@ -2161,6 +2161,7 @@ fn result<E: Running>(found: &Crate<E>, index: usize, site: u32, suite: &Suite<E
         result.killed_with = Some(caught.with);
         result.killed_input = caught.input;
         result.failure_origin = caught.origin;
+        result.killed_by_display_name = catcher.and_then(|test| test.display_name.clone());
         result.killed_by = catcher
             .map(|test| test.display.clone())
             .or_else(|| outcome.failures.first().cloned());

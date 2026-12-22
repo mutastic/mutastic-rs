@@ -194,6 +194,7 @@ mod tests {
                     artifact,
                     name: format!("{name}::{test}"),
                     display: format!("{name}::{test}"),
+                    display_name: None,
                 })
             })
             .collect()

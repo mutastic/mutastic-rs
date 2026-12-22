@@ -703,7 +703,7 @@ fn tag_of(share: &Value) -> Option<Tag> {
 
 /// A share's result for the mutant at `index`, from its `mutant-finished`; `None` for a status
 /// this mutastic doesn't know.
-fn result_of(index: usize, event: &Value) -> Option<MutantResult> {
+pub(crate) fn result_of(index: usize, event: &Value) -> Option<MutantResult> {
     let text = |key: &str| event[key].as_str().map(str::to_string);
     Some(MutantResult {
         mutant: index,
@@ -711,6 +711,7 @@ fn result_of(index: usize, event: &Value) -> Option<MutantResult> {
         reason: text("statusReason"),
         covered_by: strings(&event["coveredBy"]),
         killed_by: text("caughtBy"),
+        killed_by_display_name: text("caughtByDisplayName"),
         killed_with: text("caughtWith"),
         killed_input: text("caughtInput"),
         killed_by_all: strings(&event["caughtByAll"]),

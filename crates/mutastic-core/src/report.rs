@@ -20,6 +20,8 @@ use crate::status::Status;
 use crate::words::Advice;
 
 pub mod audit;
+#[cfg(test)]
+mod display_names;
 mod edition;
 pub mod files;
 pub mod github;
@@ -30,7 +32,10 @@ pub mod sarif;
 
 #[cfg(test)]
 pub(crate) use edition::Plain;
-pub use edition::{AridRule, CallShape, Case, Named, Place, Places, Reporting, SuggestedTest};
+pub use edition::{
+    said_display_name, string_literal, AridRule, CallShape, Case, Named, Place, Places, Reporting,
+    SuggestedTest,
+};
 
 pub const SCHEMA: &str = "mutastic.events/v1";
 pub const RULE: &str =
@@ -344,13 +349,17 @@ struct View<'a, E: Reporting> {
 }
 
 impl<'a, E: Reporting> View<'a, E> {
-    /// ` (case #[case(30, 0, 30)])`, the row the test that caught `result` is, when it's one;
-    /// then `` with `xs = [0, 0]` ``, the input it failed on, when it's a property that names one.
+    /// ` ("big orders pay less")`, the name the code of the test that caught `result` gives it
+    /// to be shown by, when it gives one (decision 83); then ` (case #[case(30, 0, 30)])`, the row
+    /// the test is, when it's one; then `` with `xs = [0, 0]` ``, the input it failed on, when it's
+    /// a property that names one.
     fn catch_said(&self, result: &MutantResult) -> String {
         let case = E::caught_case(self.project, result)
             .map(|case| case.said())
             .unwrap_or_default();
-        case + &said_input(result.killed_input.as_deref())
+        said_display_name::<E>(result.killed_by_display_name.as_deref())
+            + &case
+            + &said_input(result.killed_input.as_deref())
     }
 
     fn of(report: &'a Report<E>, shown: bool) -> View<'a, E> {
@@ -3596,6 +3605,9 @@ fn mutant_event<E: Reporting>(view: &View<E>, result: &MutantResult) -> Value {
     if let Some(test) = &result.killed_by {
         event["caughtBy"] = json!(test);
     }
+    if let Some(name) = &result.killed_by_display_name {
+        event["caughtByDisplayName"] = json!(name);
+    }
     if let Some(failure) = &result.killed_with {
         event["caughtWith"] = json!(failure);
     }
@@ -3755,6 +3767,8 @@ fn sites_plain(text: &str) -> String {
 pub struct LastRun {
     pub status: String,
     pub caught_by: Option<String>,
+    /// The name the catching test's code gives it to be shown by, when it gives one.
+    pub caught_by_display_name: Option<String>,
 }
 
 /// The last full run's result for `id`, from the `mutation.json` it left in `target/mutastic`.
@@ -3769,6 +3783,9 @@ pub fn last_run(report_file: &std::path::Path, id: &str) -> Option<LastRun> {
         .map(|mutant| LastRun {
             status: mutant["status"].as_str().unwrap_or_default().to_string(),
             caught_by: mutant["killedBy"][0].as_str().map(str::to_string),
+            caught_by_display_name: mutant["mutastic"]["caughtByDisplayName"]
+                .as_str()
+                .map(str::to_string),
         })
 }
 
@@ -3996,7 +4013,7 @@ impl<E: Reporting> About<E> {
             ),
             id_note: "no line number goes in, so the id stays the same when code above it moves",
             function: function.path.clone(),
-            last_words: last_words(last.as_ref()),
+            last_words: last_words::<E>(last.as_ref()),
             last,
             arid: result
                 .reason
@@ -4030,7 +4047,7 @@ impl<E: Reporting> About<E> {
 }
 
 /// What the last full run said of the mutant, in words.
-fn last_words(last: Option<&LastRun>) -> String {
+fn last_words<E: Reporting>(last: Option<&LastRun>) -> String {
     match last {
         None => "none yet: `run` or `next` records one".to_string(),
         Some(run) => match run.status.as_str() {
@@ -4038,7 +4055,10 @@ fn last_words(last: Option<&LastRun>) -> String {
                 "caught{}",
                 run.caught_by
                     .as_ref()
-                    .map(|t| format!(" by {t}"))
+                    .map(|test| format!(
+                        " by {test}{}",
+                        said_display_name::<E>(run.caught_by_display_name.as_deref())
+                    ))
                     .unwrap_or_default()
             ),
             "Survived" => "missed: every covering test still passed".into(),
@@ -4182,6 +4202,9 @@ pub fn explained_jsonl<E: Reporting>(report: &Report<E>, last: Option<LastRun>) 
         if let Some(caught_by) = &last.caught_by {
             run["caughtBy"] = json!(caught_by);
         }
+        if let Some(name) = &last.caught_by_display_name {
+            run["caughtByDisplayName"] = json!(name);
+        }
         event["lastRun"] = run;
     }
     out.push_str(&event.to_string());
@@ -4290,6 +4313,7 @@ mod tests {
             reason: None,
             covered_by: Vec::new(),
             killed_by: None,
+            killed_by_display_name: None,
             killed_with: None,
             killed_input: None,
             killed_by_all: Vec::new(),

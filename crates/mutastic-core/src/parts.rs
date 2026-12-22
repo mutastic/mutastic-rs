@@ -99,6 +99,10 @@ pub struct Test {
     pub name: String,
     /// The name the run shows: `pricing::big_orders`, `PricingTests/testBigOrders()`.
     pub display: String,
+    /// The name its code gives it to be shown by, where it gives one and it isn't blank: Swift
+    /// Testing's `@Test("big orders pay less")`. Named beside the test when it catches a mutant
+    /// (decision 83).
+    pub display_name: Option<String>,
 }
 
 /// What the build's switches do in one test process.
@@ -333,6 +337,7 @@ mod tests {
                         artifact,
                         name: name.to_string(),
                         display: format!("ToyTests/{name}"),
+                        display_name: None,
                     })
                 })
                 .collect())
@@ -405,7 +410,8 @@ mod tests {
             Toy.source_of(&Test {
                 artifact: 0,
                 name: String::new(),
-                display: String::new()
+                display: String::new(),
+                display_name: None,
             }),
             None
         );

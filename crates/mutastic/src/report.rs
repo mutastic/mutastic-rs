@@ -137,6 +137,12 @@ impl Reporting for Rust {
         crate::cases::caught(project, result)
     }
 
+    /// libtest gives a test no display name, so this never shows; were one given, a Rust string
+    /// literal, `"big orders \u{202e}pay less"`.
+    fn display_name_literal(name: &str) -> String {
+        mutastic_core::report::string_literal(name, |code| format!("\\u{{{code:x}}}"))
+    }
+
     fn property_tests(project: &Project) -> Option<Value> {
         crate::properties::started(project)
     }
@@ -325,5 +331,14 @@ mod tests {
         let text =
             "fn f(a: u8, b: u8) {\n    if a > 1\n        && b > 2\n    {\n        g();\n    }\n}\n";
         assert_eq!(statement(text, ">"), "if a > 1\n        && b > 2");
+    }
+
+    #[test]
+    fn a_display_name_would_be_a_rust_string_literal() {
+        use mutastic_core::report::Reporting;
+        assert_eq!(
+            Rust::display_name_literal("big \"orders\" \u{202e}pay less"),
+            "\"big \\\"orders\\\" \\u{202e}pay less\""
+        );
     }
 }

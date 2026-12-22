@@ -82,8 +82,9 @@ fn caught<E: Reporting>(result: &MutantResult, project: &crate::project::Project
         );
     }
     let test = format!(
-        "{}{}",
+        "{}{}{}",
         untrusted::value(result.killed_by.as_deref().unwrap_or("a test")),
+        report::said_display_name::<E>(result.killed_by_display_name.as_deref()),
         E::caught_case(project, result)
             .map(|case| case.said())
             .unwrap_or_default()
