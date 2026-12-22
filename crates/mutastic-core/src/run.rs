@@ -137,6 +137,10 @@ pub struct Report<X: Extension = ()> {
     /// The tests that failed with no mutant in among a mutant's tests, in their order, so the
     /// mutant was judged on the full suite (decision 39).
     pub order_dependent: Vec<OrderDependent>,
+    /// The tests that failed on their own after the mutants only for the files earlier runs left
+    /// in the working directory, each passing in a clean copy of it (decision 79), in the order
+    /// found.
+    pub left_files: Vec<LeftFiles>,
     /// Which share of a split run this is (`--shard`), and what it ran on.
     pub share: Option<Tag>,
     /// The operators the run used, by id: a score is a share of what they make.
@@ -359,6 +363,29 @@ pub struct OrderDependent {
     /// The mutants judged on the full suite because it failed without them, by id, in the order
     /// found.
     pub mutants: Vec<String>,
+}
+
+/// A test that caught mutants, failed on its own after them with no mutant in, and passed in a
+/// clean copy of the working directory (decision 79): what earlier runs left there made it fail. It
+/// doesn't stop the run passing, but none of its catches count, as it may have failed for those
+/// files with a mutant in too: each mutant it reached ran again without it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftFiles {
+    /// The test, as the run shows it: `outbox::a_sent_message_is_not_left_unsent`.
+    pub test: String,
+    /// The files the run's tests made, changed or deleted in the working directory, which the
+    /// clean copy left out: by path from it, with `/`, sorted, at most [`LeftFiles::MOST_FILES`].
+    pub files: Vec<String>,
+    /// What it failed with in the working directory, as `caughtWith` says it (`panic`); empty when
+    /// the run didn't say.
+    pub failure: String,
+    /// The mutants it reached that ran again without it, by id.
+    pub rerun: Vec<String>,
+}
+
+impl LeftFiles {
+    /// The most files named.
+    pub const MOST_FILES: usize = 10;
 }
 
 /// A test the run named likely flaky, and what came of it.

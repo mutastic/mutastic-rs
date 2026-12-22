@@ -958,6 +958,58 @@ pub fn order_dependent_line(named: &crate::run::OrderDependent) -> String {
     )
 }
 
+/// `outbox::sends failed on its own after the mutants (with assertion) and passed in a clean copy
+/// of the working directory, without outbox.txt: what earlier runs left there made it fail; its
+/// catches don't count, as it may have failed for them with a mutant in too, and the 2 mutants it
+/// reached ran again without it`: what's said of a test that failed only for the files earlier
+/// runs left (decision 79), as every edition says it. Up to two files are named, then how many
+/// more.
+pub fn left_files_line(named: &crate::run::LeftFiles) -> String {
+    let files: Vec<String> = named
+        .files
+        .iter()
+        .map(|file| untrusted::value(file).to_string())
+        .collect();
+    let with = if named.failure.is_empty() {
+        String::new()
+    } else {
+        format!(" (with {})", untrusted::value(&named.failure))
+    };
+    let without = if files.is_empty() {
+        "what they left".to_string()
+    } else {
+        crate::working_files::named(&files)
+    };
+    let rerun = if named.rerun.len() == 1 {
+        "the 1 mutant it reached ran again without it".to_string()
+    } else {
+        format!(
+            "the {} mutants it reached ran again without it",
+            named.rerun.len()
+        )
+    };
+    format!(
+        "{} failed on its own after the mutants{with} and passed in a clean copy of the working \
+         directory, without {without}: what earlier runs left there made it fail; its catches \
+         don't count, as it may have failed for them with a mutant in too, and {rerun}",
+        untrusted::value(&named.test)
+    )
+}
+
+/// The tests that failed only for the files earlier runs left, as `run-finished` and mutation.json
+/// give them (decision 79).
+pub fn left_files_json(named: &[crate::run::LeftFiles]) -> Value {
+    json!(named
+        .iter()
+        .map(|named| json!({
+            "test": named.test,
+            "files": named.files,
+            "failure": named.failure,
+            "rerun": named.rerun,
+        }))
+        .collect::<Vec<_>>())
+}
+
 /// `tests::totals, likely flaky in an earlier run: each catch it made had to repeat 3 times; 1 of
 /// 3 runs held`, and `…, so it's no longer watched` once it has held enough.
 fn watched_line(watched: &crate::watch::Watched) -> String {
@@ -1264,6 +1316,7 @@ fn warnings<E: Reporting>(out: &mut String, report: &Report<E>, style: Style) {
         && report.likely_flaky.is_empty()
         && report.watched.is_empty()
         && report.order_dependent.is_empty()
+        && report.left_files.is_empty()
         && unrelated.is_empty()
         && report.left_out.iter().all(|name| name.matched)
         && !none_reached(report)
@@ -1319,6 +1372,14 @@ fn warnings<E: Reporting>(out: &mut String, report: &Report<E>, style: Style) {
             " {} {}",
             style.amber("! order-dependent:"),
             order_dependent_line(named)
+        );
+    }
+    for named in &report.left_files {
+        let _ = writeln!(
+            out,
+            " {} {}",
+            style.amber("! left files:"),
+            left_files_line(named)
         );
     }
     for watched in &report.watched {
@@ -2917,6 +2978,9 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
     for named in &report.order_dependent {
         let _ = writeln!(out, "order-dependent: {}", order_dependent_line(named));
     }
+    for named in &report.left_files {
+        let _ = writeln!(out, "left files: {}", left_files_line(named));
+    }
     for watched in &report.watched {
         let _ = writeln!(out, "watched: {}", watched_line(watched));
     }
@@ -3419,6 +3483,9 @@ fn jsonl<E: Reporting>(report: &Report<E>) -> String {
     }
     if !report.order_dependent.is_empty() {
         finished["orderDependent"] = order_dependent_json(&report.order_dependent);
+    }
+    if !report.left_files.is_empty() {
+        finished["leftFiles"] = left_files_json(&report.left_files);
     }
     finished["unrelatedCatches"] = json!(unrelated_catches(report)
         .into_iter()
@@ -4282,6 +4349,36 @@ mod tests {
 
     /// An order-dependent test's line names up to 3 of the tests before it, then how many more,
     /// and counts the mutants judged on the full suite (decision 39).
+    /// A left-files line names up to two files and how many more, what the test failed with when
+    /// the run said, and the mutants run again (decision 79).
+    #[test]
+    fn a_left_files_line_names_two_files_and_the_mutants_run_again() {
+        let named = |files: &[&str], failure: &str, rerun: usize| crate::run::LeftFiles {
+            test: "outbox::sends".to_string(),
+            files: files.iter().map(|file| file.to_string()).collect(),
+            failure: failure.to_string(),
+            rerun: (0..rerun).map(|at| format!("m{at}")).collect(),
+        };
+        assert_eq!(
+            left_files_line(&named(&["outbox.txt"], "panic", 1)),
+            "outbox::sends failed on its own after the mutants (with panic) and passed in a clean \
+             copy of the working directory, without outbox.txt: what earlier runs left there made \
+             it fail; its catches don't count, as it may have failed for them with a mutant in \
+             too, and the 1 mutant it reached ran again without it"
+        );
+        assert_eq!(
+            left_files_line(&named(&["a.db", "b.db", "c.db", "d.db"], "", 3)),
+            "outbox::sends failed on its own after the mutants and passed in a clean copy of the \
+             working directory, without a.db, b.db and 2 more: what earlier runs left there made \
+             it fail; its catches don't count, as it may have failed for them with a mutant in \
+             too, and the 3 mutants it reached ran again without it"
+        );
+        assert_eq!(
+            left_files_json(&[named(&["a.db"], "panic", 1)]),
+            json!([{"test": "outbox::sends", "files": ["a.db"], "failure": "panic", "rerun": ["m0"]}])
+        );
+    }
+
     #[test]
     fn an_order_dependent_line_names_up_to_three_tests_before_it() {
         let line = |after: &[&str], mutants: usize| {

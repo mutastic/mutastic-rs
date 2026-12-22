@@ -57,7 +57,15 @@ pub fn check(
             .extend(mutants);
     }
     let mut left_out = guarded.left_out.clone();
+    // A test that failed only for the files earlier runs left is named so, never likely flaky
+    // (decision 79): what it reached already ran again without it.
+    let left_files: BTreeSet<String> = guarded
+        .left_files
+        .iter()
+        .map(|(test, _)| test.clone())
+        .collect();
     let mut handled: BTreeSet<String> = guarded.failing_alone.iter().cloned().collect();
+    handled.extend(left_files.iter().cloned());
     loop {
         for result in results.iter() {
             if let Some(test) = &result.unconfirmed {
@@ -91,6 +99,7 @@ pub fn check(
             accused(&mut named, &test).rerun.extend(ids);
         }
     }
+    named.retain(|test, _| !left_files.contains(test));
     named.into_values().collect()
 }
 

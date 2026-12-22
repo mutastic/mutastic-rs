@@ -3940,6 +3940,63 @@ fn a_test_that_fails_only_beside_others_makes_no_catch() {
     assert_eq!(last["flaky"], serde_json::json!([]), "{last}");
 }
 
+/// A test that fails on its own after the mutants only for what earlier runs left in the working
+/// directory passes in a clean copy of it, so it doesn't fail the run (decision 79), as in the Java
+/// edition. The `left-files` fixture's test starts from `outbox.txt`, which a mutant that keeps a
+/// sent message leaves behind for good: the run exited 3, the test said to fail on its own.
+#[test]
+fn a_test_that_fails_only_for_left_files_doesnt_fail_the_run() {
+    let dir = copy_of("left-files", "left-files");
+    let test = "outbox::a_sent_message_is_not_left_unsent";
+    let (code, jsonl) = mutastic_in(
+        &dir,
+        &["run", "--format=jsonl", "--report=none", "--threshold=0"],
+    );
+    assert_eq!(code, 0, "{jsonl}");
+    let found = events(&jsonl);
+    let validator = schema();
+    for event in &found {
+        assert!(validator.is_valid(event), "{event}");
+    }
+    let last = found.last().unwrap();
+    assert_eq!(last["reason"], "run-finished", "{last}");
+    assert_eq!(last["passed"], true, "{last}");
+    assert_eq!(last["flaky"], serde_json::json!([]), "{last}");
+    assert_eq!(last["likelyFlaky"], serde_json::json!([]), "{last}");
+    let left = &last["leftFiles"];
+    assert_eq!(left[0]["test"], test, "{last}");
+    assert_eq!(
+        left[0]["files"],
+        serde_json::json!(["outbox.txt"]),
+        "{last}"
+    );
+    assert_eq!(left[0]["failure"], "panic", "{last}");
+    let rerun = left[0]["rerun"].as_array().unwrap();
+    assert!(!rerun.is_empty(), "{last}");
+    // None of its catches count: every mutant it reached was sent again without it.
+    let revised = found.iter().filter(|e| e["reason"] == "mutant-revised");
+    assert_eq!(revised.clone().count(), rerun.len(), "{jsonl}");
+    for event in revised {
+        assert_ne!(event["caughtBy"], test, "{event}");
+    }
+
+    let (code, agent) = mutastic_in(
+        &dir,
+        &["run", "--format=agent", "--report=none", "--threshold=0"],
+    );
+    assert_eq!(code, 0, "{agent}");
+    assert!(
+        agent.contains(&format!(
+            "\nleft files: {test} failed on its own after the mutants (with panic) and passed in a clean copy of the working directory, without outbox.txt: what earlier runs left there made it fail; its catches don't count, as it may have failed for them with a mutant in too, and the {} mutants it reached ran again without it\n",
+            rerun.len()
+        )),
+        "{agent}"
+    );
+    assert!(!agent.contains("flaky:"), "{agent}");
+    // The clean copies are gone once the guard is done with them.
+    assert!(!dir.join("target/mutastic/clean").exists());
+}
+
 /// A test whose catches aren't the mutants' doing, found when each test that caught one runs again
 /// on its own after the mutants, as in the Java edition. In the `false-catches` fixture,
 /// `a_new_ledger_takes_an_amount_less_its_fee` keeps a file it never cleans up: it passes the first

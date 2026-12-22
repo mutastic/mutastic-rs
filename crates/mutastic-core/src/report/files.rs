@@ -272,6 +272,9 @@ fn run<E: Reporting>(view: &View<E>, report: &Report<E>) -> Value {
     if !report.order_dependent.is_empty() {
         run["orderDependent"] = super::order_dependent_json(&report.order_dependent);
     }
+    if !report.left_files.is_empty() {
+        run["leftFiles"] = super::left_files_json(&report.left_files);
+    }
     run
 }
 

@@ -23,7 +23,7 @@ use serde_json::Value;
 use crate::config::{Configuring, Rule};
 use crate::failure::{Code, Failure};
 use crate::gate::Names;
-use crate::guard::{Tally, CATCHERS};
+use crate::guard::{Alone, Left, Tally, CATCHERS};
 use crate::limits::Limits;
 use crate::parts::{Building, Built, Outcome, Switches, Test, TestRunner};
 use crate::progress::{Progressing, Step};
@@ -559,9 +559,9 @@ fn run_from<E: Running>(
 
     let coverage_started = Instant::now();
     // The directory the tests run in, listed around the coverage pass (decision 37): every worker
-    // shares it, so tests that write a file there run their mutants one at a time.
-    let working = (options.workers > 1)
-        .then(|| crate::working_files::WorkingFiles::of(&cwd, &[project.mutastic_dir()]));
+    // shares it, so tests that write a file there run their mutants one at a time. The guard makes
+    // a clean copy of it from the same listing (decision 79).
+    let working = crate::working_files::WorkingFiles::of(&cwd, &[project.mutastic_dir()]);
     let covered = coverage(
         edition,
         project,
@@ -571,7 +571,11 @@ fn run_from<E: Running>(
         progress,
     )
     .map_err(|failure| with_left_out_nothing(failure, &left_out, &project.package))?;
-    let written = working.map_or_else(Vec::new, |working| working.written());
+    let written = if options.workers > 1 {
+        working.written()
+    } else {
+        Vec::new()
+    };
     let shared_note = (!written.is_empty()).then(|| crate::working_files::note(&written));
     let flaky: Vec<Flaky> = covered
         .flaky
@@ -736,6 +740,7 @@ fn run_from<E: Running>(
         found: &found,
         first: &first,
         workers,
+        clean: CleanCopies::new(&working, project.mutastic_dir().join("clean")),
     };
     let mut guarded = crate::guard::check(&mut results, &runs);
     let likely_flaky = crate::likely::check(
@@ -746,6 +751,9 @@ fn run_from<E: Running>(
         &|mutant| found.mutants[mutant].id.clone(),
     );
     crate::guard::covered_only_by_failing(&mut results, &guarded);
+    let left_files = left_files(&guarded, &results, &found);
+    // The guard is done: its clean copies go.
+    drop(runs);
     let mut flaky = flaky;
     flaky.extend(guarded.failing_alone.iter().filter_map(|failing| {
         let index = tests.iter().position(|test| &test.display == failing)?;
@@ -824,6 +832,7 @@ fn run_from<E: Running>(
         likely_flaky,
         watched: Vec::new(),
         order_dependent,
+        left_files,
         share: None,
         operators: options.operators.clone(),
         comparison: None,
@@ -1100,6 +1109,7 @@ fn nothing_to_run<E: Running>(
         likely_flaky: Vec::new(),
         watched: Vec::new(),
         order_dependent: Vec::new(),
+        left_files: Vec::new(),
         share: None,
         operators: options.operators.clone(),
         comparison: None,
@@ -2453,6 +2463,78 @@ struct BuildRuns<'a, E: Running> {
     /// For each mutant, the first live mutant at its site: what the coverage pass recorded.
     first: &'a [u32],
     workers: usize,
+    /// Where a test that fails on its own runs again, without what earlier runs left.
+    clean: CleanCopies<'a>,
+}
+
+/// Clean copies of the working directory, one for each test tried there, each deleted once it
+/// has run (decision 79).
+struct CleanCopies<'a> {
+    working: &'a crate::working_files::WorkingFiles,
+    /// Where the copies are made: in mutastic's work directory, outside the one copied.
+    under: PathBuf,
+    made: AtomicUsize,
+}
+
+impl<'a> CleanCopies<'a> {
+    fn new(working: &'a crate::working_files::WorkingFiles, under: PathBuf) -> Self {
+        let _ = std::fs::remove_dir_all(&under);
+        CleanCopies {
+            working,
+            under,
+            made: AtomicUsize::new(0),
+        }
+    }
+
+    /// The files a clean copy left out, when `run` passes in it; none when it fails there too,
+    /// runs out of time, or nothing changed to leave out.
+    fn passes(&self, run: impl Fn(&Path) -> Outcome) -> Option<Vec<String>> {
+        let made = self.made.fetch_add(1, Ordering::Relaxed);
+        let into = self.under.join(made.to_string());
+        let left_out = self.working.copy_clean_to(&into);
+        let passed = left_out.is_some() && {
+            let outcome = run(&into);
+            outcome.passed && !outcome.timed_out
+        };
+        let _ = std::fs::remove_dir_all(&into);
+        left_out.filter(|_| passed)
+    }
+}
+
+impl Drop for CleanCopies<'_> {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.under);
+    }
+}
+
+/// Each test that failed on its own only for the files earlier runs left, with the mutants it
+/// reached that ran again without it, by id (decision 79).
+fn left_files<E: Running>(
+    guarded: &crate::guard::Guarded,
+    results: &[MutantResult],
+    found: &Crate<E>,
+) -> Vec<crate::run::LeftFiles> {
+    guarded
+        .left_files
+        .iter()
+        .map(|(test, left)| crate::run::LeftFiles {
+            test: test.clone(),
+            files: left
+                .files
+                .iter()
+                .take(crate::run::LeftFiles::MOST_FILES)
+                .cloned()
+                .collect(),
+            failure: left.failure.clone(),
+            rerun: guarded
+                .rerun
+                .get(test)
+                .into_iter()
+                .flatten()
+                .map(|&at| found.mutants[results[at].mutant].id.clone())
+                .collect(),
+        })
+        .collect()
 }
 
 impl<E: Running> BuildRuns<'_, E> {
@@ -2461,6 +2543,21 @@ impl<E: Running> BuildRuns<'_, E> {
             .tests
             .iter()
             .position(|test| test.display == display)
+    }
+
+    /// The test at `index` run on its own in `cwd`, with no mutant active, under the time limit
+    /// a mutant's run of it has.
+    fn run_alone(&self, index: usize, cwd: &Path) -> Outcome {
+        let suite = self.suite;
+        let test = &suite.tests[index];
+        let limit = suite.limits.group([suite.reach[index].own()], true);
+        suite.edition.run(
+            &suite.artifacts[test.artifact],
+            cwd,
+            &[&test.name],
+            Switches::Off,
+            limit,
+        )
     }
 }
 
@@ -2473,21 +2570,27 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
     /// On its own, with no mutant active, under the time limit a mutant's run of it has. A process
     /// that couldn't start, or ran out of time, isn't evidence; one that failed or crashed is.
     fn fails_alone(&self, display: &str) -> bool {
+        self.alone(display) != Alone::Passes
+    }
+
+    /// As [`BuildRuns::fails_alone`]; one that fails runs once more in a clean copy of the working
+    /// directory, and passing there failed only for what earlier runs left (decision 79).
+    fn alone(&self, display: &str) -> Alone {
         let Some(index) = self.test(display) else {
-            return false;
+            return Alone::Passes;
         };
-        let suite = self.suite;
-        let test = &suite.tests[index];
-        let limit = suite.limits.group([suite.reach[index].own()], true);
-        let outcome = suite.edition.run(
-            &suite.artifacts[test.artifact],
-            suite.cwd,
-            &[&test.name],
-            Switches::Off,
-            limit,
-        );
+        let outcome = self.run_alone(index, self.suite.cwd);
         let ran = outcome.failed().is_some() || outcome.failure.as_deref() == Some("crash");
-        !outcome.passed && !outcome.timed_out && ran
+        if outcome.passed || outcome.timed_out || !ran {
+            return Alone::Passes;
+        }
+        match self.clean.passes(|clean| self.run_alone(index, clean)) {
+            Some(files) => Alone::LeftFiles(Left {
+                files,
+                failure: outcome.failure.unwrap_or_default(),
+            }),
+            None => Alone::Fails,
+        }
     }
 
     /// Each on its own, on the run's workers: an edition whose every run is a process of its own
@@ -2496,20 +2599,20 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
         (self.progress)(Progress::Checking { doing, done, total });
     }
 
-    fn failing_alone(&self, tests: &[String]) -> BTreeSet<String> {
+    fn failing_alone(&self, tests: &[String]) -> BTreeMap<String, Alone> {
         let tally = Tally::start(CATCHERS, tests.len(), |doing, done, total| {
             self.checking(doing, done, total)
         });
-        let failing = parallel(tests, self.workers, |test| {
-            let fails = self.fails_alone(test);
+        let found = parallel(tests, self.workers, |test| {
+            let alone = self.alone(test);
             tally.one_done();
-            fails
+            alone
         });
         tests
             .iter()
-            .zip(failing)
-            .filter(|(_, failed)| *failed)
-            .map(|(test, _)| test.clone())
+            .zip(found)
+            .filter(|(_, alone)| *alone != Alone::Passes)
+            .map(|(test, alone)| (test.clone(), alone))
             .collect()
     }
 

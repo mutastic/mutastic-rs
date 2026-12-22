@@ -136,3 +136,35 @@ fn a_mutant_reached_only_by_failing_tests_says_so() {
     assert_eq!(others[0].reason, None);
     assert_eq!(others[1].reason, None);
 }
+
+/// A test that fails on its own only for the files earlier runs left passes in a clean copy:
+/// it isn't one that fails alone, but its catches still don't count, so what it reached runs
+/// again without it (decision 79).
+#[test]
+fn a_test_that_fails_only_for_left_files_is_named_so_and_its_catches_dont_count() {
+    let mut results = vec![
+        result(0, Status::Killed, &["outbox", "weak"], Some("outbox")),
+        result(1, Status::Killed, &["broken"], Some("broken")),
+        result(2, Status::Killed, &["sound"], Some("sound")),
+    ];
+    let mut runs = fake(&["outbox", "broken"], &["sound"]);
+    runs.pass_clean.insert("outbox");
+    let guarded = check(&mut results, &runs);
+    assert_eq!(guarded.failing_alone, ["broken"]);
+    assert_eq!(
+        guarded.left_files,
+        [(
+            "outbox".to_string(),
+            Left {
+                files: vec!["outbox.txt".to_string()],
+                failure: "assertion".to_string(),
+            }
+        )]
+    );
+    assert!(guarded.left_out.contains("outbox"));
+    assert_eq!(guarded.rerun["outbox"], BTreeSet::from([0]));
+    assert_eq!(results[0].status, Status::Survived);
+    assert_eq!(results[0].covered_by, ["weak"]);
+    assert_eq!(results[0].false_catch_by.as_deref(), Some("outbox"));
+    assert_eq!(results[2].killed_by.as_deref(), Some("sound"));
+}

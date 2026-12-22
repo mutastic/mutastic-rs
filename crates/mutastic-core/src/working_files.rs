@@ -57,6 +57,29 @@ impl WorkingFiles {
         written
     }
 
+    /// A clean copy of the directory, made in `into` (decision 79): every file the listing reads
+    /// but those the tests made, changed or deleted since it was first listed. The files it left
+    /// out, in order; none, with nothing copied, when none changed or the directory had too many
+    /// files to list. A file that can't be copied is left out too: a test that needs it fails
+    /// there, and so still fails on its own.
+    pub fn copy_clean_to(&self, into: &Path) -> Option<Vec<String>> {
+        let changed = self.written();
+        if changed.is_empty() {
+            return None;
+        }
+        let now = self.listed()?;
+        for file in now.keys().filter(|file| !changed.contains(file)) {
+            let from = self.directory.join(file);
+            let to = into.join(file);
+            if let Some(parent) = to.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = copy_as_it_is(&from, &to);
+        }
+        let _ = std::fs::create_dir_all(into);
+        Some(changed)
+    }
+
     /// Every file in the directory and its stamp: none when there are more than [`MOST`].
     fn listed(&self) -> Option<BTreeMap<String, Stamp>> {
         let mut files = BTreeMap::new();
@@ -100,16 +123,35 @@ impl WorkingFiles {
     }
 }
 
+/// `from` copied to `to`, a link as a link where links can be made.
+fn copy_as_it_is(from: &Path, to: &Path) -> std::io::Result<()> {
+    let kind = std::fs::symlink_metadata(from)?.file_type();
+    if kind.is_symlink() {
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(std::fs::read_link(from)?, to);
+        #[cfg(not(unix))]
+        return Err(std::io::Error::other("a link isn't copied here"));
+    }
+    std::fs::copy(from, to).map(|_| ())
+}
+
 /// `tests write execution_log.db in the working directory, so mutants ran one at a time`, naming
 /// up to two files and how many more.
 pub fn note(written: &[String]) -> String {
-    let named = match written {
+    format!(
+        "tests write {} in the working directory, so mutants ran one at a time",
+        named(written)
+    )
+}
+
+/// `a`, `a and b`, or `a, b and 2 more`: up to two files, then how many more.
+pub fn named(files: &[String]) -> String {
+    match files {
         [one] => one.clone(),
         [one, two] => format!("{one} and {two}"),
         [one, two, rest @ ..] => format!("{one}, {two} and {} more", rest.len()),
         [] => String::new(),
-    };
-    format!("tests write {named} in the working directory, so mutants ran one at a time")
+    }
 }
 
 #[cfg(test)]
@@ -160,6 +202,36 @@ mod tests {
         std::fs::write(dir.join(".git/index"), "i").unwrap();
         std::fs::write(dir.join("target/debug/out"), "o").unwrap();
         assert!(files.written().is_empty(), "{:?}", files.written());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A clean copy holds every file listed but those the tests made, changed or deleted, and
+    /// says which it left out; with nothing changed there's none to make.
+    #[test]
+    fn a_clean_copy_leaves_out_what_the_tests_wrote() {
+        let dir = dir("clean");
+        let into = dir.join("work/clean");
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("src/lib.rs"), "kept").unwrap();
+        std::fs::write(dir.join("changed.db"), "a").unwrap();
+        std::fs::create_dir_all(dir.join("target")).unwrap();
+        let files = WorkingFiles::of(&dir, &[dir.join("work")]);
+        assert_eq!(files.copy_clean_to(&into), None);
+        assert!(!into.exists());
+        std::fs::write(dir.join("changed.db"), "ab").unwrap();
+        std::fs::write(dir.join("outbox.txt"), "hello").unwrap();
+        std::fs::write(dir.join("target/out"), "o").unwrap();
+        assert_eq!(
+            files.copy_clean_to(&into),
+            Some(vec!["changed.db".to_string(), "outbox.txt".to_string()])
+        );
+        assert_eq!(
+            std::fs::read_to_string(into.join("src/lib.rs")).unwrap(),
+            "kept"
+        );
+        for left in ["changed.db", "outbox.txt", "target", "work"] {
+            assert!(!into.join(left).exists(), "{left}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -13,6 +13,12 @@
 //! The coverage pass already runs every test on its own before any mutant, so what's found here is
 //! what the mutants' runs left behind, or what a test needs that only another test in its process
 //! sets up and the coverage pass happened to give it.
+//!
+//! A test that fails only for what earlier runs left in the working directory (a file, a database's
+//! row in one) runs once more in a clean copy of it, without those files (decision 79). Passing
+//! there, it isn't one that fails on its own and doesn't stop the run passing, but its catches
+//! still don't count: once the files made it fail, it failed with a mutant in as without one, and
+//! those catches stood only for this guard to judge.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -66,9 +72,35 @@ pub struct Guarded {
     pub failing_alone: Vec<String>,
     /// The tests left out, and so not run again by any mutant: those failing alone.
     pub left_out: BTreeSet<String>,
-    /// The mutants each of `failing_alone` reached that ran again without it, by their index in
-    /// `results`.
+    /// The mutants each of `failing_alone` and `left_files` reached that ran again without it, by
+    /// their index in `results`.
     pub rerun: BTreeMap<String, BTreeSet<usize>>,
+    /// The tests that caught a mutant and failed on their own only for the files earlier runs
+    /// left in the working directory, passing in a clean copy of it (decision 79), in the order
+    /// found: left out, but not failing alone.
+    pub left_files: Vec<(String, Left)>,
+}
+
+/// What a catching test did, run again on its own after the mutants with no mutant in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Alone {
+    /// It passed: its catches stand.
+    Passes,
+    /// It failed: it fails on its own.
+    Fails,
+    /// It failed, then passed in a clean copy of the working directory (decision 79).
+    LeftFiles(Left),
+}
+
+/// A test that failed on its own only for the files earlier runs left: the files the clean copy
+/// left out, and what it failed with in the working directory.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Left {
+    /// The files the clean copy left out, by path from the directory, with `/`, in order.
+    pub files: Vec<String>,
+    /// What it failed with in the working directory, as `caughtWith` says it; empty when the run
+    /// didn't say.
+    pub failure: String,
 }
 
 /// How the guard reaches the tests: the engine's runs, behind a seam the tests can stand in for.
@@ -79,22 +111,31 @@ pub trait Runs {
     /// Whether `test` fails on its own on the code as it is. Running out of time isn't evidence
     /// that it does, as load can do that, and nor is a process that couldn't start.
     fn fails_alone(&self, test: &str) -> bool;
+    /// What `test` does on its own on the code as it is: as [`Runs::fails_alone`] says, unless
+    /// the runs can try it again in a clean copy of the working directory.
+    fn alone(&self, test: &str) -> Alone {
+        if self.fails_alone(test) {
+            Alone::Fails
+        } else {
+            Alone::Passes
+        }
+    }
     /// Where a step after the mutants is, for progress: `doing`, `done` of `total`.
     fn checking(&self, _doing: &'static str, _done: usize, _total: usize) {}
-    /// Of `tests`, those that fail on their own, as [`Runs::fails_alone`] says of each: one after
-    /// another unless the runs can go side by side. Progress counts them as [`CATCHERS`].
-    fn failing_alone(&self, tests: &[String]) -> BTreeSet<String> {
+    /// Of `tests`, those that fail on their own, as [`Runs::alone`] says of each, with what it
+    /// says: one after another unless the runs can go side by side. Progress counts them as
+    /// [`CATCHERS`].
+    fn failing_alone(&self, tests: &[String]) -> BTreeMap<String, Alone> {
         let tally = Tally::start(CATCHERS, tests.len(), |doing, done, total| {
             self.checking(doing, done, total)
         });
         tests
             .iter()
-            .filter(|test| {
-                let fails = self.fails_alone(test);
+            .filter_map(|test| {
+                let alone = self.alone(test);
                 tally.one_done();
-                fails
+                (alone != Alone::Passes).then(|| (test.clone(), alone))
             })
-            .cloned()
             .collect()
     }
     /// The mutants at `indexes` of `results` run again with the tests in `left_out` left out of
@@ -120,11 +161,18 @@ pub fn check(results: &mut [MutantResult], runs: &impl Runs) -> Guarded {
             break;
         }
         checked.extend(to_check.iter().cloned());
-        let failing = runs.failing_alone(&to_check);
-        if failing.is_empty() {
+        let found = runs.failing_alone(&to_check);
+        if found.is_empty() {
             break;
         }
-        guarded.failing_alone.extend(failing.iter().cloned());
+        // In the order checked, fastest first, as the Java edition finds them.
+        for test in to_check.iter().filter(|test| found.contains_key(*test)) {
+            match &found[test] {
+                Alone::LeftFiles(left) => guarded.left_files.push((test.clone(), left.clone())),
+                _ => guarded.failing_alone.push(test.clone()),
+            }
+        }
+        let failing: BTreeSet<String> = found.into_keys().collect();
         guarded.left_out.extend(failing.iter().cloned());
         let rerun = run_again_without(
             results,
@@ -252,6 +300,8 @@ mod tests {
     /// is caught by the first of its covering tests left in that `catches` names, else missed.
     struct Fake {
         fail_alone: BTreeSet<&'static str>,
+        /// Of `fail_alone`, those that pass in a clean copy of the working directory.
+        pass_clean: BTreeSet<&'static str>,
         catches: BTreeSet<&'static str>,
         checked: RefCell<Vec<String>>,
         /// What progress was told, `doing done/total`, and each run again, `doing: mutants`.
@@ -266,6 +316,17 @@ mod tests {
         fn fails_alone(&self, test: &str) -> bool {
             self.checked.borrow_mut().push(test.to_string());
             self.fail_alone.contains(test)
+        }
+
+        fn alone(&self, test: &str) -> Alone {
+            match (self.fails_alone(test), self.pass_clean.contains(test)) {
+                (false, _) => Alone::Passes,
+                (true, false) => Alone::Fails,
+                (true, true) => Alone::LeftFiles(Left {
+                    files: vec!["outbox.txt".to_string()],
+                    failure: "assertion".to_string(),
+                }),
+            }
         }
 
         fn checking(&self, doing: &'static str, done: usize, total: usize) {
@@ -346,6 +407,7 @@ mod tests {
     fn fake(fail_alone: &[&'static str], catches: &[&'static str]) -> Fake {
         Fake {
             fail_alone: fail_alone.iter().copied().collect(),
+            pass_clean: BTreeSet::new(),
             catches: catches.iter().copied().collect(),
             checked: RefCell::new(Vec::new()),
             steps: RefCell::new(Vec::new()),
