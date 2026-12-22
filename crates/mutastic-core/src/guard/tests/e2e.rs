@@ -168,3 +168,24 @@ fn a_test_that_fails_only_for_left_files_is_named_so_and_its_catches_dont_count(
     assert_eq!(results[0].false_catch_by.as_deref(), Some("outbox"));
     assert_eq!(results[2].killed_by.as_deref(), Some("sound"));
 }
+
+/// A mutant reached only by tests left out names them whichever way they failed: on their own, or
+/// only for the files earlier runs left.
+#[test]
+fn a_mutant_reached_only_by_a_left_files_test_says_so() {
+    let mut results = vec![
+        result(0, Status::Killed, &["outbox"], Some("outbox")),
+        result(1, Status::Killed, &["outbox", "broken"], Some("broken")),
+        result(2, Status::Killed, &["outbox", "weak"], Some("outbox")),
+    ];
+    let mut runs = fake(&["outbox", "broken"], &[]);
+    runs.pass_clean.insert("outbox");
+    let guarded = check(&mut results, &runs);
+    covered_only_by_failing(&mut results, &guarded);
+    let reasons: Vec<Option<&str>> = results.iter().map(|r| r.reason.as_deref()).collect();
+    assert_eq!(reasons, [Some(ONLY_FAILING), Some(ONLY_FAILING), None]);
+    assert_eq!(results[0].covered_only_by, ["outbox"]);
+    assert_eq!(results[1].covered_only_by, ["broken", "outbox"]);
+    assert_eq!(results[2].status, Status::Survived);
+    assert!(results[2].covered_only_by.is_empty());
+}

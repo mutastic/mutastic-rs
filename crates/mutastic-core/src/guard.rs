@@ -191,17 +191,17 @@ pub fn check(results: &mut [MutantResult], runs: &impl Runs) -> Guarded {
 }
 
 /// Gives [`ONLY_FAILING`] as the reason of each mutant in `results` that ran again and is now not
-/// covered, when every test that reached it before was one that fails on its own, and names those
-/// tests, sorted, as `covered_only_by`: tests did reach it, but none could catch it (decision 80).
+/// covered, when every test that reached it before was one that fails on its own, or failed so for
+/// the files earlier runs left, and names those tests, sorted, as `covered_only_by`: tests did
+/// reach it, but none could catch it (decision 80).
 /// Run once every test is left out that will be, as a later run again gives a result with
 /// neither.
 pub fn covered_only_by_failing(results: &mut [MutantResult], guarded: &Guarded) {
+    let left_files = guarded.left_files.iter().map(|(test, _)| test);
+    let failing: BTreeSet<&String> = guarded.failing_alone.iter().chain(left_files).collect();
     for (&index, first) in &guarded.first {
         let reached_only_by_failing = !first.covered_by.is_empty()
-            && first
-                .covered_by
-                .iter()
-                .all(|test| guarded.failing_alone.contains(test));
+            && first.covered_by.iter().all(|test| failing.contains(test));
         let result = &mut results[index];
         if result.status == Status::NoCoverage && reached_only_by_failing {
             result.reason = Some(ONLY_FAILING.to_string());
