@@ -3976,8 +3976,19 @@ fn a_test_that_fails_only_for_left_files_doesnt_fail_the_run() {
     // None of its catches count: every mutant it reached was sent again without it.
     let revised = found.iter().filter(|e| e["reason"] == "mutant-revised");
     assert_eq!(revised.clone().count(), rerun.len(), "{jsonl}");
-    for event in revised {
+    for event in revised.clone() {
         assert_ne!(event["caughtBy"], test, "{event}");
+    }
+    // One no other test reaches names it, rather than say no test does (decision 80).
+    let only_left: Vec<_> = revised.filter(|e| e["status"] == "NoCoverage").collect();
+    assert!(!only_left.is_empty(), "{jsonl}");
+    for event in only_left {
+        assert_eq!(
+            event["statusReason"], "covered only by a test that fails without the mutant",
+            "{event}"
+        );
+        assert_eq!(event["coveredOnlyBy"], serde_json::json!([test]), "{event}");
+        assert!(event["rendered"].is_string(), "{event}");
     }
 
     let (code, agent) = mutastic_in(
@@ -3985,6 +3996,7 @@ fn a_test_that_fails_only_for_left_files_doesnt_fail_the_run() {
         &["run", "--format=agent", "--report=none", "--threshold=0"],
     );
     assert_eq!(code, 0, "{agent}");
+    assert!(!agent.contains("no test reaches"), "{agent}");
     assert!(
         agent.contains(&format!(
             "\nleft files: {test} failed on its own after the mutants (with panic) and passed in a clean copy of the working directory, without outbox.txt: what earlier runs left there made it fail; its catches don't count, as it may have failed for them with a mutant in too, and the {} mutants it reached ran again without it\n",
