@@ -294,6 +294,18 @@ among the others but fails on its own`, and says the run can't pass until it doe
 last result, which replaces its `mutant-finished`; one whose catch didn't count names the test as
 `falseCatchBy`.
 
+A run can leave something behind itself. Where your tests keep a file in the directory they run
+in, an embedded database's or one of their own, a mutant can leave it as no test run would: a row
+never finished, a message never taken out. A test that starts from that file then fails, mutant or
+not, though it passes from a clean start. So before the run holds it against you, a test that fails
+on its own runs once more in a clean copy of that directory, without the files the run's tests made
+or changed since the coverage pass began. If it passes there, the run names it `! left files: … without
+outbox.txt …` instead of flaky, and doesn't exit 3 for it; `run-finished` and `mutation.json` list
+it in `leftFiles`, with the files, what it failed with and the mutants run again. Its catches
+still don't count: with those files in place it failed with or without a mutant, so the mutants it
+reached ran again without it. To have them count, let the test start from a clean state: reset the
+file before it runs, not only after.
+
 When every catch holds, nothing changes but the time: one run of each test that caught something.
 
 ## The score

@@ -25,7 +25,8 @@ use crate::failure::{Code, Failure};
 use crate::project::Project;
 use crate::report::Reporting;
 use crate::run::{
-    Flaky, LeftOut, LikelyFlaky, MutantResult, OrderDependent, Reason, Report, Suggestion,
+    Flaky, LeftFiles, LeftOut, LikelyFlaky, MutantResult, OrderDependent, Reason, Report,
+    Suggestion,
 };
 use crate::sites::Crate;
 use crate::status::Status;
@@ -494,6 +495,7 @@ impl Shares {
             likely_flaky: self.likely_flaky(),
             watched: Vec::new(),
             order_dependent: self.order_dependent(),
+            left_files: self.left_files(),
             // A share's `mutant-revised` has replaced its `mutant-finished`: the whole run's
             // events give each mutant's last result once.
             revised: BTreeMap::new(),
@@ -569,6 +571,35 @@ impl Shares {
                 for mutant in strings(&found["mutants"]) {
                     if !entry.mutants.contains(&mutant) {
                         entry.mutants.push(mutant);
+                    }
+                }
+            }
+        }
+        by_test.into_values().collect()
+    }
+
+    /// The tests any share named as failing only for left files, once each (decision 79): the
+    /// files and failure the first share to name it gave, and every share's mutants run again
+    /// without it.
+    fn left_files(&self) -> Vec<LeftFiles> {
+        let mut by_test: BTreeMap<String, LeftFiles> = BTreeMap::new();
+        for read in &self.shares {
+            let named = read
+                .finished
+                .as_ref()
+                .and_then(|finished| finished["leftFiles"].as_array().cloned())
+                .unwrap_or_default();
+            for found in named {
+                let test = found["test"].as_str().unwrap_or_default().to_string();
+                let entry = by_test.entry(test.clone()).or_insert_with(|| LeftFiles {
+                    test,
+                    files: strings(&found["files"]),
+                    failure: found["failure"].as_str().unwrap_or_default().to_string(),
+                    rerun: Vec::new(),
+                });
+                for mutant in strings(&found["rerun"]) {
+                    if !entry.rerun.contains(&mutant) {
+                        entry.rerun.push(mutant);
                     }
                 }
             }

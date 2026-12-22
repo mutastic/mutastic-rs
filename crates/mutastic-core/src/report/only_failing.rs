@@ -374,6 +374,7 @@ mod tests {
             ],
             watched: Vec::new(),
             order_dependent: Vec::new(),
+            left_files: Vec::new(),
             share: None,
             operators: Vec::new(),
             comparison: None,
