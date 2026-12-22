@@ -248,13 +248,16 @@ fn varying_fields(found: &Crate, path: &str, code: &SyntaxNode) -> BTreeSet<Stri
 /// command that runs it alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Red {
+    /// The test, as the run shows it.
     pub display: String,
+    /// Whether it ran out of time.
     pub timed_out: bool,
     /// How its test process ended, when the test didn't fail in it but stopped it: `exited with
     /// status 2`, for code it ran that called `process::exit`, or `was stopped by SIGABRT`.
     pub stopped: Option<String>,
     /// The panic's message, on one line: `assertion `left == right` failed: left: 3, right: 4`.
     pub panic: Option<String>,
+    /// The command that runs it alone.
     pub rerun: String,
     /// A property test that drew its cases from the seed mutastic sets: its command sets it too.
     pub seeded: bool,

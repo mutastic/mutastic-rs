@@ -58,6 +58,7 @@ pub fn notes(version: &str) -> String {
 pub struct Block<'a> {
     /// Where it starts and ends in the text, its last line's line ending included.
     pub at: std::ops::Range<usize>,
+    /// Its text: the file's text at `at`.
     pub text: &'a str,
     /// `1.4.0`: the version that wrote it.
     pub version: &'a str,

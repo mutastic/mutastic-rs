@@ -17,14 +17,18 @@ use crate::status::Status;
 pub struct MutantResult {
     /// Index into `Crate::mutants`.
     pub mutant: usize,
+    /// Its fate.
     pub status: Status,
     /// Why it was skipped, `unviable: …`.
     pub reason: Option<String>,
+    /// The tests that reach it.
     pub covered_by: Vec<String>,
+    /// The test that caught it, when one did.
     pub killed_by: Option<String>,
     /// The name the code of the test that caught it gives it to be shown by, as the code gives
     /// it, unescaped ([`crate::parts::Test::display_name`]): the events' `caughtByDisplayName`.
     pub killed_by_display_name: Option<String>,
+    /// How the test that caught it failed, such as `panic`, `exit: 1` or `crash: signal 15`.
     pub killed_with: Option<String>,
     /// The input the property test that caught it says it failed on, `xs = [0, 0]`, when one
     /// did and its framework prints it.
@@ -45,9 +49,11 @@ pub struct MutantResult {
     /// the mutant ran again without it, and this result is what the other covering tests made of it
     /// (decision 27). `false_catch_by` instead when the test failed on its own.
     pub flaky_catch_by: Option<String>,
+    /// How many tests ran against it.
     pub tests_run: usize,
     /// A timed-out mutant's time limit: what its tests were stopped at.
     pub limit: Option<Duration>,
+    /// How long it took to run.
     pub took: Duration,
     /// The whole numbers its function was called with, by parameter.
     pub inputs: BTreeMap<String, Vec<i128>>,
@@ -75,20 +81,29 @@ impl MutantResult {
 /// times and verdict.
 #[derive(Debug)]
 pub struct Report<X: Extension = ()> {
+    /// The project the run tested.
     pub project: Project<X>,
+    /// What the run found: the files, functions and mutants.
     pub found: Crate<X>,
+    /// Each mutant's result.
     pub results: Vec<MutantResult>,
+    /// How many tests there are.
     pub tests: usize,
+    /// How many test runs the mutants took, all told: the coverage pass's aren't counted.
     pub test_runs: usize,
     /// How many times the crate was compiled with mutants in.
     pub rounds: usize,
+    /// The workers the mutants ran on.
     pub workers: usize,
+    /// The score the run must reach to pass, as a percentage.
     pub threshold: f64,
     /// Reading, building and listing the tests, the build included.
     pub setup: Duration,
     /// The build alone, of `setup`; zero when it wasn't timed here.
     pub build: Duration,
+    /// The coverage pass.
     pub coverage: Duration,
+    /// Running the mutants.
     pub mutants: Duration,
     /// Checking each catch on the code as it is, after the mutants, when there was a miss.
     pub checking: Option<Duration>,
@@ -97,6 +112,7 @@ pub struct Report<X: Extension = ()> {
     /// Whether `run-started` and each `mutant-finished` went out live, with the run's progress,
     /// rather than with the rest.
     pub streamed: bool,
+    /// The whole run.
     pub took: Duration,
     /// How long the machine slept during the run, which `took` leaves out, when it's worth saying
     /// (see [`crate::slept`]); else zero.
@@ -173,7 +189,9 @@ pub struct Report<X: Extension = ()> {
 /// `exclude-tests:`, or none for one `--exclude-tests` adds for one run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftOut {
+    /// The test's name, as given.
     pub test: String,
+    /// Why it's left out: none for one `--exclude-tests` adds.
     pub reason: Option<String>,
     /// Whether it names one of the run's tests, run or ignored: false for one that left nothing
     /// out, which the run says (decision 28). True until the tests are listed.
@@ -215,6 +233,7 @@ impl LeftOut {
 }
 
 impl<X: Extension> Report<X> {
+    /// How many mutants have `status` as their fate.
     pub fn count(&self, status: Status) -> usize {
         self.results.iter().filter(|r| r.status == status).count()
     }
@@ -270,15 +289,20 @@ impl<X: Extension> Report<X> {
 /// (`--kill-matrix`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Catches {
+    /// `--confirm-catches`: each catch is run once more to confirm it.
     pub confirm: bool,
+    /// `--kill-matrix`: every covering test runs, not only up to the first catch.
     pub every: bool,
 }
 
 /// The change a run was scoped to: what it's since, and the crate's lines and files it touched.
 #[derive(Clone, Debug)]
 pub struct Scope {
+    /// What the change is measured from, as `--since` names it.
     pub since: String,
+    /// The crate's lines the change touched.
     pub lines: usize,
+    /// The crate's files the change touched.
     pub files: usize,
 }
 
@@ -286,7 +310,9 @@ pub struct Scope {
 /// its name as `--exclude-tests` takes it, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExcludedTest {
+    /// The test's name, as `--exclude-tests` takes it.
     pub test: String,
+    /// Why it's left out.
     pub reason: String,
 }
 
@@ -294,8 +320,11 @@ pub struct ExcludedTest {
 /// literal, and what it gives with the mutant in: a literal, `panics` or `doesn't return`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Suggestion {
+    /// The numbers the call is made with, the receiver's first.
     pub values: Vec<i128>,
+    /// What the call gives today, as a literal.
     pub today: String,
+    /// What it gives with the mutant in: a literal, `panics` or `doesn't return`.
     pub mutated: String,
     /// The covering test the receiver is made as, `tests::small_orders`, when the call makes it
     /// the same way: its reader knows that one, and a field it keeps has the tests' value.
@@ -352,6 +381,7 @@ impl Reason {
 /// flaky: its other catches count.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OrderDependent {
+    /// The test, as the run shows it.
     pub test: String,
     /// The tests listed before it where it first failed that way; when it was listed first, the
     /// others there.
@@ -364,6 +394,7 @@ pub struct OrderDependent {
 /// A test the run named likely flaky, and what came of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LikelyFlaky {
+    /// The test, as the run shows it.
     pub test: String,
     /// What named it, each with the ids of the mutants whose results it changed that way.
     pub by_reason: BTreeMap<Reason, BTreeSet<String>>,
@@ -390,9 +421,13 @@ impl LikelyFlaky {
 /// one run are of the same count, mutastic and code.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tag {
+    /// Which share this is, from 1.
     pub number: usize,
+    /// How many shares the run is split into.
     pub of: usize,
+    /// The version of mutastic that ran it.
     pub version: String,
+    /// What it ran on, as `run-started` says it: the same in every share of one run.
     pub code: String,
 }
 

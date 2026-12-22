@@ -13,29 +13,49 @@ pub use tastic_cli::failure::{applicability, help_among};
 /// docs test holds the two to each other; [`Code::XCODE`]'s are the Swift edition's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Code {
+    /// The directory named isn't there.
     NoDirectory,
+    /// No project in the directory or any directory above it.
     NoProject,
+    /// A workspace's root, or a directory in a workspace but in none of its packages.
     WorkspaceRoot,
+    /// There's no `cargo` to run.
     NoCargo,
+    /// A command mutastic doesn't have, or `gate` without open, check or close.
     UnknownCommand,
+    /// An option mutastic doesn't have.
     UnknownOption,
+    /// A value an option doesn't take, or none where it needs one.
     OptionValue,
+    /// An option mutastic has, on a command that doesn't take it.
     OptionNotTaken,
+    /// A word the command doesn't take, after its directory.
     ExtraWords,
+    /// A command that needs a mutant's id given something else, or `ignore` without its reason.
     NeedsId,
+    /// An id that's a mutant's shape, but no mutant of the package.
     UnknownId,
     /// `--at` asked for lines with no mutant on them.
     NoMutantAt,
     /// `--at` named a file that isn't one of the package's sources.
     OutsideSources,
+    /// A `mutastic.yaml`, a rules file, or `.mutastic/ignores.yaml` that mutastic can't read.
     Config,
+    /// A `MUTASTIC_` variable set to a value it doesn't take.
     Environment,
+    /// `--fail-on-new` with no `.mutastic/baseline.yaml` to tell new misses from.
     NoBaseline,
+    /// Git couldn't say what changed: no git, no repository or commit, or an unknown commit.
     Git,
+    /// Shares `--from-shards` can't put together as one run.
     Shards,
+    /// A directory where either edition could run: say which with `--edition`.
     BothEditions,
+    /// The package doesn't build before any mutant is in it.
     BuildFailed,
+    /// The package builds, but mutastic's copy of it, with the mutants in, doesn't.
     CopyBuildFailed,
+    /// A test fails with no mutant in, every time it runs.
     RedBaseline,
     /// A test ended its test process with no mutant in: an exit its code called, or a crash.
     TestsStopped,
@@ -45,9 +65,11 @@ pub enum Code {
     NoTests,
     /// The tests ran and passed, and reached none of the code with mutants.
     NothingCovered,
+    /// The Java edition can't run.
     JavaEdition,
     /// A Swift project, which the Swift edition reads once it's released.
     SwiftEdition,
+    /// A proc-macro crate, which mutastic can't mutate yet.
     ProcMacro,
     /// A file mutastic reads or writes couldn't be: a full disk, a directory that isn't writable, a
     /// file where it keeps a directory.
@@ -203,7 +225,9 @@ impl Code {
 /// Why mutastic couldn't run: the kind of failure, and what a person reads after `mutastic: `.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
+    /// The kind of failure.
     pub code: Code,
+    /// What a person reads after `mutastic: `.
     pub message: String,
     /// A word of the command line, and the close name to write in its place: the line, so
     /// corrected, follows the message, once the line is known.
@@ -216,7 +240,9 @@ pub struct Failure {
 /// What needs git to say where a change starts: `--since`, or the gate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NeedsGit {
+    /// `--since` asked.
     Since,
+    /// The gate, which starts a task from a git commit.
     Gate,
 }
 

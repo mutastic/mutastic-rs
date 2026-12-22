@@ -44,6 +44,8 @@ mutastic-core = { path = "crates/mutastic-core", version = "=1.5.4" }
 # input mode and signals rather than take a dependency for a handful of calls; it takes these lints
 # as its own, with unsafe code allowed in its `ffi` modules alone, and a test keeps it so.
 unsafe_code = "forbid"
+# Every public item of a published crate has a doc comment (the contract's D6).
+missing_docs = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

@@ -13,7 +13,9 @@ const MOST: usize = 10_000_000;
 pub struct At {
     /// The file as typed: absolute, or from where mutastic runs, or from the workspace.
     pub path: String,
+    /// The first line asked for, 1-based.
     pub from: usize,
+    /// The last line asked for, 1-based and inclusive: `from` again for a single line.
     pub to: usize,
 }
 
@@ -40,6 +42,7 @@ pub struct Lines {
     pub file: PathBuf,
     /// The file from the workspace with `/` between its parts, as a card shows it.
     pub shown: String,
+    /// The lines as typed.
     pub at: At,
 }
 

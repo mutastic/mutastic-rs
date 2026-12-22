@@ -142,15 +142,20 @@ fn file_url(dir: &Path) -> String {
 /// A target of the package: its name, whether it's the library, and its crate root.
 #[derive(Clone, Debug)]
 pub struct Target {
+    /// The target's name.
     pub name: String,
+    /// Whether it's a library target.
     pub lib: bool,
+    /// Its crate root's file, from the workspace's root when it's in it.
     pub root: PathBuf,
 }
 
 /// What `cargo metadata` says of the workspace that holds a directory: its root, its target
 /// directory, and its packages.
 pub struct Metadata {
+    /// The workspace's root directory.
     pub workspace: PathBuf,
+    /// Its target directory.
     pub target: PathBuf,
     packages: Vec<Value>,
 }
@@ -255,6 +260,8 @@ impl mutastic_core::parts::ProjectReader<Rust> for Rust {
     }
 }
 
+/// Reads the package in `dir` with `cargo metadata`: the one that holds it, or the workspace's
+/// only one.
 pub fn read(dir: &str) -> Result<Project, Failure> {
     if !Path::new(dir).is_dir() {
         return Err(Code::NoDirectory.with(format!("there's no directory {dir}")));
@@ -335,6 +342,7 @@ pub fn read(dir: &str) -> Result<Project, Failure> {
     })
 }
 
+/// The cargo to run: the one `CARGO` names, else `cargo` on the PATH.
 pub fn cargo() -> String {
     std::env::var("CARGO").unwrap_or_else(|_| "cargo".into())
 }
@@ -480,6 +488,7 @@ fn remove_stale(
     Ok(())
 }
 
+/// Writes `text` to `path`, making its directories, unless the file already holds it.
 pub fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
     if std::fs::read_to_string(path).ok().as_deref() != Some(text) {
         if let Some(parent) = path.parent() {

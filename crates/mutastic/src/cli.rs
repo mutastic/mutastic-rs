@@ -17,6 +17,8 @@ use crate::rust_edition::Rust;
 use crate::sites::UnsafeMode;
 use crate::{gate_count, java, sites, swift, untrusted, workspace, wrapper};
 
+/// Runs mutastic on `args`, the program's name first, and gives its exit code: as the rustc
+/// wrapper when a build runs it as one, else the command typed.
 pub fn main(args: Vec<OsString>) -> ExitCode {
     if wrapper::active(&args) {
         return wrapper::run(&args);

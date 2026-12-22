@@ -37,7 +37,9 @@ pub const EVENTS: &str = "events.jsonl";
 /// so a mutant is in exactly one share and the shares' results together are the whole run's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shard {
+    /// Which share this is, from 1.
     pub number: usize,
+    /// How many shares the run is split into.
     pub of: usize,
 }
 
@@ -607,7 +609,9 @@ impl Shares {
 pub struct Whole<X: Extension> {
     /// The ignores whose line has changed since.
     pub stale_ignores: Vec<String>,
+    /// The score, in percent, the run must reach to pass.
     pub threshold: f64,
+    /// The ids of the operators that made the mutants.
     pub operators: Vec<&'static str>,
     /// The tests the run was told to leave out.
     pub left_out: Vec<LeftOut>,

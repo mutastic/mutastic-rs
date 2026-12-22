@@ -31,6 +31,7 @@ pub struct Advice {
     pub caret: String,
     /// The gap: "no test checks `discount()` at `total == 100`".
     pub headline: String,
+    /// Notes for the card, such as the inputs its tests passed.
     pub notes: Vec<String>,
     /// The fix: "test `discount()` with `total = 100` and assert the result".
     pub help: String,

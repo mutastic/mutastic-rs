@@ -23,6 +23,7 @@ pub struct Line {
 }
 
 impl Line {
+    /// The line of `command`, the words before the directory, with `options`.
     pub fn new(command: &str, options: &[String]) -> Line {
         Line {
             command: command.to_string(),

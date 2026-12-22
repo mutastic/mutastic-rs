@@ -38,6 +38,7 @@ pub struct Tally<F: Fn(&'static str, usize, usize)> {
 }
 
 impl<F: Fn(&'static str, usize, usize)> Tally<F> {
+    /// Starts counting `doing` of `total`, telling `report` `0/total` at once.
     pub fn start(doing: &'static str, total: usize, report: F) -> Self {
         report(doing, 0, total);
         Tally {

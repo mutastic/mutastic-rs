@@ -22,6 +22,7 @@ use crate::sites::{Crate, Form, Function, Mutant};
 /// Where things ended up in a rewritten file, for blaming compile errors.
 #[derive(Debug, Default)]
 pub struct Emitted {
+    /// The rewritten file's text.
     pub text: String,
     /// Each guard's whole text, with the mutants it holds.
     pub guards: Vec<(Range<usize>, Vec<usize>)>,

@@ -30,7 +30,9 @@ pub const FILE: &str = "test-times.tsv";
 /// What measured the times: a run's coverage pass, or one `--estimate` ran on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    /// A run's coverage pass.
     Run,
+    /// The coverage pass `mutants --estimate` ran on its own.
     CoveragePass,
 }
 
@@ -52,6 +54,7 @@ impl Kind {
 /// The times a coverage pass measured, and what they were measured on.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TestTimes {
+    /// What measured them.
     pub kind: Kind,
     /// When, `2026-11-22T14:03:00Z`.
     pub at: String,
@@ -69,9 +72,11 @@ pub struct TestTimes {
 /// What an estimate is made against: the code as it is, the project's own operators, and the
 /// mutants listed, as a run would find them.
 pub struct Now<'a> {
+    /// The hash of the crate's source files now ([`code`]).
     pub code: &'a str,
     /// The project's operators, sorted and comma-joined: `mutastic.yaml`'s, or the defaults.
     pub configured: &'a str,
+    /// The mutants a run would find now.
     pub mutants: &'a [Mutant],
 }
 

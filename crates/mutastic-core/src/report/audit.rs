@@ -13,11 +13,17 @@ use crate::status::Status;
 /// How many functions the summary names, and gives a rule for.
 const SHOWN: usize = 3;
 
+/// What an audit of the arid rules found: how the arid mutants fared when run anyway.
 pub struct AridAudit {
+    /// How many arid mutants ran.
     pub ran: usize,
+    /// How many of them a test caught, timed out included.
     pub caught: usize,
+    /// How many of the catches were by an assertion.
     pub by_assertion: usize,
+    /// How many were missed.
     pub missed: usize,
+    /// How many no test covers.
     pub not_covered: usize,
     /// The functions of the catches by an assertion, `Money::add()`, in the order found.
     pub caught_in: Vec<String>,

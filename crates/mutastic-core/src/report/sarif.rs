@@ -19,11 +19,14 @@ use super::Reporting;
 use super::{Status, View};
 use crate::run::{MutantResult, Report};
 
+/// The SARIF 2.1.0 schema the document names.
 pub const SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";
 
 /// The key the mutant's id goes under in `partialFingerprints`.
 pub const FINGERPRINT: &str = "mutasticId/v1";
 
+/// The run as a SARIF document: a rule per operator that made a result, a result per missed or
+/// not-covered mutant.
 pub fn document<E: Reporting>(report: &Report<E>) -> Value {
     let view = View::of(report, false);
     let flagged: Vec<&MutantResult> = report

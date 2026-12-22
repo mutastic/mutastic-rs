@@ -48,11 +48,15 @@ pub type Progress<'a, E> = Step<'a, E>;
 /// ([`Running::Own`]).
 #[derive(Clone, Debug)]
 pub struct Options<O> {
+    /// The ids of the mutants to run, as `--only` or `verify` names them; every mutant when empty.
     pub only: Vec<String>,
     /// `--at`: only these of the mutants the run finds run, those on its lines.
     pub among: Option<BTreeSet<String>>,
+    /// The ids of the operators that make the mutants.
     pub operators: Vec<&'static str>,
+    /// The score, in percent, the run must reach to pass.
     pub threshold: f64,
+    /// How many mutants run at once.
     pub workers: usize,
     /// `--since`: only the mutants on these lines run.
     pub since: Option<ChangedLines>,
@@ -371,6 +375,7 @@ pub struct Reach {
     pub plain: Option<Duration>,
     /// Whether it made so many calls that recording them cost it time: the switch's line `b`.
     pub busy: bool,
+    /// The mutant sites it ran, by id.
     pub hits: BTreeSet<u32>,
     /// Function ordinal → parameter → values.
     pub seen: BTreeMap<u32, BTreeMap<String, BTreeSet<i128>>>,
@@ -1300,6 +1305,7 @@ struct FileState {
 }
 
 impl Files {
+    /// Each source file's mutants in `order`, none of them done yet.
     pub fn new<X: crate::edition::Extension>(found: &Crate<X>, order: &[usize]) -> Files {
         let mut state: BTreeMap<PathBuf, FileState> = BTreeMap::new();
         for &index in order {

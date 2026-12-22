@@ -48,48 +48,93 @@ mod unsigned;
 /// The operators, by the ids the Java edition uses; the boundary's and the conditions' are the
 /// core's, as a card leads with one and a suggested test reads an edge from them.
 pub use mutastic_core::sites::{BOUNDARY, COMPARISON, OTHER_COMPARISON, REMOVE_CONDITIONAL};
+/// `&&` becomes `||`, and `||` becomes `&&`.
 pub const LOGICAL_CONNECTOR: &str = "mutastic/logical-connector";
+/// `+` becomes `-`, `*` becomes `/`, and the other way round.
 pub const MATH: &str = "mutastic/math";
+/// Each of `+ - * / %` becomes each of the others that math and arithmetic replacement don't make.
 pub const OTHER_ARITHMETIC: &str = "mutastic/other-arithmetic";
+/// A returned value becomes another value of its type.
 pub const RETURN_VALUE: &str = "mutastic/return-value";
+/// A call statement that returns nothing is removed.
 pub const REMOVE_VOID_CALL: &str = "mutastic/remove-void-call";
+/// A call whose result is thrown away is removed.
 pub const REMOVE_DISCARDED_CALL: &str = "mutastic/remove-discarded-call";
+/// An assignment's value is worked out and thrown away: `x = v;` becomes `let _ = v;`.
 pub const REMOVE_ASSIGNMENT: &str = "mutastic/remove-assignment";
+/// A write to a field, through a reference or to an element becomes `let _ = value;`.
 pub const REMOVE_FIELD_WRITE: &str = "mutastic/remove-field-write";
+/// A `str` method becomes its counterpart: `starts_with` and `ends_with` swap.
 pub const SWAP_STRING: &str = "library/swap-string";
+/// `min` and `max` swap, and so do `floor` and `ceil`.
 pub const SWAP_MATH: &str = "library/swap-math";
+/// `it.any(p)` becomes `it.all(p)`, and the other way round.
 pub const SWAP_MATCH: &str = "stream/swap-match";
+/// A stage, `.filter(p)` say, is left out of an iterator chain.
 pub const REMOVE_STAGE: &str = "stream/remove-stage";
+/// `-x` becomes `x`.
 pub const REMOVE_NEGATION: &str = "mutastic/remove-negation";
+/// In a struct literal that ends in `..base`, a field set before it is left out.
 pub const REMOVE_STRUCT_FIELD: &str = "mutastic/remove-struct-field";
+/// A parameter of type `Option<T>` is set to `None` as the function starts.
 pub const NULL_PARAMETER: &str = "mutastic/null-parameter";
+/// `is_some()` and `is_none()` swap, and so do `is_ok()` and `is_err()`.
 pub const SWAP_PRESENT: &str = "optional/swap-present";
+/// `Some(x)` becomes `None`, where it isn't the function's return value.
 pub const OPTIONAL_EMPTY: &str = "optional/empty";
+/// The default is always used, never the value: `o.unwrap_or(d)` becomes `d`.
 pub const ALWAYS_DEFAULT: &str = "optional/always-default";
+/// The default is never used, only the value: `o.unwrap_or(d)` becomes `o.unwrap()`.
 pub const NO_DEFAULT: &str = "optional/no-default";
+/// A checked operation becomes one that can't fail: `a.checked_add(b)` becomes
+/// `Some(a.wrapping_add(b))`.
 pub const UNCHECKED_ARITHMETIC: &str = "library/unchecked-arithmetic";
+/// `&`, `|` and `^` become each other, and `<<` and `>>` swap.
 pub const BITWISE: &str = "mutastic/bitwise";
+/// A string becomes `""`, and `""` becomes `"mutastic"`.
 pub const STRING_CONSTANT: &str = "mutastic/string-constant";
+/// A whole number becomes the numbers next to it, and `0` and `1`.
 pub const CONSTANT_VALUE: &str = "mutastic/constant-value";
+/// `a + b` becomes `a * b`, and `+=` becomes `*=`.
 pub const ARITHMETIC_REPLACEMENT: &str = "mutastic/arithmetic-replacement";
+/// A calculation becomes one of its values: `price + fee` becomes `price`, and `fee`.
 pub const KEEP_OPERAND: &str = "mutastic/keep-operand";
+/// A call that gives back the kind of value it's given is left out: `s.trim()` becomes `s`.
 pub const OMIT_CALL: &str = "mutastic/omit-call";
+/// A call's last two arguments swap, where their parameters have one type.
 pub const SWAP_ARGUMENTS: &str = "mutastic/swap-arguments";
+/// A search from one end becomes the search from the other: `find` and `rfind` swap.
 pub const SWAP_INDEX_OF: &str = "library/swap-index-of";
+/// A comparison of two values turns round: `a.cmp(&b)` becomes `b.cmp(&a)`.
 pub const REVERSE_ORDERING: &str = "library/reverse-ordering";
+/// One end of a collection becomes the other: `first` and `last` swap.
 pub const SWAP_ENDS: &str = "library/swap-ends";
+/// `a.div_euclid(b)` becomes `a / b`, and `a.rem_euclid(b)` becomes `a % b`.
 pub const PLAIN_DIVISION: &str = "library/plain-division";
+/// A `true` or `false` passed, bound, assigned or given to a field becomes the other.
 pub const BOOLEAN_CONSTANT: &str = "mutastic/boolean-constant";
+/// A `match` arm stops matching, so its values go on to the next arm that matches.
 pub const REMOVE_SWITCH_ARM: &str = "mutastic/remove-switch-arm";
+/// `f()?` becomes `f().unwrap()`.
 pub const UNWRAP_TRY: &str = "mutastic/unwrap-try";
+/// A function's whole body becomes a value return value would give, or `{}` when it returns
+/// nothing.
 pub const REPLACE_BODY: &str = "mutastic/replace-body";
+/// The pattern given to `Regex::new` becomes ones that differ and still compile.
 pub const REGEX_CONSTANT: &str = "mutastic/regex-constant";
+/// The last value of an array or a `vec!` built for a call is left out.
 pub const DROP_VARARG: &str = "mutastic/drop-vararg";
+/// `.inspect(f)` or `.map(f)` is left out of an iterator chain.
 pub const REMOVE_OTHER_STAGE: &str = "stream/remove-other-stage";
+/// `o.filter(p)` becomes `o`, on a value that isn't plainly an iterator.
 pub const REMOVE_FILTER: &str = "optional/remove-filter";
+/// A parameter is set to its type's `Default::default()` as the function starts.
 pub const DEFAULT_PARAMETER: &str = "mutastic/default-parameter";
+/// `break` becomes `continue`, and `continue` becomes `break`.
 pub const SWAP_BREAK: &str = "mutastic/swap-break";
+/// A `rust_decimal` rounding or scaling step is left out: `x.round_dp(2)`.
 pub const REMOVE_STEP: &str = "bigdecimal/remove-step";
+/// A `return Err(e);`, a `panic!(..);` or a `bail!(..);` is removed.
 pub const REMOVE_THROW: &str = "mutastic/remove-throw";
 /// Not an operator of its own: in a set, it turns on `mutastic/return-value`'s extended forms,
 /// `Default::default()` for a type that visibly has one, and an `Err` the function returns
@@ -237,6 +282,7 @@ pub enum UnsafeMode {
 }
 
 impl UnsafeMode {
+    /// The mode `--unsafe` names: `skip`, `enclosing` or `all`.
     pub fn parse(name: &str) -> Option<UnsafeMode> {
         match name {
             "skip" => Some(UnsafeMode::Skip),
@@ -246,6 +292,7 @@ impl UnsafeMode {
         }
     }
 
+    /// As `--unsafe` takes it: `skip`.
     pub fn name(self) -> &'static str {
         match self {
             UnsafeMode::Skip => "skip",
@@ -291,6 +338,7 @@ pub fn find(workspace: &Path, crate_name: &str, roots: &[PathBuf], operators: &[
 /// targets, with unsafe code treated as `unsafe_mode` says, and code under a `cfg` the build
 /// doesn't compile counted, not mutated.
 pub struct Sites {
+    /// How much of the code in and around `unsafe` gets mutants.
     pub unsafe_mode: UnsafeMode,
 }
 
@@ -960,6 +1008,7 @@ fn inputs(function: &ast::Fn, body: &ast::BlockExpr) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The text of `node`, with each run of whitespace and comments made one space, trimmed.
 pub fn plain(node: &SyntaxNode) -> String {
     let mut out = String::new();
     for token in node

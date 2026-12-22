@@ -49,6 +49,7 @@ pub struct Building<'a> {
 pub struct Round {
     /// The build's step, in the build tool's word.
     pub phase: &'static str,
+    /// How long the round took.
     pub took: Duration,
     /// Mutants this round withdrew as unviable.
     pub withdrawn: usize,
@@ -62,6 +63,7 @@ pub struct Round {
 pub struct Built<A, X = ()> {
     /// What the tests run from, in the order [`TestRunner::list`] numbers them.
     pub artifacts: Vec<A>,
+    /// The build's rounds, in the order they ran.
     pub rounds: Vec<Round>,
     /// Each mutant that didn't compile, by its index in `Crate::mutants`, with the compiler's
     /// reason: withdrawn as `unviable:`.
@@ -120,7 +122,9 @@ pub enum Switches<'a> {
 /// How a test process went.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
+    /// Whether the tests passed.
     pub passed: bool,
+    /// Whether the process ran past its time limit.
     pub timed_out: bool,
     /// Every test that failed, by the name the test library runs it by, in the order they
     /// finished.
@@ -128,9 +132,11 @@ pub struct Outcome {
     /// How the first failed: `assertion`, a `panic`, or `crash` for a process that died another
     /// way.
     pub failure: Option<String>,
+    /// How long the process took.
     pub took: Duration,
     /// What the tests printed.
     pub stdout: String,
+    /// What they printed to stderr.
     pub stderr: String,
     /// The signal that ended the process, when one did.
     pub signal: Option<i32>,

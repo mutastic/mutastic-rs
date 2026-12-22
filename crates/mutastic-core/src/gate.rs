@@ -73,7 +73,9 @@ const RED: &str = "red:";
 pub struct State {
     /// The agent's session that opened it, when a hook did.
     pub session: String,
+    /// The commit the task started from.
     pub base: String,
+    /// The ids of the mutants `.mutastic/ignores.yaml` ignored when it opened.
     pub ignored: BTreeSet<String>,
     /// The baseline's mutants when it opened, kept since git may not see `.mutastic/`: `None` in a
     /// file an older gate wrote, which has only the start commit's.
@@ -81,7 +83,9 @@ pub struct State {
     /// The tests mutastic.yaml's `exclude-tests:` left out when it opened: one added since is the
     /// task's, and a test taken away. `None` in a file an older gate wrote.
     pub excluded: Option<BTreeSet<String>>,
+    /// How many tests the package had when it opened.
     pub shape: Shape,
+    /// How often the gate has sent the agent back since it last passed.
     pub blocks: usize,
     /// The working tree when the gate last sent the agent back: empty when it hasn't since it last
     /// passed.
@@ -103,6 +107,7 @@ pub struct State {
 }
 
 impl State {
+    /// The open gate's state, from `gate.properties` in `work`: `None` when no gate is open there.
     pub fn read(work: &Path) -> Option<State> {
         let text = std::fs::read_to_string(work.join(FILE)).ok()?;
         let mut state = State::default();
@@ -136,6 +141,7 @@ impl State {
         Some(state)
     }
 
+    /// Writes the state to `gate.properties` in `work`, replacing what was there.
     pub fn write(&self, work: &Path) -> Result<(), String> {
         let mut lines = vec![
             "# mutastic gate: where this task started".to_string(),
@@ -184,6 +190,7 @@ impl State {
         std::fs::write(work.join(FILE), lines.join("\n") + "\n").map_err(|error| error.to_string())
     }
 
+    /// Closes the gate, removing its file from `work`: whether one was open there.
     pub fn close(work: &Path) -> bool {
         std::fs::remove_file(work.join(FILE)).is_ok()
     }
@@ -225,7 +232,9 @@ fn ids(value: &str) -> BTreeSet<String> {
 /// How many tests the package has, and how many of them are ignored.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Shape {
+    /// How many tests run: those not ignored.
     pub tests: usize,
+    /// How many tests are ignored, and don't run.
     pub disabled: usize,
     /// Counted from the test binaries' lists, every case and matrix cell a test; or, where the
     /// package didn't build when the task started, from the source's test attributes.
@@ -465,7 +474,9 @@ pub fn untouched(dir: &Path, base: &str) -> bool {
 /// person.
 #[derive(Clone, Debug)]
 pub struct Verdict {
+    /// Whether the task is done.
     pub passes: bool,
+    /// What to say.
     pub text: String,
     /// The tests that failed at this check, to remember.
     pub red: BTreeMap<String, String>,
@@ -474,6 +485,7 @@ pub struct Verdict {
 }
 
 impl Verdict {
+    /// The task is done: say `text`.
     pub fn pass(text: String) -> Verdict {
         Verdict {
             passes: true,
@@ -483,6 +495,7 @@ impl Verdict {
         }
     }
 
+    /// The task isn't done: send the agent back with `text`.
     pub fn block(text: String) -> Verdict {
         Verdict {
             passes: false,

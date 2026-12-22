@@ -55,6 +55,7 @@ impl History {
 /// A test watched since an earlier run named it, as this run left it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Watched {
+    /// The test, by name.
     pub test: String,
     /// Full runs in a row, this one included when it's one, in which it caught mutants and every
     /// catch held.

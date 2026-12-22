@@ -81,7 +81,9 @@ pub trait Parsing: Declaring + Configuring + Reporting {
 /// The directory a command runs in, and what to say when it isn't the one typed.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Located {
+    /// The directory the command runs in.
     pub dir: String,
+    /// What to say when it isn't the one typed: `None` when it is.
     pub note: Option<String>,
 }
 
@@ -89,31 +91,45 @@ pub struct Located {
 /// read. `O` is what the edition's own options set ([`Parsing::Own`]).
 #[derive(Clone)]
 pub struct Parsed<O> {
+    /// The words that aren't options, in the order typed: ids, `gate`'s action and the directory.
     pub positional: Vec<String>,
+    /// `--only`: the ids of the mutants to run, split at commas.
     pub only: Vec<String>,
     /// `--at`: the lines of source files whose mutants run, or are listed, as typed.
     pub at: Vec<At>,
+    /// `--format`: how the report is printed, `None` when it isn't given.
     pub format: Option<Format>,
+    /// The score a run must reach, as a percentage: `--threshold`'s, else 80.
     pub threshold: f64,
     /// `--threshold`'s value when it was given, which a `--fail-on-new` run holds too (decision
     /// 72).
     pub given_threshold: Option<u32>,
+    /// The operators the run uses, by name.
     pub operators: Vec<&'static str>,
+    /// `--workers`: how many mutants run side by side, [`default_workers`] unless given.
     pub workers: usize,
+    /// `--progress`: how the run's progress shows, `None` for `auto`.
     pub progress: Option<Shown>,
     /// `--vocabulary`: the words for a mutant's fate, `MUTASTIC_VOCABULARY`'s unless given.
     pub vocabulary: Option<Vocabulary>,
     /// `--color` and `--hyperlinks`: `None` is `auto`, `Some(true)` `always`, `Some(false)` `never`.
     pub color: Option<bool>,
+    /// `--hyperlinks`: whether file links are written, `None` for `auto`.
     pub hyperlinks: Option<bool>,
     /// The report files to write, from `--report`: `None` for the defaults.
     pub reports: Option<Vec<(Kind, Option<String>)>>,
     /// `ignore`'s: why, what sort of decision (`--as`), and what to do with it.
     pub reason: Option<String>,
+    /// `--as`: what sort of decision the ignore is, empty when it isn't given.
     pub kind: String,
+    /// `--propose`: the ignore is recorded as a proposal, for a person to accept.
     pub propose: bool,
+    /// `--accept`: the mutant's proposed ignore is accepted.
     pub accept: bool,
+    /// `--remove`: the mutant's ignore is taken back, or its proposal withdrawn.
     pub remove: bool,
+    /// `--prune`: `ignore` removes the ignores that no longer hold; `baseline` drops its mutants
+    /// the tests catch now.
     pub prune: bool,
     /// `--since`: the commit the change is measured from, `""` for the default branch.
     pub since: Option<String>,
@@ -128,12 +144,16 @@ pub struct Parsed<O> {
     /// `mutastic.yaml`'s `gate:` `operators:`, as written, each with where: the gate's set unless
     /// `--operators` chose.
     pub gate_configured: Vec<String>,
+    /// Where each of `gate_configured` is written, `mutastic.yaml line 4`.
     pub gate_configured_from: Vec<String>,
     /// `mutastic.yaml`'s rules, once read.
     pub rules: Vec<Rule>,
     /// `gate`'s: `--help` for a subcommand, `--hook=claude`, and `--tries`.
     pub help: bool,
+    /// `--hook`: `claude` when the gate runs as the agent's hook, else empty.
     pub hook: String,
+    /// `--tries`: how many times a hooked gate sends the agent back before it's over to a person; 3
+    /// unless given.
     pub tries: usize,
     /// `--no-suggestions`: no test is looked for, so none of the project's code runs outside its
     /// tests.

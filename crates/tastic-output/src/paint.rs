@@ -14,13 +14,16 @@ pub const SLOW: &str = "1;33";
 pub const BLUE: &str = "1;34";
 /// A name to copy, an id say.
 pub const CYAN: &str = "36";
+/// What stands out, in bold.
 pub const BOLD: &str = "1";
 /// What's said by the way.
 pub const DIM: &str = "2";
 
 /// Label backgrounds.
 pub const RED_LABEL: &str = "41";
+/// A green label's background.
 pub const GREEN_LABEL: &str = "42";
+/// A cyan label's background.
 pub const CYAN_LABEL: &str = "46";
 
 /// Nerd Font half-circles, for rounded label ends.
@@ -41,9 +44,12 @@ pub fn paint(color: bool, code: &str, text: &str) -> String {
 /// or no block at all, only the label's words in its colour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Labels {
+    /// A block with square ends.
     #[default]
     Square,
+    /// A block with rounded ends, which need a Nerd Font.
     Rounded,
+    /// No block: only the label's words, in its colour.
     Off,
 }
 
@@ -51,6 +57,7 @@ impl Labels {
     /// The choices a setting for them takes.
     pub const CHOICES: &[&str] = &["square", "rounded", "off"];
 
+    /// The labels a choice names: `square`, `rounded` or `off`; none for another word.
     pub fn parse(name: &str) -> Option<Labels> {
         match name {
             "square" => Some(Labels::Square),

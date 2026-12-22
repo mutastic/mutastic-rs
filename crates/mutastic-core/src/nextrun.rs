@@ -74,6 +74,7 @@ impl NextRun {
         })
     }
 
+    /// Keeps it in `folder`, replacing what the last `next` left there.
     pub fn write(&self, folder: &Path) -> Result<(), String> {
         let mut text = format!("key\t{}\n", self.key);
         for id in &self.uncaught {

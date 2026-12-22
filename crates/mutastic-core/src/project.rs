@@ -11,6 +11,7 @@ use crate::edition::Extension;
 pub struct Project<X: Extension = ()> {
     /// The directory mutastic was pointed at, as given, for the commands it prints.
     pub given: String,
+    /// The workspace's directory: the package's and its roots are relative to it.
     pub workspace: PathBuf,
     /// Where the build's output goes: mutastic's own folder is in it.
     pub target: PathBuf,
@@ -32,10 +33,12 @@ impl<X: Extension> Project<X> {
         self.target.join("mutastic")
     }
 
+    /// Where the workspace is copied for the mutants to be built in.
     pub fn copy_dir(&self) -> PathBuf {
         self.mutastic_dir().join("copy")
     }
 
+    /// Where the copy's build output goes.
     pub fn build_dir(&self) -> PathBuf {
         self.mutastic_dir().join("target")
     }

@@ -13,6 +13,8 @@ use crate::report;
 use crate::run::Report;
 use crate::test_times::TestTimes;
 
+/// `mutants`: lists each mutant a run would find, or those on the `--at` lines, then any estimates
+/// of a run's time and the count; without `--at`, the code it didn't mutate too.
 pub fn mutants<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     let dir = parsed.positional.first().map_or(".", String::as_str);
     let project = E::default().read(dir)?;

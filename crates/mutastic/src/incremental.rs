@@ -14,7 +14,9 @@ use crate::workspace::Project;
 /// `CARGO_INCREMENTAL` for the mutants' build, and the wrapper that turned it off, if one did.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Incremental {
+    /// `MUTASTIC_INCREMENTAL`'s value when it's set; else `1`, or `0` when a wrapper refuses it.
     pub value: String,
+    /// The wrapper that turned it off, if one did.
     pub refused_by: Option<Refusing>,
 }
 

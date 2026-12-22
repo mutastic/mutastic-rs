@@ -21,6 +21,7 @@ use crate::status::Status;
 /// One mutant's result, as the next run compares with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
+    /// What became of it.
     pub status: Status,
     /// The test that caught it; none for a timeout, or a mutant not caught.
     pub caught_by: Option<String>,
@@ -40,6 +41,7 @@ pub struct RunRecord {
     pub code: String,
     /// The hash of the mutastic that ran: a new mutastic can change results too.
     pub tool: String,
+    /// The run's score; none when it had no mutants to score.
     pub score: Option<f64>,
     /// Each mutant's result, by id.
     pub results: BTreeMap<String, Entry>,
@@ -64,8 +66,11 @@ pub struct Comparison {
 /// A mutant caught in one run and not the other.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Flip {
+    /// The mutant's id.
     pub id: String,
+    /// What became of it in the last run.
     pub before: Status,
+    /// What became of it in this run.
     pub after: Status,
     /// The test that caught it, in whichever run it was caught; none for a timeout.
     pub caught_by: Option<String>,

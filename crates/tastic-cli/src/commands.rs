@@ -28,9 +28,13 @@ pub trait Declaring {
     const WITHOUT_ID: &'static [&'static str] = &[];
     /// Options whose own error says what an empty value needs, so the parser's doesn't.
     const SAY_WHAT_THEY_NEED: &'static [&'static str] = &[];
+    /// Its commands, in the order its help lists them.
     const COMMANDS: &'static [Command];
+    /// Its options, each naming the commands that take it.
     const OPTIONS: &'static [CliOption];
+    /// The environment variables it reads.
     const ENVIRONMENT: &'static [Entry];
+    /// The statuses it exits with.
     const EXIT_CODES: &'static [Entry];
     /// Each other way to run a command line, as `commands.json`'s examples name it, and what it
     /// puts before the line: the Rust edition's `cargo`, `cargo mutastic …`.
@@ -56,6 +60,7 @@ pub trait Declaring {
     }
 }
 
+/// A command a tool takes, as its help and its reference pages show it.
 pub struct Command {
     /// As it's typed after the tool's name: `run`, `gate open`.
     pub name: &'static str,
@@ -63,14 +68,19 @@ pub struct Command {
     pub page: &'static str,
     /// The words it takes, as an error about them shows them.
     pub synopsis: &'static str,
+    /// What it does, in a line: the help's first sentence about it.
     pub summary: &'static str,
+    /// More on what it does, after the summary.
     pub detail: &'static str,
+    /// How it exits, as its help says after `Exits`: `0 when the score reaches the threshold, …`.
     pub exits: &'static str,
     /// Whether it takes an id first, such as a mutant's.
     pub takes_id: bool,
+    /// Command lines that use it, for its help and reference page.
     pub examples: &'static [&'static str],
 }
 
+/// How an option takes a value.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     /// `--propose`: nothing after it.
@@ -94,16 +104,19 @@ impl Kind {
     }
 }
 
+/// An option a tool takes, as its parser reads it and its help shows it.
 pub struct CliOption {
     /// Without its dashes: `threshold`.
     pub name: &'static str,
     /// What its value stands for, `N`; empty for a flag.
     pub value: &'static str,
+    /// How it takes a value.
     pub kind: Kind,
     /// The heading it's listed under, as the Java edition groups its options.
     pub group: &'static str,
     /// Every value it takes, when it takes only a few.
     pub choices: &'static [&'static str],
+    /// What it does, as its help says it.
     pub help: &'static str,
     /// The commands that take it.
     pub commands: &'static [&'static str],
@@ -144,8 +157,11 @@ impl CliOption {
 
 /// A variable of the environment a tool reads, or a status it exits with.
 pub struct Entry {
+    /// The variable's name, or the status: `0`.
     pub name: &'static str,
+    /// What it means, as the help lists it.
     pub meaning: &'static str,
+    /// More on it, for the reference pages: empty when there's nothing more.
     pub detail: &'static str,
 }
 
