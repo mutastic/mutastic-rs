@@ -96,7 +96,10 @@ pub enum Alone {
 /// left out, and what it failed with in the working directory.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Left {
+    /// The files the clean copy left out, by path from the directory, with `/`, in order.
     pub files: Vec<String>,
+    /// What it failed with in the working directory, as `caughtWith` says it; empty when the run
+    /// didn't say.
     pub failure: String,
 }
 

@@ -368,6 +368,7 @@ pub struct OrderDependent {
 /// files with a mutant in too: each mutant it reached ran again without it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftFiles {
+    /// The test, as the run shows it: `outbox::a_sent_message_is_not_left_unsent`.
     pub test: String,
     /// The files the run's tests made, changed or deleted in the working directory, which the
     /// clean copy left out: by path from it, with `/`, sorted, at most [`LeftFiles::MOST_FILES`].
