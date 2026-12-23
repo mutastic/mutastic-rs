@@ -134,7 +134,21 @@
     # A release's file, from a URL, or from a folder laid out as releases are.
     function Get-MutasticFile([string] $releases, [string] $path, [string] $to) {
         if ($releases -match '^https?://') {
-            Invoke-WebRequest -UseBasicParsing -Uri "$releases/$path" -OutFile $to
+            # Tries again, three times, when the server answers that it's busy or down (a 429 or a
+            # 5xx) or doesn't answer: GitHub does for a moment now and then.
+            for ($try = 1; ; $try++) {
+                try {
+                    Invoke-WebRequest -UseBasicParsing -Uri "$releases/$path" -OutFile $to
+                    return
+                } catch {
+                    $response = $null
+                    if ($_.Exception.PSObject.Properties['Response']) { $response = $_.Exception.Response }
+                    $status = if ($response) { [int]$response.StatusCode } else { 0 }
+                    $passing = $status -eq 0 -or $status -in 408, 429 -or $status -ge 500
+                    if ($try -gt 3 -or -not $passing) { throw }
+                    Start-Sleep -Seconds ([Math]::Pow(2, $try - 1))
+                }
+            }
         } else {
             Copy-Item -LiteralPath (Join-Path $releases ($path -replace '/', '\')) -Destination $to
         }
