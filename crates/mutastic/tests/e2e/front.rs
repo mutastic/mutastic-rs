@@ -414,6 +414,19 @@ fn the_java_edition_is_fetched_once_checked_and_kept() {
 }
 
 #[test]
+fn an_edition_whose_server_is_down_for_a_moment_is_fetched() {
+    let root = scratch("fetch-down");
+    let shop = root.join("shop");
+    write(&shop.join("pom.xml"), "<project/>");
+    let mut releases = Releases::new(&root, 25);
+    releases.publish("9.9.9", None);
+    releases.url = format!("{}/releases", down_at_first(root.clone()));
+    let (output, given) = releases.run(&shop, &["run"], "9.9.9");
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert_eq!(given.unwrap(), ["run"]);
+}
+
+#[test]
 fn a_download_that_fails_its_checksum_or_a_jdk_too_old_keeps_nothing() {
     let root = scratch("refused");
     let shop = root.join("shop");
@@ -597,6 +610,54 @@ fn the_installer_checks_the_native_command_and_links_it() {
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     let ran = Command::new(bin.join("mutastic")).output().unwrap();
     assert_eq!(text(&ran.stdout), "native 1.4.0\n");
+}
+
+/// A server for `root`'s files that answers the first request for each with a 504, as GitHub's
+/// downloads are now and then. Its address, `http://127.0.0.1:<port>`.
+fn down_at_first(root: PathBuf) -> String {
+    use std::io::{BufRead as _, Write as _};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let mut asked = std::collections::BTreeSet::new();
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut reader = std::io::BufReader::new(&stream);
+            let mut request = String::new();
+            reader.read_line(&mut request).unwrap();
+            while reader.read_line(&mut String::new()).unwrap() > 2 {}
+            let path = request.split(' ').nth(1).unwrap().to_owned();
+            let file = std::fs::read(root.join(path.trim_start_matches('/')));
+            let (status, body) = match file {
+                Err(_) => ("404 Not Found", Vec::new()),
+                Ok(_) if asked.insert(path) => ("504 Gateway Timeout", Vec::new()),
+                Ok(body) => ("200 OK", body),
+            };
+            let head = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            stream.write_all(head.as_bytes()).unwrap();
+            stream.write_all(&body).unwrap();
+        }
+    });
+    address
+}
+
+#[test]
+fn the_installer_asks_a_server_that_is_down_for_a_moment_again() {
+    let root = scratch("install-down");
+    let mut command = installer(&root, None, "9.9.9");
+    let releases = format!("{}/releases", down_at_first(root.clone()));
+    let output = command
+        .env("MUTASTIC_NATIVE_RELEASES", releases)
+        .env("HOME", &root)
+        .env("MUTASTIC_HOME", root.join("home"))
+        .env("MUTASTIC_BIN_DIR", root.join("bin"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert!(root.join("bin/mutastic").is_file());
 }
 
 /// A container sets no `SHELL`, and `env -i` no `HOME` either: the installer installs with only a

@@ -744,7 +744,8 @@ fn jdk() -> Result<PathBuf, String> {
 /// The latest release's version, from where the releases' `latest` page redirects to.
 pub fn latest(releases: &str, shelf: &Shelf) -> Result<String, String> {
     let output = Command::new("curl")
-        .args(["-fsSLI", "-o", NULL_DEVICE, "-w", "%{url_effective}"])
+        .args(["-fsSLI", "--retry", "3"])
+        .args(["-o", NULL_DEVICE, "-w", "%{url_effective}"])
         .arg(format!("{releases}/latest"))
         .output()
         .map_err(|_| needs("curl", shelf))?;
@@ -768,10 +769,11 @@ fn needs(tool: &str, shelf: &Shelf) -> String {
     )
 }
 
-/// Fetches `url` to `to` with `curl`: whether it did, or an error when curl can't be run.
+/// Fetches `url` to `to` with `curl`: whether it did, or an error when curl can't be run. A server
+/// busy or down for a moment (a 429 or a 5xx) is asked again, three times.
 pub fn download(url: &str, to: &Path, shelf: &Shelf) -> Result<bool, String> {
     Command::new("curl")
-        .args(["-fsSL", "-o"])
+        .args(["-fsSL", "--retry", "3", "-o"])
         .arg(to)
         .arg(url)
         .status()

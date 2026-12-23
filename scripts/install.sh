@@ -93,7 +93,7 @@ archive_system() {
 
 # The newest release's version, from where GitHub's "latest release" page redirects to.
 latest() {
-  url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$RELEASES/latest") ||
+  url=$(curl -fsSLI --retry 3 -o /dev/null -w '%{url_effective}' "$RELEASES/latest") ||
     fail "couldn't reach $RELEASES to find the latest release"
   version=${url##*/v}
   case "$version" in
@@ -102,11 +102,14 @@ latest() {
   esac
 }
 
+# Every download asks curl to try again, three times, when the server answers that it's busy or down
+# (a 429 or a 5xx) or takes too long: GitHub does for a moment now and then.
+
 # Checks the download against the release's SHA256SUMS: every release has one. sh has no local
 # variables, so these are named apart from main's.
 verify() {
   file=$1 listed=$2 sums=$3
-  curl -fsSL -o "$sums" "$RELEASES/download/v$VERSION/SHA256SUMS" ||
+  curl -fsSL --retry 3 -o "$sums" "$RELEASES/download/v$VERSION/SHA256SUMS" ||
     fail "couldn't download the release's SHA256SUMS: not installed"
   expected=$(grep " \*\{0,1\}$listed\$" "$sums" | cut -d ' ' -f 1)
   [ -n "$expected" ] || fail "SHA256SUMS doesn't list $listed: not installed"
@@ -166,7 +169,7 @@ main() {
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   say "downloading $VERSION for $TARGET"
-  curl -fsSL -o "$work/$archive" "$RELEASES/download/v$VERSION/$archive" ||
+  curl -fsSL --retry 3 -o "$work/$archive" "$RELEASES/download/v$VERSION/$archive" ||
     fail "couldn't download $VERSION for $TARGET: is it a release? ($RELEASES)"
   verify "$work/$archive" "$archive" "$work/SHA256SUMS"
 
