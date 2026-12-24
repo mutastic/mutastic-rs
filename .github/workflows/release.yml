@@ -54,6 +54,7 @@ jobs:
           sparse-checkout: |
             Cargo.toml
             CHANGELOG.md
+            release-notes
             scripts/changelog.sh
             scripts/java-paired.sh
           sparse-checkout-cone-mode: false
@@ -385,6 +386,7 @@ jobs:
           sparse-checkout: |
             .github/release-summary.sh
             CHANGELOG.md
+            release-notes
             scripts/changelog.sh
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
