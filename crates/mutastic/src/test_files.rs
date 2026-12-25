@@ -109,7 +109,10 @@ impl<'a> Places<'a> {
             let mut base = dir.clone();
             base.extend(&inline);
             let next = match written {
-                Some(path) => base.join(path),
+                Some(path) => {
+                    let beside = file.parent().unwrap_or(Path::new(""));
+                    crate::sites::path_leads_to(path, beside, &base, !inline.is_empty())?
+                }
                 None => {
                     let flat = base.join(format!("{module}.rs"));
                     let nested = base.join(module).join("mod.rs");
@@ -120,8 +123,10 @@ impl<'a> Places<'a> {
                     }
                 }
             };
+            // The modules of a file a `#[path]` names are beside it, as a `mod.rs`'s are.
+            let beside = written.is_some() || next.file_name().is_some_and(|name| name == "mod.rs");
             indexed = self.indexed(&next)?;
-            dir = if next.file_name().is_some_and(|name| name == "mod.rs") {
+            dir = if beside {
                 next.parent().map(Path::to_path_buf).unwrap_or_default()
             } else {
                 next.with_extension("")
