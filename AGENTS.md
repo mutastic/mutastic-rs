@@ -30,7 +30,7 @@ just run          # builds mutastic, then runs it on fixtures/pricing; a command
                   # arguments go after it: just run explain mb2f8ae57
 ```
 
-`just ci` is what CI runs: the checks, on Linux and macOS; a build on the oldest toolchain
+`just ci` is what CI runs: the checks, on Linux, and nightly on macOS; a build on the oldest toolchain
 `rust-version` names (`just msrv`); and the dependencies checked with cargo-deny (`just audit`,
 `deny.toml`). Each CI job calls the recipes, so a job runs here as it runs there.
 

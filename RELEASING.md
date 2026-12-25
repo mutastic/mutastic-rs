@@ -68,8 +68,11 @@ repository keeps the same script.
    (`just merge`).
 4. For `X.Y.0`: in the Java repository, `just release-prepare X.Y.0 <this release commit>` moves
    its docs' pin here, and the Java `X.Y.0` is published with its CLI (its `RELEASING.md`).
-5. **Brian's:** `just release X.Y.Z`, which tags `main`'s release commit and pushes the tag.
-6. **Brian's:** read the draft release and the run's summary, then approve the `publish` job
+5. The full run, on the merged release commit: pull requests run on no Mac, so run every system by
+   hand, `gh workflow run ci.yml --ref main`. The release workflow stops at once unless it passed on
+   the commit that was tagged (`scripts/full-run.sh`).
+6. **Brian's:** `just release X.Y.Z`, which tags `main`'s release commit and pushes the tag.
+7. **Brian's:** read the draft release and the run's summary, then approve the `publish` job
    (*Review deployments*): it publishes the draft once it has checked the paired Java release.
 
 `release-verify.yml` then checks the release by itself; `just release-verify X.Y.Z` runs it again.
