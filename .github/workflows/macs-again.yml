@@ -1,0 +1,32 @@
+# Runs the full run's Mac jobs again when GitHub had no Mac to give them (scripts/macs-again.sh).
+# Pull requests run on no Mac, so the nightly is what tests one, and on a busy night GitHub cancels
+# its Mac jobs after about 15 minutes in the queue. This waits ten minutes and runs those jobs
+# again, up to twelve times, a night's worth. A job that failed is left for a person to read.
+name: Macs again
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  again:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch') &&
+      github.event.workflow_run.run_attempt < 12
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sleep 600
+      - run: sh scripts/macs-again.sh "$RUN"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
