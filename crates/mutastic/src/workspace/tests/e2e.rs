@@ -202,3 +202,44 @@ fn a_swift_package_s_build_is_left_out_of_the_copy() {
     assert!(!swift_build, "the Swift package's build is left out");
     assert!(other_build, "a .build beside no Package.swift is copied");
 }
+
+/// A source that's a link is a file of the copy's, and so is each in a linked directory: a
+/// mutant written there stays there. A link that leads nowhere, or round to itself, is left out.
+#[cfg(unix)]
+#[test]
+fn what_links_lead_to_is_copied_as_files() {
+    use std::os::unix::fs::symlink;
+    let root = std::env::temp_dir().join(format!("mutastic-linked-{}", std::process::id()));
+    std::fs::remove_dir_all(&root).ok();
+    let at = |path: &str| root.join(path);
+    for dir in ["app/src/one", "app/src/two", "beside/deep"] {
+        std::fs::create_dir_all(at(dir)).unwrap();
+    }
+    std::fs::write(at("app/Cargo.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::write(at("app/src/lib.rs"), "mod fee;\nmod deep;\n").unwrap();
+    std::fs::write(at("beside/fee.rs"), "theirs").unwrap();
+    std::fs::write(at("beside/deep/mod.rs"), "theirs").unwrap();
+    for (leads_to, link) in [
+        (at("beside/fee.rs"), "app/src/fee.rs"),
+        (at("beside/deep"), "app/src/deep"),
+        (at("nowhere"), "app/src/gone.rs"),
+        (at("app"), "app/src/round"),
+        (at("app/src/two"), "app/src/one/two"),
+        (at("app/src/one"), "app/src/two/one"),
+    ] {
+        symlink(leads_to, at(link)).unwrap();
+    }
+    let project = read_alone(&at("app"), &root);
+    let mut overrides = Overrides::new();
+    overrides.insert(PathBuf::from("src/fee.rs"), "mutated".to_owned());
+    sync(&project, &overrides).unwrap();
+    let copy = project.copy_dir();
+    let read = |path: PathBuf| std::fs::read_to_string(path).unwrap();
+    assert_eq!(read(copy.join("src/fee.rs")), "mutated");
+    assert_eq!(read(copy.join("src/deep/mod.rs")), "theirs");
+    assert_eq!(read(at("beside/fee.rs")), "theirs");
+    assert!(!copy.join("src/fee.rs").is_symlink() && !copy.join("src/deep").is_symlink());
+    assert!(!copy.join("src/gone.rs").exists() && !copy.join("src/round").exists());
+    assert!(copy.join("src/one/two").is_dir() && !copy.join("src/one/two/one").exists());
+    std::fs::remove_dir_all(&root).ok();
+}

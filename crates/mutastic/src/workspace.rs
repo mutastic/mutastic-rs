@@ -453,7 +453,11 @@ fn copy_tree(
         if name == ".git" || source == project.target || top_target || saved_cases || swift_build {
             continue;
         }
-        let kind = entry.file_type()?;
+        // A link's own kind says nothing of what it leads to, which is what's copied, so the copy
+        // holds no link that writing a mutant would follow. One that leads nowhere has nothing.
+        let Some(kind) = kind_of(&entry, &project.target)? else {
+            continue;
+        };
         if kind.is_dir() {
             copy_tree(from, to, &path, project, overrides, kept)?;
         } else if kind.is_file() {
@@ -473,6 +477,27 @@ fn copy_tree(
         }
     }
     Ok(())
+}
+
+/// What's at `entry`, or what it leads to when it's a link: none for a link that leads nowhere, to
+/// a directory it's inside, by links too, which would be copied without end, or into `target`,
+/// where the copy is.
+fn kind_of(entry: &std::fs::DirEntry, target: &Path) -> std::io::Result<Option<std::fs::FileType>> {
+    let kind = entry.file_type()?;
+    if !kind.is_symlink() {
+        return Ok(Some(kind));
+    }
+    let path = entry.path();
+    let (Ok(leads_to), Ok(there)) = (std::fs::canonicalize(&path), std::fs::metadata(&path)) else {
+        return Ok(None);
+    };
+    let holds_it = path
+        .ancestors()
+        .skip(1)
+        .filter_map(|above| std::fs::canonicalize(above).ok())
+        .any(|above| above.starts_with(&leads_to));
+    let built = std::fs::canonicalize(target).is_ok_and(|target| leads_to.starts_with(target));
+    Ok((!holds_it && !built).then(|| there.file_type()))
 }
 
 fn remove_stale(
