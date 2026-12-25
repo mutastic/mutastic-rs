@@ -253,14 +253,14 @@ impl<X: Extension> Report<X> {
     pub fn score(&self) -> Option<f64> {
         let scored = self.results.len() - self.unscored();
         let detected = self.count(Status::Killed) + self.count(Status::Timeout);
-        (scored > 0).then(|| 100.0 * detected as f64 / scored as f64)
+        (scored > 0).then_some(100.0 * detected as f64 / scored as f64)
     }
 
     /// The score of the code the tests reach.
     pub fn covered_score(&self) -> Option<f64> {
         let scored = self.results.len() - self.unscored() - self.count(Status::NoCoverage);
         let detected = self.count(Status::Killed) + self.count(Status::Timeout);
-        (scored > 0).then(|| 100.0 * detected as f64 / scored as f64)
+        (scored > 0).then_some(100.0 * detected as f64 / scored as f64)
     }
 
     /// The tests that caught mutants and fail on their own with no mutant in.
