@@ -25,7 +25,7 @@ pub fn mutants<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     } else {
         Vec::new()
     };
-    let found = E::default().find(&project, &parsed.operators, &E::run_own(&parsed.own));
+    let found = E::default().find(&project, &parsed.operators, &E::run_own(&parsed.own))?;
     let mut listed: Vec<&crate::sites::Mutant> = if parsed.at.is_empty() {
         found.mutants.iter().collect()
     } else {

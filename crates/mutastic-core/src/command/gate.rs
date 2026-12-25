@@ -24,7 +24,7 @@ use crate::status::Status;
 /// gate counts and looks tests up by, as a run names them.
 pub fn listed<E: Commanding>(project: &Project<E>) -> Result<crate::gate::Names, Failure> {
     let edition = E::default();
-    let found = edition.find_all(project);
+    let found = edition.find_all(project)?;
     let none = std::collections::BTreeSet::new();
     let built = edition.build(project, &found, &none, &none, &|_| {})?;
     edition.names(
@@ -498,7 +498,7 @@ fn gate_verdict<E: Commanding>(
         )));
     }
     let changed = E::changed_since(here, &state.base)?;
-    let found = E::default().find_all(project);
+    let found = E::default().find_all(project)?;
     let ours = found.files.iter().any(|file| {
         std::fs::canonicalize(project.workspace.join(&file.path))
             .is_ok_and(|path| changed.lines.contains_key(&path))

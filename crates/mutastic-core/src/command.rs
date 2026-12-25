@@ -827,7 +827,7 @@ pub fn next<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     let project = E::default().read(dir)?;
     progress.package(&project.package);
     let folder = project.mutastic_dir();
-    let found = E::default().find(&project, &parsed.operators, &E::run_own(&parsed.own));
+    let found = E::default().find(&project, &parsed.operators, &E::run_own(&parsed.own))?;
     let key = crate::nextrun::key(
         &E::code_under_test(&found),
         &parsed.operators,
@@ -1152,7 +1152,7 @@ pub fn ignore<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
         argued(&reason, &parsed.kind)?;
     }
     let project = E::default().read(&dir)?;
-    let found = E::default().find_all(&project);
+    let found = E::default().find_all(&project)?;
     let Some(index) = found.mutants.iter().position(|m| m.id == id) else {
         return Err(crate::engine::not_a_mutant(
             &id,
@@ -1359,7 +1359,7 @@ pub fn from_here(dir: &std::path::Path, file: &str) -> String {
 pub fn prune<E: Commanding>(dir: &str) -> Result<ExitCode, Failure> {
     let here = std::path::Path::new(dir);
     let project = E::default().read(dir)?;
-    let found = E::default().find_all(&project);
+    let found = E::default().find_all(&project)?;
     let entries = ignores::read(here)?;
     let holds = |entry: &ignores::Entry| {
         found
