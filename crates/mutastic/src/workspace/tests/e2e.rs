@@ -62,6 +62,42 @@ fn an_excluded_package_stands_alone_in_the_copy() {
     );
 }
 
+/// A package that depends on one beside its workspace, `../shared`, finds it from the copy, which
+/// is in another directory.
+#[test]
+fn a_package_beside_the_workspace_is_found_from_the_copy() {
+    let root = std::env::temp_dir().join(format!("mutastic-outside-{}", std::process::id()));
+    std::fs::remove_dir_all(&root).ok();
+    let package = |name: &str, more: &str| {
+        let dir = root.join(name);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        let manifest = format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n{more}"
+        );
+        std::fs::write(dir.join("Cargo.toml"), manifest).unwrap();
+        std::fs::write(dir.join("src/lib.rs"), "").unwrap();
+    };
+    package("shared", "");
+    package(
+        "app",
+        "[workspace]\n[dependencies]\nshared = { path = \"../shared\" }\n",
+    );
+    let project = read_alone(&root.join("app"), &root.join("app"));
+    sync(&project, &Overrides::new()).unwrap();
+    let metadata = Command::new(cargo())
+        .args(["metadata", "--offline", "--format-version", "1"])
+        .current_dir(project.copy_dir())
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&root).ok();
+    assert!(
+        metadata.status.success()
+            && String::from_utf8_lossy(&metadata.stdout).contains("\"shared\""),
+        "{}",
+        String::from_utf8_lossy(&metadata.stderr)
+    );
+}
+
 /// The package's `CARGO_PKG_*` come from its manifest, as cargo sets them for its tests.
 #[test]
 fn a_package_s_cargo_variables_are_read_with_it() {
