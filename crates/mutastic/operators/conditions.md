@@ -291,12 +291,13 @@ with an unsigned suffix (`let n = 5u32;`), a whole-number count of a `Duration` 
 An inferred or generic type, or a type of the project's own with one of those names, and the
 mutants run.
 
-`cfg!(debug_assertions)` is always true under mutastic, which builds with debug assertions on, as
-the test profile does, whatever the project's own profiles say. So the mutant that forces it true
-is skipped as equivalent, alone, under `!` or as one side of `&&`, and the one that forces it false
-runs: that's the build without them, which the tests can tell apart. Only `cfg!(debug_assertions)`
-itself is taken: `cfg!(all(debug_assertions, unix))`, or a name it was stored in, and the mutants
-run.
+`cfg!(…)` has one value in the whole run: every mutant is in one build, for one target with one set
+of features, and with debug assertions on, as the test profile has them, whatever the project's own
+profiles say. So the mutant that forces `cfg!(target_os = "linux")`, `cfg!(feature = "simd")` or
+`cfg!(debug_assertions)` to the value it already has is skipped as equivalent, alone, under `!` or
+as one side of `&&`, and the one that forces it the other way runs. Where the build doesn't say, as
+for `cfg!(test)`, or for a name the condition was stored in, both run. Which one is skipped goes by
+the build, so a run on Linux and one on a Mac can differ by it.
 
 **Edition notes:** the Java edition has this operator too, `mutastic/remove-conditional`, for every
 condition the bytecode jumps on, `&&` and `||`'s sides among them.

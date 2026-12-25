@@ -165,6 +165,10 @@ impl Cfg {
 
     fn name_holds(&self, name: &str, value: Option<&str>) -> Truth {
         let known = |yes: bool| if yes { Truth::Yes } else { Truth::No };
+        // A form that isn't a name, `version("1.80")` say, isn't among what rustc prints.
+        if !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            return Truth::Unknown;
+        }
         match name {
             "feature" => match (&self.features, value) {
                 (Some(features), Some(value)) => known(features.contains(value)),
@@ -498,6 +502,8 @@ mod tests {
             ("any(test, loom)", Truth::Unknown),
             ("all(test, loom)", Truth::No),
             ("all(unix, not(loom))", Truth::Yes),
+            ("version(\"1.80\")", Truth::Unknown),
+            ("target(os = \"linux\")", Truth::Unknown),
         ] {
             assert_eq!(cfg.holds(predicate), truth, "{predicate}");
         }
