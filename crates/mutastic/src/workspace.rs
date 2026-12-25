@@ -462,13 +462,20 @@ fn copy_tree(
             copy_tree(from, to, &path, project, overrides, kept)?;
         } else if kind.is_file() {
             kept.insert(path.clone());
+            let is_rust = path.extension().is_some_and(|extension| extension == "rs");
             let bytes = match overrides.get(&path) {
-                Some(text) => text.as_bytes().to_vec(),
+                Some(text) => outside::sources_named_whole(text, from, relative).into_bytes(),
                 None if name == "Cargo.toml" => {
                     outside::named_whole(&std::fs::read_to_string(&source)?, from, relative)
                         .into_bytes()
                 }
-                None => std::fs::read(&source)?,
+                None => match String::from_utf8(std::fs::read(&source)?) {
+                    Ok(text) if is_rust => {
+                        outside::sources_named_whole(&text, from, relative).into_bytes()
+                    }
+                    Ok(text) => text.into_bytes(),
+                    Err(not_text) => not_text.into_bytes(),
+                },
             };
             let destination = to.join(&path);
             if std::fs::read(&destination).ok().as_deref() != Some(&bytes[..]) {

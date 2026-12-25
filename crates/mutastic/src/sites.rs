@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use ra_ap_syntax::ast::{
     self, ArithOp, BinaryOp, CmpOp, HasAttrs, HasName, HasVisibility, LogicOp, Ordering,
@@ -554,14 +554,12 @@ pub fn find_with(
         };
         let parse = SourceFile::parse(&text, Edition::CURRENT);
         let tree = parse.tree();
-        for (child, child_module, declared_off) in
-            child_modules(workspace, &file, &module, is_root, &tree, cfg, &mut macros)
-        {
+        for child in child_modules(workspace, &file, &module, is_root, &tree, cfg, &mut macros) {
             queue.push((
-                child,
-                child_module,
-                false,
-                off.clone().or(declared_off),
+                child.file,
+                child.module,
+                child.by_path,
+                off.clone().or(child.off),
                 macros.clone(),
             ));
         }
@@ -629,8 +627,9 @@ pub fn find_with(
     found
 }
 
-/// A file still to read: its path, module path, whether it's a crate root, the `cfg` that leaves
-/// it out of this build, and the macros its module can call.
+/// A file still to read: its path, module path, whether its modules are looked for beside it, as a
+/// crate root's and a `#[path]` module's are, the `cfg` that leaves it out of this build, and the
+/// macros its module can call.
 type Queued = (PathBuf, String, bool, Option<String>, Macros);
 
 /// The `macro_rules!` macros a module can call, by name, each with what its rules expand to.
@@ -649,7 +648,8 @@ fn child_modules(
     tree: &SourceFile,
     cfg: &Cfg,
     macros: &mut Macros,
-) -> Vec<(PathBuf, String, Option<String>)> {
+) -> Vec<Child> {
+    let beside = file.parent().unwrap_or(Path::new(""));
     let dir = match file.parent() {
         Some(parent) if is_root || file.file_name().is_some_and(|name| name == "mod.rs") => {
             parent.to_path_buf()
@@ -659,6 +659,7 @@ fn child_modules(
     };
     let at = ModuleAt {
         workspace,
+        beside,
         dir: &dir,
         module,
         cfg,
@@ -672,7 +673,7 @@ fn child_modules(
             .attrs()
             .any(|attr| crate::sites::plain(attr.syntax()) == "#[macro_use]");
         if macro_use {
-            if let Ok(text) = std::fs::read_to_string(workspace.join(&child.0)) {
+            if let Ok(text) = std::fs::read_to_string(workspace.join(&child.file)) {
                 macros.extend(macro_rules(
                     &SourceFile::parse(&text, Edition::CURRENT).tree(),
                 ));
@@ -695,18 +696,56 @@ fn child_modules(
     children
 }
 
-/// Where the `mod` declarations of one file lead: its directory for child modules, its module
-/// path, and the `cfg`s of this build.
+/// A `mod name;` followed: the file it names, its module path, whether a `#[path]` named the file,
+/// and the `cfg` that leaves it out of this build.
+struct Child {
+    file: PathBuf,
+    module: String,
+    by_path: bool,
+    off: Option<String>,
+}
+
+/// Where a `#[path = "written"]` leads, from the workspace's root: from `beside`, the directory of
+/// the file it's in, or, for a module inside inline ones, from `base`, their own directory. None
+/// when it leaves the workspace, whose files are the only ones mutastic changes.
+pub(crate) fn path_leads_to(
+    written: &str,
+    beside: &Path,
+    base: &Path,
+    inline: bool,
+) -> Option<PathBuf> {
+    let mut tidy = PathBuf::new();
+    for part in (if inline { base } else { beside })
+        .join(written)
+        .components()
+    {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !tidy.pop() {
+                    return None;
+                }
+            }
+            Component::Normal(name) => tidy.push(name),
+            Component::Prefix(_) | Component::RootDir => return None,
+        }
+    }
+    Some(tidy)
+}
+
+/// Where the `mod` declarations of one file lead: its own directory, its directory for child
+/// modules, its module path, and the `cfg`s of this build.
 struct ModuleAt<'a> {
     workspace: &'a Path,
+    beside: &'a Path,
     dir: &'a Path,
     module: &'a str,
     cfg: &'a Cfg,
 }
 
 impl ModuleAt<'_> {
-    /// The file `declared` names, its module path and the `cfg` that leaves it out, when it's a
-    /// `mod name;` outside test code. `outer` are the inline modules around it from outside its
+    /// What `declared` leads to, when it's a `mod name;` outside test code, to a file in the
+    /// workspace. `outer` are the inline modules around it from outside its
     /// tree (a macro's call's, for a declaration in its expansion), outermost first, and `off`
     /// the `cfg` already known to leave it out.
     fn child(
@@ -714,7 +753,7 @@ impl ModuleAt<'_> {
         declared: &ast::Module,
         outer: &[String],
         off: Option<String>,
-    ) -> Option<(PathBuf, String, Option<String>)> {
+    ) -> Option<Child> {
         if declared.item_list().is_some() || is_test_only(declared.syntax()) {
             return None;
         }
@@ -725,9 +764,11 @@ impl ModuleAt<'_> {
         for outer in &inline {
             base.push(outer);
         }
-        let path = path_attribute(declared)
-            .map(|path| base.join(path))
-            .unwrap_or_else(|| {
+        let written = path_attribute(declared);
+        let by_path = written.is_some();
+        let file = match written {
+            Some(path) => path_leads_to(&path, self.beside, &base, !inline.is_empty())?,
+            None => {
                 let flat = base.join(format!("{name}.rs"));
                 let nested = base.join(&name).join("mod.rs");
                 if self.workspace.join(&flat).exists() || !self.workspace.join(&nested).exists() {
@@ -735,7 +776,8 @@ impl ModuleAt<'_> {
                 } else {
                     nested
                 }
-            });
+            }
+        };
         let mut parts: Vec<String> = self
             .module
             .split("::")
@@ -745,7 +787,12 @@ impl ModuleAt<'_> {
         parts.extend(inline);
         parts.push(name);
         let off = off.or_else(|| self.cfg.off_at(declared.syntax()));
-        Some((path, parts.join("::"), off))
+        Some(Child {
+            file,
+            module: parts.join("::"),
+            by_path,
+            off,
+        })
     }
 }
 
@@ -2620,6 +2667,51 @@ mod tests {
         let paths: Vec<_> = found.functions.iter().map(|f| f.path.clone()).collect();
         assert_eq!(paths.len(), 3, "{paths:?}");
         assert!(paths.contains(&"a::c::g".to_string()), "{paths:?}");
+    }
+
+    /// As rustc looks for them: a `#[path]` is from the directory of the file it's in, whatever
+    /// that file is called, and the modules of the file it names are beside that one.
+    #[test]
+    fn a_module_with_a_path_is_found_where_rustc_finds_it() {
+        let dir = std::env::temp_dir().join(format!("mutastic-paths-{}", std::process::id()));
+        let function = |name: &str| format!("pub fn {name}(x: u8) -> u8 {{ x + 1 }}\n");
+        for (path, text) in [
+            (
+                "a/src/lib.rs",
+                "mod one;\n#[path = \"../../../out.rs\"] mod out;".to_string(),
+            ),
+            (
+                "a/src/one.rs",
+                "#[path = \"two.rs\"] mod b;\n#[path = \"../../common/c.rs\"] mod c;\n\
+                 mod inline { #[path = \"d.rs\"] mod d; }"
+                    .to_string(),
+            ),
+            ("a/src/two.rs", format!("mod e;\n{}", function("two"))),
+            ("a/src/e.rs", function("e")),
+            ("a/src/one/inline/d.rs", function("d")),
+            ("common/c.rs", function("c")),
+        ] {
+            let file = dir.join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        }
+        let found = find(&dir, "s", &[PathBuf::from("a/src/lib.rs")], &[MATH]);
+        std::fs::remove_dir_all(&dir).ok();
+        let mut paths: Vec<_> = found
+            .functions
+            .iter()
+            .map(|f| (f.path.as_str(), f.file.to_str().unwrap()))
+            .collect();
+        paths.sort_unstable();
+        assert_eq!(
+            paths,
+            [
+                ("one::b::e::e", "a/src/e.rs"),
+                ("one::b::two", "a/src/two.rs"),
+                ("one::c::c", "common/c.rs"),
+                ("one::inline::d::d", "a/src/one/inline/d.rs"),
+            ]
+        );
     }
 
     #[test]
