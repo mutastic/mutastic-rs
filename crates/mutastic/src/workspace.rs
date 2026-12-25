@@ -17,6 +17,8 @@ use serde_json::Value;
 use crate::failure::{Code, Failure};
 use crate::rust_edition::Rust;
 
+mod outside;
+
 pub use mutastic_core::project::{shown, slashed};
 
 /// The project under test, with the package as Cargo has it ([`crate::rust_model::Package`]).
@@ -458,6 +460,10 @@ fn copy_tree(
             kept.insert(path.clone());
             let bytes = match overrides.get(&path) {
                 Some(text) => text.as_bytes().to_vec(),
+                None if name == "Cargo.toml" => {
+                    outside::named_whole(&std::fs::read_to_string(&source)?, from, relative)
+                        .into_bytes()
+                }
                 None => std::fs::read(&source)?,
             };
             let destination = to.join(&path);
