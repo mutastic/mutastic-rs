@@ -10,7 +10,14 @@
 # with nothing to do instead, since a matrix skipped whole reports one check under the job's bare
 # name. The docs tests read
 # every Markdown page, the README and docs/ included, so a change to one runs everything. The
-# merge queue and main always run everything: main is always fully tested.
+# merge queue and main always run everything but macOS.
+#
+# Macs are few and slow to come, so no pull request, merge queue entry or push takes one, and the
+# matrix's macOS check has nothing to do there. Every night, at 04:07 UTC, main runs every job,
+# macOS among them, so a change that breaks only a Mac shows by morning. By hand too, and on a
+# release's commit before its tag, which release.yml checks (RELEASING.md):
+#
+#   gh workflow run ci.yml --ref <branch>
 name: CI
 
 on:
@@ -20,6 +27,9 @@ on:
   # The merge queue: each pull request merged with main and those ahead of it, before it lands.
   merge_group:
     types: [checks_requested]
+  schedule:
+    - cron: "7 4 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -76,48 +86,52 @@ jobs:
 
   test:
     needs: changes
-    runs-on: ${{ needs.changes.outputs.code == 'true' && matrix.os || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
+    env:
+      # Whether this one has anything to do: Linux when the build or the tests read what changed,
+      # macOS only every night and by hand.
+      RUN: ${{ needs.changes.outputs.code == 'true' && (matrix.os == 'ubuntu-latest' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     steps:
-      - if: needs.changes.outputs.code != 'true'
-        run: echo "Nothing the build or the tests read changed, so there is nothing to test."
+      - if: env.RUN != 'true'
+        run: echo "Nothing to test. Either nothing the tests read changed, or this is macOS, tested every night and before a release."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN == 'true'
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable, 16 Oct 2026
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN == 'true'
         with:
           components: clippy, rustfmt, llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN == 'true'
       # The coverage page's docs test measures the checkout fixture's coverage with cargo llvm-cov,
       # and MUTASTIC_DOCS_COVERAGE makes that test fail without it rather than skip it.
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN == 'true'
         with:
           tool: cargo-llvm-cov
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN == 'true'
         with:
           tool: just@1.59.0
       # The format, then clippy.
       - run: just lint
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN == 'true'
       # Each test in its tier (`cargo xtask tiers`): no unit test starts a process, opens a
       # connection or waits on the clock, and each end-to-end test does.
       - run: just tiers
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN == 'true'
       - run: just test
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN == 'true'
         env:
           MUTASTIC_DOCS_COVERAGE: "1"
       # A release, "chore(release): version X.Y.Z": its ids all kept (scripts/release-check.sh,
       # with the test binary just built; Commits checks the rest). In the merge queue, from the
       # squash commit's subject.
       - name: A release's ids
-        if: needs.changes.outputs.code == 'true' && matrix.os == 'ubuntu-latest' && github.event_name != 'push'
+        if: env.RUN == 'true' && matrix.os == 'ubuntu-latest' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
         run: sh scripts/release-check.sh --build --subject "${TITLE:-$(git log -1 --format=%s)}"
         env:
           TITLE: ${{ github.event.pull_request.title }}

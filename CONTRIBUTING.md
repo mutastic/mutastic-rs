@@ -30,7 +30,7 @@ just check
 ```
 
 `just setup` turns on the commit message hook, once per clone. `just check` runs everything a pull
-request needs to pass, as CI does on Linux and macOS: the format, every clippy lint as an error,
+request needs to pass, as CI does on Linux, and nightly on macOS: the format, every clippy lint as an error,
 and the tests. The tests build and run mutastic on the crates in `fixtures/`, so the first run
 takes a few minutes; later ones reuse the fixtures' builds. CI also builds on the oldest toolchain
 (`just msrv`) and checks the dependencies' licences and advisories with
@@ -62,7 +62,7 @@ request needs to pass, and `just ci` what CI runs. Each is one line over cargo o
 the justfile shows (`just test` is `cargo test --locked`), so the work can still be done without
 it. Call `cargo` directly only for a job no recipe covers.
 
-CI calls the same recipes: `just lint` and `just test` on Linux and macOS, `just clippy` and `just
+CI calls the same recipes: `just lint` and `just test` on Linux and, nightly, macOS, `just clippy` and `just
 test --no-fail-fast` on Windows, `just msrv`, and the scheduled runs' `just fuzz`, `just sanitize
 miri`, `just sanitize address`, `just contract`, and the `ci` group's `self-` recipes and `just
 corpus`, so a job that fails can be run here as CI ran it. Commits checks the justfile's format and that its verbs
