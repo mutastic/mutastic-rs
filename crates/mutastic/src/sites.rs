@@ -1723,7 +1723,7 @@ impl Finder<'_> {
             .or_else(|| guarded::never_equal(node, &change, self.module, &self.facts.structs))
             .or_else(|| edge::same_at_edge(node, &change, self.module, &self.facts.structs))
             .or_else(|| decided::decided_before(node, &change, self.module, &self.facts.structs))
-            .or_else(|| profile::decided_by_profile(node, &change))
+            .or_else(|| profile::decided_by_build(node, &change, self.cfg))
             .or_else(|| {
                 threads::reason(operator, node, &replacement, self.facts.reads_thread_names)
             })
