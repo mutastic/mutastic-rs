@@ -168,7 +168,8 @@ mod tests {
 
     #[test]
     fn a_source_names_whole_only_the_files_outside_that_are_there() {
-        let top = std::env::temp_dir().join(format!("mutastic-outside-{}", std::process::id()));
+        let top =
+            std::env::temp_dir().join(format!("mutastic-outside-named-{}", std::process::id()));
         std::fs::create_dir_all(top.join("w/src")).unwrap();
         for file in ["rates.rs", "note.txt", "w/in.rs"] {
             std::fs::write(top.join(file), "").unwrap();

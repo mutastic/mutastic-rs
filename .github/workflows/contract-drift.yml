@@ -33,7 +33,7 @@ jobs:
         run: |
           raw=$(jq -r .raw contract/source.json)
           path=$(jq -r .path contract/source.json)
-          curl --fail --silent --show-error --location "$raw/main/$path" -o "$RUNNER_TEMP/contract.json"
+          curl --fail --silent --show-error --location --retry 3 "$raw/main/$path" -o "$RUNNER_TEMP/contract.json"
       - run: just contract
         env:
           MUTASTIC_CONTRACT: ${{ runner.temp }}/contract.json

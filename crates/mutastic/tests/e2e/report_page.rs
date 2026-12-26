@@ -28,7 +28,7 @@ fn the_pin_is_the_page_mutastic_built_at_its_commit() {
                 pin["path"].as_str().unwrap()
             );
             let output = Command::new("curl")
-                .args(["--fail", "--silent", "--show-error", "--location", &url])
+                .args(["-fsSL", "--retry", "3", &url])
                 .output()
                 .unwrap();
             assert!(

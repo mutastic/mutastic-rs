@@ -20,7 +20,7 @@ command -v node > /dev/null || {
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 raw=$(jq -r .raw contract/source.json)
-curl --fail --silent --show-error --location "$raw/main/$(jq -r .tool contract/source.json)" \
+curl --fail --silent --show-error --location --retry 3 "$raw/main/$(jq -r .tool contract/source.json)" \
   -o "$dir/contract.mjs"
 if [ "$slug" = prune ]; then
   node "$dir/contract.mjs" prune

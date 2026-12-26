@@ -24,6 +24,6 @@ raw=$(jq -r .raw contract/source.json)
 tool=$(dirname "$(jq -r .tool contract/source.json)")/docs-check.mjs
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-curl --fail --silent --show-error --location "$raw/$commit/$(jq -r .path contract/source.json)" -o "$dir/contract.json"
-curl --fail --silent --show-error --location "$raw/$commit/$tool" -o "$dir/docs-check.mjs"
+curl --fail --silent --show-error --location --retry 3 "$raw/$commit/$(jq -r .path contract/source.json)" -o "$dir/contract.json"
+curl --fail --silent --show-error --location --retry 3 "$raw/$commit/$tool" -o "$dir/docs-check.mjs"
 node "$dir/docs-check.mjs" rust --contract "$dir/contract.json" --repo "$PWD"
