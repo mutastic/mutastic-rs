@@ -408,9 +408,10 @@ pub struct OrderDependent {
 }
 
 /// A test that caught mutants, failed on its own after them with no mutant in, and passed in a
-/// clean copy of the working directory (decision 79): what earlier runs left there made it fail. It
-/// doesn't stop the run passing, but none of its catches count, as it may have failed for those
-/// files with a mutant in too: each mutant it reached ran again without it.
+/// clean copy of the working directory, or once the files earlier runs damaged were put back
+/// (decision 79): what earlier runs left there made it fail. It doesn't stop the run passing, but
+/// none of its catches count, as it may have failed for those files with a mutant in too: each
+/// mutant it reached ran again without it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftFiles {
     /// The test, as the run shows it: `outbox::a_sent_message_is_not_left_unsent`.

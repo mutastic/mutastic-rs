@@ -761,6 +761,7 @@ fn run_from<E: Running>(
         first: &first,
         workers,
         clean: CleanCopies::new(&working, project.mutastic_dir().join("clean")),
+        project: project.workspace.join(&project.package_dir),
     };
     let mut guarded = crate::guard::check(&mut results, &runs);
     let likely_flaky = crate::likely::check(
@@ -2502,6 +2503,8 @@ struct BuildRuns<'a, E: Running> {
     workers: usize,
     /// Where a test that fails on its own runs again, without what earlier runs left.
     clean: CleanCopies<'a>,
+    /// The package's own directory, which the one the tests run in is a copy of.
+    project: PathBuf,
 }
 
 /// Clean copies of the working directory, one for each test tried there, each deleted once it
@@ -2598,6 +2601,53 @@ impl<E: Running> BuildRuns<'_, E> {
     }
 }
 
+impl<E: Running> BuildRuns<'_, E> {
+    /// What `display` does on its own, and what it failed with in the working directory.
+    fn alone_with_failure(&self, display: &str) -> (Alone, String) {
+        let Some(index) = self.test(display) else {
+            return (Alone::Passes, String::new());
+        };
+        let outcome = self.run_alone(index, self.suite.cwd);
+        let ran = outcome.failed().is_some() || outcome.failure.as_deref() == Some("crash");
+        if outcome.passed || outcome.timed_out || !ran {
+            return (Alone::Passes, String::new());
+        }
+        let failure = outcome.failure.unwrap_or_default();
+        let alone = match self.clean.passes(|clean| self.run_alone(index, clean)) {
+            Some(files) => Alone::LeftFiles(Left {
+                files,
+                failure: failure.clone(),
+            }),
+            None => Alone::Fails,
+        };
+        (alone, failure)
+    }
+
+    /// Tries each of `tests` that `found` says fails again, where it failed, with the files earlier
+    /// runs changed there put back: one that passes failed only for those. It may read a file by
+    /// its whole path, which a clean copy elsewhere doesn't change. One at a time, as each has the
+    /// directory to itself.
+    fn try_put_back(&self, tests: &[String], found: &mut [(Alone, String)]) {
+        let mut files = BTreeSet::new();
+        for (test, (alone, failure)) in tests.iter().zip(found) {
+            if *alone != Alone::Fails {
+                continue;
+            }
+            files.extend(self.clean.working.put_back(&self.project));
+            let Some(index) = self.test(test).filter(|_| !files.is_empty()) else {
+                continue;
+            };
+            let outcome = self.run_alone(index, self.suite.cwd);
+            if outcome.passed && !outcome.timed_out {
+                *alone = Alone::LeftFiles(Left {
+                    files: files.iter().cloned().collect(),
+                    failure: std::mem::take(failure),
+                });
+            }
+        }
+    }
+}
+
 impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
     fn time_of(&self, test: &str) -> Duration {
         self.test(test)
@@ -2613,21 +2663,7 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
     /// As [`BuildRuns::fails_alone`]; one that fails runs once more in a clean copy of the working
     /// directory, and passing there failed only for what earlier runs left (decision 79).
     fn alone(&self, display: &str) -> Alone {
-        let Some(index) = self.test(display) else {
-            return Alone::Passes;
-        };
-        let outcome = self.run_alone(index, self.suite.cwd);
-        let ran = outcome.failed().is_some() || outcome.failure.as_deref() == Some("crash");
-        if outcome.passed || outcome.timed_out || !ran {
-            return Alone::Passes;
-        }
-        match self.clean.passes(|clean| self.run_alone(index, clean)) {
-            Some(files) => Alone::LeftFiles(Left {
-                files,
-                failure: outcome.failure.unwrap_or_default(),
-            }),
-            None => Alone::Fails,
-        }
+        self.alone_with_failure(display).0
     }
 
     /// Each on its own, on the run's workers: an edition whose every run is a process of its own
@@ -2640,14 +2676,15 @@ impl<E: Running> crate::guard::Runs for BuildRuns<'_, E> {
         let tally = Tally::start(CATCHERS, tests.len(), |doing, done, total| {
             self.checking(doing, done, total)
         });
-        let found = parallel(tests, self.workers, |test| {
-            let alone = self.alone(test);
+        let mut found = parallel(tests, self.workers, |test| {
+            let alone = self.alone_with_failure(test);
             tally.one_done();
             alone
         });
+        self.try_put_back(tests, &mut found);
         tests
             .iter()
-            .zip(found)
+            .zip(found.into_iter().map(|(alone, _)| alone))
             .filter(|(_, alone)| *alone != Alone::Passes)
             .map(|(test, alone)| (test.clone(), alone))
             .collect()

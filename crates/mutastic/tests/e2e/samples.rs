@@ -3940,6 +3940,32 @@ fn a_test_that_fails_only_beside_others_makes_no_catch() {
     assert_eq!(last["flaky"], serde_json::json!([]), "{last}");
 }
 
+/// Tests that read a file by its whole path, as `CARGO_MANIFEST_DIR` gives it, fail in a clean copy
+/// of the directory too once a mutant empties that file. It's put back as the project has it, and
+/// they pass, so they don't fail the run, and the project's own file is never touched.
+#[test]
+fn tests_of_a_data_file_a_mutant_emptied_dont_fail_the_run() {
+    let dir = copy_of("left-data", "left-data");
+    let (code, jsonl) = mutastic_in(
+        &dir,
+        &["run", "--format=jsonl", "--report=none", "--threshold=0"],
+    );
+    assert_eq!(code, 0, "{jsonl}");
+    let found = events(&jsonl);
+    let last = found.last().unwrap();
+    assert_eq!(last["reason"], "run-finished", "{last}");
+    assert_eq!(last["passed"], true, "{last}");
+    assert_eq!(last["flaky"], serde_json::json!([]), "{last}");
+    let left = last["leftFiles"].as_array().unwrap();
+    assert!(!left.is_empty(), "{last}");
+    for named in left {
+        assert_eq!(named["files"], serde_json::json!(["tests/data/notes.txt"]));
+        assert_eq!(named["failure"], "panic", "{last}");
+    }
+    let theirs = std::fs::read_to_string(dir.join("tests/data/notes.txt")).unwrap();
+    assert_eq!(theirs, "read me first\n");
+}
+
 /// A test that fails on its own after the mutants only for what earlier runs left in the working
 /// directory passes in a clean copy of it, so it doesn't fail the run (decision 79), as in the Java
 /// edition. The `left-files` fixture's test starts from `outbox.txt`, which a mutant that keeps a

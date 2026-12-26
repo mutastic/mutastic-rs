@@ -609,7 +609,7 @@
     },
     "leftFiles": {
       "type": "object",
-      "description": "A test that caught mutants, failed on its own after them with no mutant in, and passed in a clean copy of the working directory (decision 79): what earlier runs left there made it fail. None of its catches count, as for `fails-alone`, but it doesn't stop the run passing.",
+      "description": "A test that caught mutants, failed on its own after them with no mutant in, and passed in a clean copy of the working directory, or, in Rust and Swift, once the files earlier runs damaged were put back (decision 79): what earlier runs left there made it fail. None of its catches count, as for `fails-alone`, but it doesn't stop the run passing.",
       "required": ["test", "files", "failure", "rerun"],
       "properties": {
         "test": { "$ref": "#/$defs/test" },
