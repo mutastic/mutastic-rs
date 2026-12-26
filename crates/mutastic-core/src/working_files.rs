@@ -80,6 +80,33 @@ impl WorkingFiles {
         Some(changed)
     }
 
+    /// Puts each file the tests made, changed or deleted back as it was, from `project`, the
+    /// directory this one is a copy of: one the project has is written again, one it hasn't is
+    /// removed. The files it put back, in order; none when none changed, or the directory had too
+    /// many files to list. A test finds a file beside its source by its whole path, so a clean copy
+    /// elsewhere is no help to it: a mutant that empties such a file fails it from then on.
+    ///
+    /// A file that differed from the project's before the tests ran, a source with the mutants in,
+    /// is mutastic's own to write and stays as it is.
+    pub fn put_back(&self, project: &Path) -> Vec<String> {
+        let mut put_back = Vec::new();
+        for file in self.written() {
+            let here = self.directory.join(&file);
+            let Some(then) = self.before.as_ref().and_then(|before| before.get(&file)) else {
+                if std::fs::remove_file(&here).is_ok() {
+                    put_back.push(file);
+                }
+                continue;
+            };
+            let theirs = project.join(&file);
+            let same = std::fs::symlink_metadata(&theirs).is_ok_and(|meta| meta.len() == then.0);
+            if same && replace(&theirs, &here, then.1).is_ok() {
+                put_back.push(file);
+            }
+        }
+        put_back
+    }
+
     /// Every file in the directory and its stamp: none when there are more than [`MOST`].
     fn listed(&self) -> Option<BTreeMap<String, Stamp>> {
         let mut files = BTreeMap::new();
@@ -133,6 +160,25 @@ fn copy_as_it_is(from: &Path, to: &Path) -> std::io::Result<()> {
         return Err(std::io::Error::other("a link isn't copied here"));
     }
     std::fs::copy(from, to).map(|_| ())
+}
+
+/// `to` replaced by a copy of `from`, last changed at `changed`, as a listing found it.
+fn replace(from: &Path, to: &Path, changed: Option<SystemTime>) -> std::io::Result<()> {
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if std::fs::symlink_metadata(to).is_ok() {
+        std::fs::remove_file(to)?;
+    }
+    copy_as_it_is(from, to)?;
+    let linked = std::fs::symlink_metadata(to)?.file_type().is_symlink();
+    if let (Some(changed), false) = (changed, linked) {
+        // Only so the file reads as unchanged from here on: one that can't be set is listed again.
+        if let Ok(file) = std::fs::File::options().write(true).open(to) {
+            let _ = file.set_modified(changed);
+        }
+    }
+    Ok(())
 }
 
 /// `tests write execution_log.db in the working directory, so mutants ran one at a time`, naming
@@ -233,6 +279,42 @@ mod tests {
             assert!(!into.join(left).exists(), "{left}");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file the tests changed or deleted is the project's again, one they made is gone, and each
+    /// reads as unchanged; a source that differed before they ran keeps what it holds.
+    #[test]
+    fn what_the_tests_wrote_is_put_back_from_the_project() {
+        let project = dir("put-back-project");
+        let copy = dir("put-back-copy");
+        for at in [&project, &copy] {
+            std::fs::create_dir_all(at.join("tests/data")).unwrap();
+            std::fs::write(at.join("tests/data/words.txt"), "words").unwrap();
+            std::fs::write(at.join("tests/data/gone.txt"), "gone").unwrap();
+            std::fs::write(at.join("lib.rs"), "a > b").unwrap();
+        }
+        std::fs::write(copy.join("lib.rs"), "if live { a >= b } else { a > b }").unwrap();
+        let files = WorkingFiles::of(&copy, &[]);
+        assert!(files.put_back(&project).is_empty());
+        std::fs::write(copy.join("tests/data/words.txt"), "").unwrap();
+        std::fs::remove_dir_all(copy.join("tests/data")).unwrap();
+        std::fs::create_dir_all(copy.join("tests/data")).unwrap();
+        std::fs::write(copy.join("tests/data/words.txt"), "").unwrap();
+        std::fs::write(copy.join("made.txt"), "made").unwrap();
+        std::fs::write(copy.join("lib.rs"), "changed").unwrap();
+        assert_eq!(
+            files.put_back(&project),
+            ["made.txt", "tests/data/gone.txt", "tests/data/words.txt"]
+        );
+        let read = |file: &str| std::fs::read_to_string(copy.join(file)).unwrap();
+        assert_eq!(read("tests/data/words.txt"), "words");
+        assert_eq!(read("tests/data/gone.txt"), "gone");
+        assert_eq!(read("lib.rs"), "changed");
+        assert!(!copy.join("made.txt").exists());
+        assert_eq!(files.written(), ["lib.rs"]);
+        for at in [&project, &copy] {
+            let _ = std::fs::remove_dir_all(at);
+        }
     }
 
     /// The note names up to two files and how many more.

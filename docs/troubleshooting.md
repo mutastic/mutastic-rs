@@ -447,8 +447,8 @@ mutant in`. It counts on something the run left behind, most often a file it wri
 removes. Its catches don't count, every mutant it reached ran again without it, and the run fails
 with exit status 3 until it passes on its own. Make it set up what it needs, in a file or directory
 of its own, and clean up what it leaves. See [Results](concepts/results.md#a-test-that-fails-on-its-own).
-When it fails only for a file the run's tests left in the directory they run in, and passes in a
-clean copy of it without that file, it's named `! left files: …` instead, and the run doesn't fail
+When it fails only for a file the run's tests left or changed in the directory they run in, and
+passes without that file or with your project's own back in its place, it's named `! left files: …` instead, and the run doesn't fail
 for it, though its catches still don't count.
 
 A test can also fail against a mutant for a reason of its own, and so look as if it caught it.
