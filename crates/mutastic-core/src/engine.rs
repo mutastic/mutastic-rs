@@ -151,11 +151,18 @@ pub trait Running:
     /// it: `waiting for another mutastic run on this package to finish`.
     const WORK_OF: &'static str = "package";
 
-    /// The mutants the operators make, with the unsafe code the run mutates as `own` says.
-    fn find(&self, project: &Project<Self>, operators: &[&str], own: &Self::Own) -> Crate<Self>;
+    /// The mutants the operators make, with the unsafe code the run mutates as `own` says, or why
+    /// they couldn't be found: none found is never what a failure says.
+    fn find(
+        &self,
+        project: &Project<Self>,
+        operators: &[&str],
+        own: &Self::Own,
+    ) -> Result<Crate<Self>, Failure>;
 
-    /// Every mutant there is, under every operator and in unsafe code: what an id can name.
-    fn find_all(&self, project: &Project<Self>) -> Crate<Self>;
+    /// Every mutant there is, under every operator and in unsafe code: what an id can name. Fails
+    /// as [`Self::find`] does.
+    fn find_all(&self, project: &Project<Self>) -> Result<Crate<Self>, Failure>;
 
     /// The one build of the `live` mutants, recording the calls of the functions in `recorders`.
     fn build(
@@ -1139,14 +1146,14 @@ pub fn find_for_run<E: Running>(
     project: &Project<E>,
     options: &Options<E::Own>,
 ) -> Result<(Crate<E>, Vec<String>), Failure> {
-    let asked = edition.find(project, &options.operators, &options.own);
+    let asked = edition.find(project, &options.operators, &options.own)?;
     let mut found = if options.only.is_empty() {
         asked
     } else {
         Crate {
             not_built: asked.not_built,
             not_mutated_const: asked.not_mutated_const,
-            ..edition.find_all(project)
+            ..edition.find_all(project)?
         }
     };
     let stale_ignores = apply_ignores(project, &mut found)?;

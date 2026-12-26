@@ -27,8 +27,10 @@ pub trait ProjectReader<X: Extension> {
 /// Finds a project's mutants: every site each operator can change, from its source alone.
 pub trait SiteFinder<X: Extension> {
     /// The mutants `operators` make in the project's source, by their ids, with their functions
-    /// and files. Code the build doesn't compile gets none, and is counted in `not_built`.
-    fn find(&self, project: &Project<X>, operators: &[&str]) -> Crate<X>;
+    /// and files. Code the build doesn't compile gets none, and is counted in `not_built`. An
+    /// edition whose finder is a program of its own fails when it can't run or be read: no mutants
+    /// would pass for code with nothing to test.
+    fn find(&self, project: &Project<X>, operators: &[&str]) -> Result<Crate<X>, Failure>;
 }
 
 /// Where a build is, for the run's progress line.
@@ -251,10 +253,10 @@ mod tests {
     }
 
     impl SiteFinder<()> for Toy {
-        fn find(&self, project: &Project, operators: &[&str]) -> Crate {
+        fn find(&self, project: &Project, operators: &[&str]) -> Result<Crate, Failure> {
             let mut found = Crate::default();
             if !operators.contains(&"mutastic/boundary") {
-                return found;
+                return Ok(found);
             }
             found.functions.push(Function {
                 ordinal: 1,
@@ -291,7 +293,7 @@ mod tests {
                 skipped: None,
                 twin_keys: Vec::new(),
             });
-            found
+            Ok(found)
         }
     }
 
@@ -381,7 +383,7 @@ mod tests {
             + TestRunner<Artifact = <E as Build<()>>::Artifact>,
     {
         let project = edition.read("toy").ok()?;
-        let found = edition.find(&project, &["mutastic/boundary"]);
+        let found = edition.find(&project, &["mutastic/boundary"]).ok()?;
         let built = edition
             .build(&project, &found, &BTreeSet::from([0, 1]), &|_| {})
             .ok()?;

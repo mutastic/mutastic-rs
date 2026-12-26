@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use mutastic_core::engine::{self as core, Caught, Judgement, Running, Suggester};
-use mutastic_core::parts::{Build as _, Built, SiteFinder as _};
+use mutastic_core::parts::{Build as _, Built};
 
 use crate::compile::{self, Binary};
 use crate::failure::{Code, Failure};
@@ -53,7 +53,7 @@ pub fn find(project: &Project, operators: &[&str]) -> Crate {
 
 /// Every mutant `operators` make in `project`, with unsafe code as `mode` says.
 pub fn find_with(project: &Project, operators: &[&str], mode: UnsafeMode) -> Crate {
-    sites::Sites { unsafe_mode: mode }.find(project, operators)
+    sites::Sites { unsafe_mode: mode }.of(project, operators)
 }
 
 /// Every mutant, under every operator mutastic has, unsafe code included: what an id can name.
@@ -100,12 +100,17 @@ impl Running for Rust {
     const ONE_AT_A_TIME: &'static str = "--test-threads=1";
     const UNCAPTURED: &'static str = "--nocapture";
 
-    fn find(&self, project: &Project, operators: &[&str], own: &UnsafeMode) -> Crate {
-        find_with(project, operators, *own)
+    fn find(
+        &self,
+        project: &Project,
+        operators: &[&str],
+        own: &UnsafeMode,
+    ) -> Result<Crate, Failure> {
+        Ok(find_with(project, operators, *own))
     }
 
-    fn find_all(&self, project: &Project) -> Crate {
-        find_all(project)
+    fn find_all(&self, project: &Project) -> Result<Crate, Failure> {
+        Ok(find_all(project))
     }
 
     fn build(

@@ -343,8 +343,9 @@ pub struct Sites {
     pub unsafe_mode: UnsafeMode,
 }
 
-impl mutastic_core::parts::SiteFinder<Rust> for Sites {
-    fn find(&self, project: &crate::workspace::Project, operators: &[&str]) -> Crate {
+impl Sites {
+    /// Every mutant `operators` make in `project`. It reads the source itself, so it always can.
+    pub fn of(&self, project: &crate::workspace::Project, operators: &[&str]) -> Crate {
         use crate::workspace::CargoProject as _;
         find_with(
             &project.workspace,
@@ -354,6 +355,16 @@ impl mutastic_core::parts::SiteFinder<Rust> for Sites {
             self.unsafe_mode,
             &Cfg::of(&project.cfg_record(), project.ext.features.clone()),
         )
+    }
+}
+
+impl mutastic_core::parts::SiteFinder<Rust> for Sites {
+    fn find(
+        &self,
+        project: &crate::workspace::Project,
+        operators: &[&str],
+    ) -> Result<Crate, crate::failure::Failure> {
+        Ok(self.of(project, operators))
     }
 }
 
