@@ -593,14 +593,22 @@ fn run_from<E: Running>(
         .flaky
         .iter()
         .map(|&index| {
-            flaky_evidence(
+            let mut evidence = flaky_evidence(
                 edition,
                 project,
                 &found,
                 &built.artifacts,
                 &listed[index],
                 &covered.reach[index],
-            )
+            );
+            evidence.stopped = covered
+                .stopped
+                .contains(&index)
+                .then(|| crate::run::Stopped {
+                    limit: COVERAGE_LIMIT,
+                    passed_in: covered.reach[index].took,
+                });
+            evidence
         })
         .collect();
     let unstarted = !covered.unstarted.is_empty();
@@ -1400,6 +1408,8 @@ struct Covered {
     reach: Vec<Reach>,
     /// Indexes of the tests that failed, then passed when run again on their own.
     flaky: Vec<usize>,
+    /// Those of `flaky` that never failed, but were stopped at [`COVERAGE_LIMIT`].
+    stopped: BTreeSet<usize>,
     /// Indexes of the tests whose library said nothing of them every time they ran
     /// ([`Outcome::said_nothing`]): what they reach isn't known.
     unstarted: Vec<usize>,
@@ -1408,6 +1418,9 @@ struct Covered {
 /// How many times a test that fails in the coverage pass, or whose library says nothing of it,
 /// runs again on its own before it's taken to fail, or never to start, every time.
 pub const RERUNS: usize = 3;
+
+/// The most time the coverage pass gives a test's run.
+const COVERAGE_LIMIT: Duration = Duration::from_secs(300);
 
 /// Runs each test alone, with the switches recording which sites it reaches and the whole
 /// numbers each function was called with, and again plainly, for its own time, when recording
@@ -1440,7 +1453,7 @@ fn coverage<E: Running>(
             &cwd,
             &[&test.name],
             Switches::Recording(&file),
-            Duration::from_secs(300),
+            COVERAGE_LIMIT,
         );
         let text = std::fs::read_to_string(&file).unwrap_or_default();
         let mut reach = read_reach(&text);
@@ -1479,6 +1492,7 @@ fn coverage<E: Running>(
         settled::settle(&reached[index].0, || cover(index, test))
     });
     let mut flaky = Vec::new();
+    let mut stopped = BTreeSet::new();
     // Each flaky test's run that failed, for the run that has no other test.
     let mut failed_first = Vec::new();
     let mut failing = Vec::new();
@@ -1491,6 +1505,9 @@ fn coverage<E: Running>(
             settled::Settled::Steady => {}
             settled::Settled::Flaky(first) => {
                 flaky.push(index);
+                if first.timed_out {
+                    stopped.insert(index);
+                }
                 failed_first.push((index, first));
             }
             settled::Settled::Failing => failing.push(index),
@@ -1525,6 +1542,7 @@ fn coverage<E: Running>(
     Ok(Covered {
         reach,
         flaky,
+        stopped,
         unstarted,
     })
 }
@@ -1569,8 +1587,14 @@ fn none_left<E: Running>(
         .iter()
         .map(|(test, outcome)| none_left::LeftOutFlaky {
             display: &test.display,
-            failed_with: edition
-                .failed_with(test, &format!("{}\n{}", outcome.stdout, outcome.stderr)),
+            failed_with: if outcome.timed_out {
+                let limit = crate::amounts::duration(COVERAGE_LIMIT);
+                Some(format!(
+                    "it was stopped after {limit}, the most a test gets"
+                ))
+            } else {
+                edition.failed_with(test, &format!("{}\n{}", outcome.stdout, outcome.stderr))
+            },
         })
         .collect();
     Ok(none_left::failure(&flaky, &log))

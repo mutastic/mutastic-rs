@@ -1354,6 +1354,15 @@ fn warnings<E: Reporting>(out: &mut String, report: &Report<E>, style: Style) {
             );
             continue;
         }
+        if let Some(stopped) = &flaky.stopped {
+            let _ = writeln!(
+                out,
+                " {} {}",
+                style.amber("! too slow:"),
+                stopped_line(&flaky.test, stopped)
+            );
+            continue;
+        }
         let _ = writeln!(
             out,
             " {} {} failed, then passed when run again; left out of this run{}",
@@ -1595,6 +1604,39 @@ fn watched_json<E: Reporting>(report: &Report<E>) -> Vec<Value> {
             entry
         })
         .collect()
+}
+
+/// A flaky test, as the events say what's known of it.
+fn flaky_evidence(f: &crate::run::Flaky) -> Value {
+    let mut evidence = json!({
+        "test": f.test,
+        "failure": [],
+        "reaches": f.reaches,
+        "reachesInTest": f.reaches_in_test,
+    });
+    // A flag: there only when true, as the schema says, so a reader checks for it.
+    if f.fails_alone {
+        evidence["failsAlone"] = json!(true);
+    }
+    if let Some(stopped) = &f.stopped {
+        evidence["stopped"] = json!({
+            "limitMs": stopped.limit.as_millis() as u64,
+            "passedInMs": stopped.passed_in.as_millis() as u64,
+        });
+    }
+    evidence["outside"] = json!(false);
+    evidence
+}
+
+/// What's said of a test that never failed, but was stopped at the coverage pass's time limit, then
+/// passed: how long it takes, and what brings it back. It isn't random, so it isn't called flaky.
+fn stopped_line(test: &str, stopped: &crate::run::Stopped) -> String {
+    format!(
+        "{} was stopped after {}, the most a test gets, then passed in {} when run again; left out of this run. Make it faster",
+        untrusted::value(test),
+        crate::amounts::duration(stopped.limit),
+        crate::amounts::duration(stopped.passed_in)
+    )
 }
 
 /// `; it reaches SystemTime::now`: what it reaches that changes from run to run, its own code first.
@@ -2944,6 +2986,14 @@ fn agent<E: Reporting>(report: &Report<E>, style: Style) -> String {
             out.push_str(&failing_alone_line(flaky));
             continue;
         }
+        if let Some(stopped) = &flaky.stopped {
+            let _ = writeln!(
+                out,
+                "too slow: {}, or split it into tests that check the same between them. Its catches don't count until then. Never remove, disable or loosen it to get a run through",
+                stopped_line(&flaky.test, stopped)
+            );
+            continue;
+        }
         let _ = writeln!(
             out,
             "flaky: {} failed, then passed when run again; left out of this run, so its catches don't count. {} Never remove, disable or loosen it to get a run through",
@@ -3439,24 +3489,7 @@ fn jsonl<E: Reporting>(report: &Report<E>) -> String {
     finished["flaky"] = json!(report.flaky.iter().map(|f| &f.test).collect::<Vec<_>>());
     // A Rust test fails with a panic, not a chain of exceptions, so `failure` is empty and
     // nothing came from outside the code.
-    finished["flakyEvidence"] = json!(report
-        .flaky
-        .iter()
-        .map(|f| {
-            let mut evidence = json!({
-                "test": f.test,
-                "failure": [],
-                "reaches": f.reaches,
-                "reachesInTest": f.reaches_in_test,
-            });
-            // A flag: there only when true, as the schema says, so a reader checks for it.
-            if f.fails_alone {
-                evidence["failsAlone"] = json!(true);
-            }
-            evidence["outside"] = json!(false);
-            evidence
-        })
-        .collect::<Vec<_>>());
+    finished["flakyEvidence"] = json!(report.flaky.iter().map(flaky_evidence).collect::<Vec<_>>());
     // mutastic.yaml's with their reasons, then the command line's, with none.
     finished["testsLeftOut"] = json!(report
         .left_out
@@ -4331,6 +4364,44 @@ pub fn first_sentence(text: &str) -> &str {
 mod tests {
     use super::*;
     use crate::report::Plain;
+
+    /// A test the coverage pass stopped is called slow, with its times, and never flaky; the events
+    /// say it only of one that was, and a merge of shares reads it back.
+    #[test]
+    fn a_test_stopped_at_the_limit_is_slow_not_flaky() {
+        let stopped = crate::run::Stopped {
+            limit: std::time::Duration::from_secs(300),
+            passed_in: std::time::Duration::from_millis(270_400),
+        };
+        assert_eq!(
+            stopped_line("search::climbs", &stopped),
+            "search::climbs was stopped after 5m00s, the most a test gets, then passed in 4m30s \
+             when run again; left out of this run. Make it faster"
+        );
+        let mut flaky = crate::run::Flaky {
+            test: "search::climbs".to_string(),
+            fails_alone: false,
+            reaches: Vec::new(),
+            reaches_in_test: Vec::new(),
+            stopped: Some(stopped),
+        };
+        assert_eq!(
+            flaky_evidence(&flaky),
+            json!({
+                "test": "search::climbs",
+                "failure": [],
+                "reaches": [],
+                "reachesInTest": [],
+                "stopped": {"limitMs": 300_000, "passedInMs": 270_400},
+                "outside": false,
+            })
+        );
+        flaky.stopped = None;
+        flaky.fails_alone = true;
+        let evidence = flaky_evidence(&flaky);
+        assert_eq!(evidence["failsAlone"], true);
+        assert_eq!(evidence.get("stopped"), None);
+    }
 
     /// Const code's line counts its mutants, names the items with the most first, up to five, then
     /// how many more, with why none was made; nothing when there's none.

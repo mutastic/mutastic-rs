@@ -534,6 +534,15 @@
           "const": true,
           "description": "It passed among the other tests and failed on its own, with no mutant in. Only there when it did."
         },
+        "stopped": {
+          "type": "object",
+          "description": "It never failed: the coverage pass stopped it at the time limit, and it passed when run again. It's slow, not random. Only there when it was.",
+          "required": ["limitMs", "passedInMs"],
+          "properties": {
+            "limitMs": { "type": "integer", "minimum": 0, "description": "The most time the coverage pass gives a test." },
+            "passedInMs": { "type": "integer", "minimum": 0, "description": "How long it took when it passed." }
+          }
+        },
         "outside": {
           "type": "boolean",
           "description": "Whether it failed with something from outside the code: the network, a database, a channel or a file."
