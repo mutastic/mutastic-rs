@@ -126,8 +126,8 @@ if [ "$checks" != build ]; then
     if command -v node > /dev/null; then
       commit=$(jq -r .commit contract/pins/*.json)
       raw=$(jq -r .raw contract/source.json)
-      if curl --fail --silent --show-error --location "$raw/$commit/$(jq -r .path contract/source.json)" -o "$tmp/contract.json" \
-        && curl --fail --silent --show-error --location "$raw/$commit/$(jq -r .tool contract/source.json)" -o "$tmp/contract.mjs"; then
+      if curl --fail --silent --show-error --location --retry 3 "$raw/$commit/$(jq -r .path contract/source.json)" -o "$tmp/contract.json" \
+        && curl --fail --silent --show-error --location --retry 3 "$raw/$commit/$(jq -r .tool contract/source.json)" -o "$tmp/contract.mjs"; then
         # Its problems are its "  - " lines; no line starts with the prefix, so its count isn't one.
         run 'contract-release' node "$tmp/contract.mjs" release rust "$version" --contract "$tmp/contract.json"
       else

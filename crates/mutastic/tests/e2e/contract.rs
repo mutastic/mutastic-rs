@@ -100,7 +100,7 @@ fn pinned() -> String {
         source["path"].as_str().unwrap()
     );
     let output = Command::new("curl")
-        .args(["--fail", "--silent", "--show-error", "--location", &url])
+        .args(["-fsSL", "--retry", "3", &url])
         .output()
         .unwrap();
     assert!(
