@@ -627,12 +627,23 @@ impl Shares {
                         fails_alone: found["failsAlone"] == true,
                         reaches: strings(&found["reaches"]),
                         reaches_in_test: strings(&found["reachesInTest"]),
+                        stopped: stopped(&found["stopped"]),
                     });
                 }
             }
         }
         flaky
     }
+}
+
+/// A test's `stopped`, as its share's events say it: none when it wasn't stopped, or its share is
+/// from before events said so.
+fn stopped(said: &serde_json::Value) -> Option<crate::run::Stopped> {
+    let took = |name: &str| said[name].as_u64().map(std::time::Duration::from_millis);
+    Some(crate::run::Stopped {
+        limit: took("limitMs")?,
+        passed_in: took("passedInMs")?,
+    })
 }
 
 /// What the whole run's report takes from the run that puts the shares together, besides the
@@ -834,6 +845,18 @@ mod tests {
         let result = super::result_of(3, &event).unwrap();
         assert_eq!(result.reason.as_deref(), Some(crate::status::ONLY_FAILING));
         assert_eq!(result.covered_only_by, ["a::x", "b::y"]);
+    }
+
+    /// A merge says a test was stopped, as its share did; an older share's says nothing of it.
+    #[test]
+    fn a_share_says_which_test_was_stopped() {
+        let said = serde_json::json!({"limitMs": 300_000, "passedInMs": 270_400});
+        let expected = crate::run::Stopped {
+            limit: std::time::Duration::from_secs(300),
+            passed_in: std::time::Duration::from_millis(270_400),
+        };
+        assert_eq!(super::stopped(&said), Some(expected));
+        assert_eq!(super::stopped(&serde_json::Value::Null), None);
     }
 
     #[test]

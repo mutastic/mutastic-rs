@@ -348,6 +348,18 @@ pub struct Flaky {
     pub reaches: Vec<String>,
     /// The same, in the test's own code: its module, or its file under `tests/`.
     pub reaches_in_test: Vec<String>,
+    /// It never failed: the coverage pass stopped it at its time limit, then it passed. It's slow,
+    /// not random.
+    pub stopped: Option<Stopped>,
+}
+
+/// A test the coverage pass stopped at its time limit, which passed when run again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stopped {
+    /// The most time the coverage pass gives a test.
+    pub limit: std::time::Duration,
+    /// How long it took when it passed.
+    pub passed_in: std::time::Duration,
 }
 
 /// What named a test, in the order the events list them.

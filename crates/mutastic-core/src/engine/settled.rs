@@ -12,7 +12,8 @@ use super::RERUNS;
 pub enum Settled {
     /// It passed, the first time or once its library said something of it.
     Steady,
-    /// It failed, then passed: flaky, with the run of it that failed first.
+    /// It failed, then passed: flaky, with the run of it that failed first; or, where none failed
+    /// but some were stopped at the time limit, the first of those.
     Flaky(Outcome),
     /// It failed every time it ran again.
     Failing,
@@ -40,7 +41,8 @@ pub fn settle<R>(
             break;
         }
         let run = again();
-        if failed.is_none() && !run.0.passed {
+        let only_stopped = failed.as_ref().is_some_and(|run| run.timed_out);
+        if !run.0.passed && (failed.is_none() || only_stopped && !run.0.timed_out) {
             failed = Some(run.0.clone());
         }
         last = Some(run);
@@ -153,6 +155,27 @@ mod tests {
         let (_, settled, runs) = settled_by(said_nothing(), vec![failed(), passed()]);
         assert_eq!(settled, Settled::Flaky(failed()));
         assert_eq!(runs, 2);
+    }
+
+    /// A test that failed itself is flaky, whether the time limit stopped it before that or after;
+    /// one that was only ever stopped is known by the run that was.
+    #[test]
+    fn a_failure_says_more_than_a_stop() {
+        let stopped = Outcome {
+            timed_out: true,
+            ..failed()
+        };
+        for runs in [[stopped.clone(), failed()], [failed(), stopped.clone()]] {
+            let [first, second] = runs;
+            let (_, settled, _) = settled_by(first, vec![second, passed()]);
+            assert_eq!(settled, Settled::Flaky(failed()));
+        }
+        let slower = Outcome {
+            took: std::time::Duration::from_secs(9),
+            ..stopped.clone()
+        };
+        let (_, settled, _) = settled_by(stopped.clone(), vec![slower, passed()]);
+        assert_eq!(settled, Settled::Flaky(stopped));
     }
 
     #[test]

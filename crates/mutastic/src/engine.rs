@@ -302,6 +302,7 @@ impl Running for Rust {
             fails_alone: false,
             reaches: crate::flaky::reaches(found, reached),
             reaches_in_test: crate::flaky::reaches_in_test(&sources, &test.name),
+            stopped: None,
         }
     }
 

@@ -142,7 +142,9 @@ breaking.
 
 `flaky` names each test that failed, then passed when run again, or that caught mutants and then
 failed on its own, and `flakyEvidence` says what it reaches that varies, as the Java edition's do;
-the second kind's entry has `"failsAlone": true`. A Rust test fails with a panic, not a chain of
+the second kind's entry has `"failsAlone": true`. One that never failed, but was stopped at the
+coverage pass's limit of 5 minutes and then passed, has `stopped`: the limit, `limitMs`, and how
+long it took when it passed, `passedInMs`. A Rust test fails with a panic, not a chain of
 exceptions, so each one's `failure` is empty and `outside` is `false`. `unrelatedCatches` names
 each test that caught mutants in three or more functions, each time failing the same way in its
 own code, as the Java edition's does; its `failure` is what `caughtWith` says, `panic`. Where a

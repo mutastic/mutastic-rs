@@ -436,6 +436,11 @@ remove the test, turn it off or loosen what it checks to get a run through. When
 ran is flaky, none is left to judge a mutant by: the run stops with exit status 3, naming each and
 what it failed with, as [`red-baseline`](reference/errors.md#red-baseline).
 
+A test that takes about 5 minutes isn't flaky, but it can be stopped in one run and pass in the next,
+as that's the most time the coverage pass gives a test. It's left out too, and named for what it is:
+`! too slow: … was stopped after 5m00s, the most a test gets, then passed in 4m30s when run again`.
+Make it faster or split it in two, and it counts.
+
 A test that caught mutants, then failed when run again on its own with no mutant in, once the
 mutants had run, is flaky too: `! flaky: … passes among the others but fails on its own, with no
 mutant in`. It counts on something the run left behind, most often a file it writes and never
