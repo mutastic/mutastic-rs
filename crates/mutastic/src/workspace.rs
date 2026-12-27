@@ -481,8 +481,31 @@ fn copy_tree(
             if std::fs::read(&destination).ok().as_deref() != Some(&bytes[..]) {
                 std::fs::write(&destination, &bytes)?;
             }
+            run_as(&source, &destination)?;
         }
     }
+    Ok(())
+}
+
+/// Lets `copy` be run by those who can run `source`, and by no others: a test or a build script may
+/// run one of the project's own scripts. The rest of its mode is the copy's own, so a file nobody
+/// can write in the project can be written there.
+#[cfg(unix)]
+fn run_as(source: &Path, copy: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+    const RUN: u32 = 0o111;
+    let mode = |path: &Path| std::fs::metadata(path).map(|there| there.permissions().mode());
+    let (theirs, own) = (mode(source)?, mode(copy)?);
+    let wanted = own & !RUN | theirs & RUN;
+    if wanted == own {
+        return Ok(());
+    }
+    std::fs::set_permissions(copy, std::fs::Permissions::from_mode(wanted))
+}
+
+/// Windows runs a file by its name, not its mode.
+#[cfg(not(unix))]
+fn run_as(_source: &Path, _copy: &Path) -> std::io::Result<()> {
     Ok(())
 }
 

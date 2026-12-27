@@ -168,6 +168,46 @@ fn a_renamed_or_deleted_source_is_gone_from_the_copy() {
     assert!(lock, "the copy's Cargo.lock stays");
 }
 
+/// A test or a build script may run one of the project's own scripts, which can be run in the copy
+/// as in the project: also in a copy made before, and where its mode alone changed.
+#[cfg(unix)]
+#[test]
+fn a_script_can_be_run_in_the_copy_as_in_the_project() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let root = std::env::temp_dir().join(format!("mutastic-scripts-{}", std::process::id()));
+    std::fs::remove_dir_all(&root).ok();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname = \"scripts\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("src/lib.rs"), "").unwrap();
+    let script = root.join("make.sh");
+    std::fs::write(&script, "#!/bin/sh\n").unwrap();
+
+    let project = read_alone(&root, &root);
+    let copied = project.copy_dir().join("make.sh");
+    let mode = |path: &Path| {
+        let there = std::fs::metadata(path).unwrap();
+        there.permissions().mode() & 0o777
+    };
+    let run_by: Vec<u32> = [0o755, 0o444, 0o744]
+        .into_iter()
+        .map(|given| {
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(given)).unwrap();
+            sync(&project, &Overrides::new()).unwrap();
+            mode(&copied) & 0o111
+        })
+        .collect();
+    let own = mode(&copied) & 0o200;
+    let source = mode(&project.copy_dir().join("src/lib.rs")) & 0o111;
+    std::fs::remove_dir_all(&root).ok();
+    assert_eq!(run_by, [0o111, 0, 0o100]);
+    assert_eq!(own, 0o200, "the copy's file can be written");
+    assert_eq!(source, 0, "a source can't be run");
+}
+
 /// A Swift package's `.build` stays out of the copy, as Swift refuses a build that has moved;
 /// a `.build` that isn't beside a `Package.swift` is copied like any other directory.
 #[test]
