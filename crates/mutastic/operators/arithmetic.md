@@ -77,6 +77,7 @@ fn one_of_each() {
 
    done when  mutastic verify m7c2deaec,m9fbcbdb2 fixtures/operators passes
    reproduce  mutastic run --only=m7c2deaec,m9fbcbdb2 fixtures/operators
+   or ignore  mutastic ignore <id> --reason="<why>" fixtures/operators for each of m7c2deaec, m9fbcbdb2
 ```
 
 **The test that catches it:** one whose values tell the operators apart. A quantity of `1` gives the
@@ -143,6 +144,7 @@ fn a_fee_is_added() {
 
    done when  mutastic verify m2159bc78 fixtures/operators passes
    reproduce  mutastic run --only=m2159bc78 fixtures/operators
+   or ignore  mutastic ignore m2159bc78 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with ordinary values, where the sum and the product are far apart.
@@ -212,6 +214,7 @@ fn a_bill_is_shared() {
 
     done when  mutastic verify mea866977,m82fdb48b fixtures/operators passes
     reproduce  mutastic run --only=mea866977,m82fdb48b fixtures/operators
+    or ignore  mutastic ignore <id> --reason="<why>" fixtures/operators for each of mea866977, m82fdb48b
 ```
 
 **The test that catches it:** one with values that tell every operator apart, and neither `0`, `1`
@@ -284,6 +287,7 @@ is math's, with keep operand's under it:
 
     done when  mutastic verify m4e284c1b,mb46190a0 fixtures/operators passes
     reproduce  mutastic run --only=m4e284c1b,mb46190a0 fixtures/operators
+    or ignore  mutastic ignore <id> --reason="<why>" fixtures/operators for each of m4e284c1b, mb46190a0
 ```
 
 **The test that catches it:** one where each part has a value that changes the result.
@@ -347,6 +351,7 @@ fn an_empty_balance_reversed() {
 
     done when  mutastic verify me0933ca7 fixtures/operators passes
     reproduce  mutastic run --only=me0933ca7 fixtures/operators
+    or ignore  mutastic ignore me0933ca7 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a value that isn't zero, asserting the sign of the result.
@@ -431,6 +436,7 @@ the test: the operator's, the constant's, and keep operand's, on one card:
 
     done when  mutastic verify m0f04c581,mc5b1b361,mebd4cb5e,mbed3c12d,ma0fa708a,m9d8f7916,mb750003e fixtures/operators passes
     reproduce  mutastic run --only=m0f04c581,mc5b1b361,mebd4cb5e,mbed3c12d,ma0fa708a,m9d8f7916,mb750003e fixtures/operators
+    or ignore  mutastic ignore <id> --reason="<why>" fixtures/operators for each of m0f04c581, mc5b1b361, mebd4cb5e, mbed3c12d, ma0fa708a, m9d8f7916, mb750003e
 ```
 
 **The test that catches it:** one that states the numbers, with an input where each of them shows.
@@ -499,6 +505,7 @@ fn a_flag_that_is_set() {
 
     done when  mutastic verify ma32c7819,maace5f2b fixtures/operators passes
     reproduce  mutastic run --only=ma32c7819,maace5f2b fixtures/operators
+    or ignore  mutastic ignore <id> --reason="<why>" fixtures/operators for each of ma32c7819, maace5f2b
 ```
 
 **The test that catches it:** one with a flag that isn't set.
@@ -559,6 +566,7 @@ fn points_add_up() {
 
     done when  mutastic verify mcc88a618 fixtures/operators passes
     reproduce  mutastic run --only=mcc88a618 fixtures/operators
+    or ignore  mutastic ignore mcc88a618 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one whose result doesn't fit the type, asserting there's no answer.
@@ -628,6 +636,7 @@ The test only moves forwards, where both agree:
 
     done when  mutastic verify m874bc313 fixtures/operators passes
     reproduce  mutastic run --only=m874bc313 fixtures/operators
+    or ignore  mutastic ignore m874bc313 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a negative number that doesn't divide exactly.

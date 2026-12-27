@@ -34,3 +34,4 @@
 
     [2mdone when [0m mutastic verify m0f04c581,mc5b1b361,mebd4cb5e,mbed3c12d,ma0fa708a,m9d8f7916,mb750003e fixtures/operators [2mpasses[0m
     [2mreproduce [0m mutastic run --only=m0f04c581,mc5b1b361,mebd4cb5e,mbed3c12d,ma0fa708a,m9d8f7916,mb750003e fixtures/operators
+    [2mor ignore [0m mutastic ignore <id> --reason="<why>" fixtures/operators for each of m0f04c581, mc5b1b361, mebd4cb5e, mbed3c12d, ma0fa708a, m9d8f7916, mb750003e

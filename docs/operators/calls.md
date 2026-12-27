@@ -78,6 +78,7 @@ The test counts the items, so removing the first `push` is caught. Nothing reads
 
     done when  mutastic verify m9dd52d50 fixtures/operators passes
     reproduce  mutastic run --only=m9dd52d50 fixtures/operators
+    or ignore  mutastic ignore m9dd52d50 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that checks the effect: here, the history, not only the count.
@@ -149,6 +150,7 @@ No test visits twice, so nothing needs the name remembered:
 
     done when  mutastic verify m691cb348 fixtures/operators passes
     reproduce  mutastic run --only=m691cb348 fixtures/operators
+    or ignore  mutastic ignore m691cb348 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that checks the effect: that a second visit isn't a first.
@@ -233,6 +235,7 @@ fn no_tip() {
 
     done when  mutastic verify mb171c131 fixtures/operators passes
     reproduce  mutastic run --only=mb171c131 fixtures/operators
+    or ignore  mutastic ignore mb171c131 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one whose result depends on the new value, not one where the earlier
@@ -299,6 +302,7 @@ fn paying_gives_the_total() {
 
     done when  mutastic verify m17121fd7 fixtures/operators passes
     reproduce  mutastic run --only=m17121fd7 fixtures/operators
+    or ignore  mutastic ignore m17121fd7 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that makes the change and then looks at the field.
@@ -375,6 +379,7 @@ The test checks what muting keeps, but not that it mutes:
 
     done when  mutastic verify m0af1aacd fixtures/operators passes
     reproduce  mutastic run --only=m0af1aacd fixtures/operators
+    or ignore  mutastic ignore m0af1aacd --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that checks the field the update sets.

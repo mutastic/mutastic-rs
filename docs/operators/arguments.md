@@ -63,6 +63,7 @@ No test gives a name with spaces round it:
 
    done when  mutastic verify m3b69ecd2 fixtures/operators passes
    reproduce  mutastic run --only=m3b69ecd2 fixtures/operators
+   or ignore  mutastic ignore m3b69ecd2 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a value the call changes: here, spaces to trim.
@@ -136,6 +137,7 @@ With the range turned round, nothing is a percent, and 150 still isn't:
 
     done when  mutastic verify m1a3c85a8 fixtures/operators passes
     reproduce  mutastic run --only=m1a3c85a8 fixtures/operators
+    or ignore  mutastic ignore m1a3c85a8 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that passes values whose order shows: here, a percentage that is
@@ -198,6 +200,7 @@ fn full_price_without_a_coupon() {
 
     done when  mutastic verify m51d65a09 fixtures/operators passes
     reproduce  mutastic run --only=m51d65a09 fixtures/operators
+    or ignore  mutastic ignore m51d65a09 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one whose result depends on the parameter: here, a coupon.
@@ -269,6 +272,7 @@ fn the_best_comes_first() {
 
     done when  mutastic verify m6bcfe468 fixtures/operators passes
     reproduce  mutastic run --only=m6bcfe468 fixtures/operators
+    or ignore  mutastic ignore m6bcfe468 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that depends on the last value, not only on the others.
@@ -345,6 +349,7 @@ fn a_calm_greeting() {
 
     done when  mutastic verify m68aafb6e fixtures/operators passes
     reproduce  mutastic run --only=m68aafb6e fixtures/operators
+    or ignore  mutastic ignore m68aafb6e --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one where the value given changes the result.
@@ -405,6 +410,7 @@ The test's price has two decimal places already, so it reads the same either way
 
     done when  mutastic verify m3fbe28af fixtures/operators passes
     reproduce  mutastic run --only=m3fbe28af fixtures/operators
+    or ignore  mutastic ignore m3fbe28af --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one whose result depends on which way the flag is.

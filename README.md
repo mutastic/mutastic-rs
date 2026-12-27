@@ -60,6 +60,7 @@ On `fixtures/pricing`, a small crate in this repository whose tests reach every 
 
     done when  mutastic verify mb2f8ae57 fixtures/pricing passes
     reproduce  mutastic run --only=mb2f8ae57 fixtures/pricing
+    or ignore  mutastic ignore mb2f8ae57 --reason="<why>" fixtures/pricing
 
      Score  90.9%   PASS  1 missed, above the threshold of 80.
 ```

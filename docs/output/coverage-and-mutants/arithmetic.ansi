@@ -15,3 +15,4 @@
 
     [2mdone when [0m mutastic verify m3590a884 fixtures/checkout [2mpasses[0m
     [2mreproduce [0m mutastic run --only=m3590a884 fixtures/checkout
+    [2mor ignore [0m mutastic ignore m3590a884 --reason="<why>" fixtures/checkout

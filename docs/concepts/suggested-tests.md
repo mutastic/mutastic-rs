@@ -31,6 +31,7 @@ would catch it, found by running your code:
 
    done when  mutastic verify m416bb0e1 fixtures/suggestions passes
    reproduce  mutastic run --only=m416bb0e1 fixtures/suggestions
+   or ignore  mutastic ignore m416bb0e1 --reason="<why>" fixtures/suggestions
 ```
 
 ## How it's found

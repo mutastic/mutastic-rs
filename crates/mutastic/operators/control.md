@@ -72,6 +72,7 @@ fn every_zone_within_a_week() {
 
    done when  mutastic verify mc9468457 fixtures/operators passes
    reproduce  mutastic run --only=mc9468457 fixtures/operators
+   or ignore  mutastic ignore mc9468457 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a value that reaches the arm, asserting what it does.
@@ -139,6 +140,7 @@ difference:
 
     done when  mutastic verify mde47e51e fixtures/operators passes
     reproduce  mutastic run --only=mde47e51e fixtures/operators
+    or ignore  mutastic ignore mde47e51e --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a second match after the first.

@@ -57,7 +57,7 @@ crates the tests run mutastic on.
 
 A job spelled in cargo's words is spelled differently in the Java edition, and again after a
 change of build tool. So the everyday ones are recipes in the [justfile](justfile), a word each,
-meaning the same in both editions: `just --list` shows them, `just check` runs everything a pull
+meaning the same in every edition: `just --list` shows them, `just check` runs everything a pull
 request needs to pass, and `just ci` what CI runs. Each is one line over cargo or a script, which
 the justfile shows (`just test` is `cargo test --locked`), so the work can still be done without
 it. Call `cargo` directly only for a job no recipe covers.
@@ -101,15 +101,15 @@ unless another is named.
 
 ## Keeping the editions level
 
-The Rust and Java editions are held to one contract, `mutastic.contract/v1`, kept in the Java
+The Rust, Java and Swift editions are held to one contract, `mutastic.contract/v1`, kept in the Java
 repository at
 [`docs/public/contract/v1.json`](https://github.com/mutastic/mutastic/blob/main/docs/public/contract/v1.json).
-It holds what both must agree on (the command line, error codes and exit codes, help's layout,
-the summary's rows, the agent format's lines, the events' and mutation.json's key paths, the
-schemas by hash) and a `differences` list: each way an edition differs, as `engine` (with a
-reason), `dated` (with an `until`) or `pending` (with an issue).
-[Keeping the editions level](https://github.com/mutastic/mutastic/blob/main/CONTRIBUTING.md#keeping-the-editions-level)
-in the Java repository says how it works.
+It holds what every edition must agree on (the command line, error codes and exit codes, help's
+layout, the summary's rows, the agent format's lines, the events' and mutation.json's key paths, the
+schemas by hash) and a `differences` list: each way an edition differs, as `engine` (with a reason),
+`dated` (with an `until`) or `pending` (with an issue). [Keeping the editions
+level](https://github.com/mutastic/mutastic/blob/main/CONTRIBUTING.md#keeping-the-editions-level) in
+the Java repository says how it works.
 
 - **The check** is `tests/e2e/contract.rs`. It runs the built binary on a copy of `fixtures/pricing`,
   reads `docs/commands.json`, and fails on any difference the contract doesn't record for `rust`,
@@ -125,9 +125,9 @@ in the Java repository says how it works.
   runs the check.
 - **The weekly drift job** (`.github/workflows/contract-drift.yml`) runs the check against mutastic
   main, and fails visibly when the two have moved apart.
-- **A new edition** built on this one (Swift) starts from `tests/e2e/contract.rs` and its own port of
-  the pricing fixture, adds itself to the contract's `editions`, and records each failure as a
-  difference.
+- **A new edition** built on this one, as Swift's is, starts from `tests/e2e/contract.rs` and its
+  own port of the pricing fixture, adds itself to the contract's `editions`, and records each
+  failure as a difference.
 
 ## The corpus
 

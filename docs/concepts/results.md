@@ -424,6 +424,7 @@ Nine digits always fit in a `u32`, so the fast way reads them exactly; past nine
 
    done when  mutastic verify m67fc8fc1,m323add87 fixtures/fastpath passes
    reproduce  mutastic run --only=m67fc8fc1,m323add87 fixtures/fastpath
+   or ignore  mutastic ignore <id> --reason="<why>" fixtures/fastpath for each of m67fc8fc1, m323add87
 ```
 
 The card asks for a test at exactly 9 digits, and there's one already: it passes either way. When

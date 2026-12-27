@@ -18,15 +18,17 @@ day.
 
 ## The release train
 
-From 1.4.0, a minor release leaves every second Tuesday, both editions together for `X.Y.0`, the
-Java edition first, then this one, as above; the Java edition's
+From 1.4.0, a minor release leaves every second Tuesday, every edition together for `X.Y.0`: the
+Java edition first, then this one, as above, then the Swift edition's, whose
+[RELEASING.md](https://github.com/mutastic/mutastic-swift/blob/main/RELEASING.md) has its own steps
+and gates. The Java edition's
 [RELEASING.md](https://github.com/mutastic/mutastic/blob/main/RELEASING.md#the-release-train) has
-this same section. Tuesday is a proposal: the day is Brian's to change. A change that misses a
-train waits for the next one.
+this same section, and the gates below are the Java and Rust editions'. Tuesday is a proposal: the
+day is Brian's to change. A change that misses a train waits for the next one.
 
 - **The cut-off.** A train takes the `changes/` entries merged by the day before it.
-- **The gates.** It leaves only when this repository's nightly corpus (`corpus.yml`) is green, the
-  Java edition's corpus to come; `scripts/release-check.sh X.Y.0` passes in both editions
+- **The gates.** It leaves only when both editions' nightly corpus (`corpus.yml`) is green, and the
+  Java edition's run on the candidate too; `scripts/release-check.sh X.Y.0` passes in both editions
   ([Each release](#each-release)); and the candidate run passes (`candidate-run.yml`,
   [Before tagging](#before-tagging)).
 - **A release candidate,** `vX.Y.0-rc1`, is a GitHub pre-release only, never a Central release:
@@ -47,11 +49,11 @@ train waits for the next one.
 Each step is a recipe in `just --list`'s `release` group. **Brian's** publishes, so only Brian runs
 it; an agent may run the rest. The sections below say what each does.
 
-`just release-status X.Y.Z`, at any step, says which gates are ready in both editions, as GitHub
-has them: the Java edition's Nightly, both corpora and the Java one's on the candidate, both
-candidates, each release pull request's checks, the environments and tag rulesets, Central's month
-and the contract's pending entries. One line a gate, ready, waiting or failing, with its run or
-link; it exits non-zero while one isn't ready. It only reads, through `gh`, and the Java
+`just release-status X.Y.Z`, at any step, says which gates are ready in the Java and Rust editions,
+as GitHub has them: the Java edition's Nightly, both corpora and the Java one's on the candidate,
+both candidates, each release pull request's checks, the environments and tag rulesets, Central's
+month and the contract's pending entries. One line a gate, ready, waiting or failing, with its run
+or link; it exits non-zero while one isn't ready. It only reads, through `gh`, and the Java
 repository keeps the same script.
 
 1. `just release-prepare X.Y.Z`, from `main`: the release commit on `release-X.Y.Z` and its pull
@@ -260,14 +262,16 @@ the next patch.
 ### The token, until trusted publishing
 
 crates.io's trusted publishing, which gives the job a token for each run with no secret kept,
-can only be set up on a crate that's been published once, and `mutastic-core` never has. So the
-first release publishes with an API token in the `release` environment, `CARGO_REGISTRY_TOKEN`,
-which `.github/secrets.yml` says where Bitwarden keeps. Once, before the first release that
-publishes, **Brian's**:
+can only be set up on a crate that's been published once. Releases have published the crates since
+1.5.1, so it can be set up now, as [below](#trusted-publishing). Until it is, a release publishes
+with an API token in the `release` environment, `CARGO_REGISTRY_TOKEN`, which
+`.github/secrets.yml` says where Bitwarden keeps. To make it, or replace one that has expired,
+**Brian's**:
 
 1. On crates.io (*Account Settings*, *API Tokens*), a token with the scopes `publish-new` and
-   `publish-update`, limited to the crates above (and proptastic's, `cargo-proptastic` and
-   `proptastic`, for its first release), with an expiry. Paste it into the Bitwarden item
+   `publish-update`, limited to the crates above and proptastic's four, `proptastic-files`,
+   `proptastic-probes`, `proptastic-macros` and `proptastic`, whose releases use the same token,
+   with an expiry. Paste it into the Bitwarden item
    `crates.io.token`, folder `tastic.releases`, custom field `token`.
 2. `gh-secrets-bw sync --repo mutastic/mutastic-rs`, which checks it's shaped as a crates.io token
    and sets it in `release`. There's no check workflow: crates.io has no read-only call a
@@ -275,7 +279,7 @@ publishes, **Brian's**:
 
 ### Trusted publishing
 
-After that first release, **Brian's**: on each crate's page on crates.io (*Settings*, *Trusted
+**Brian's**: on each crate's page on crates.io (*Settings*, *Trusted
 Publishing*, *Add*, GitHub), all six, owner `mutastic`, repository `mutastic-rs`, workflow
 `release.yml`, environment `release`. Then the publish job moves to `rust-lang/crates-io-auth-action`,
 and the secret and the Bitwarden item's token go: delete the secret (`gh secret delete

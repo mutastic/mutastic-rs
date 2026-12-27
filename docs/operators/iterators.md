@@ -56,6 +56,7 @@ fn one_late_invoice() {
 
    done when  mutastic verify m2f11fb5d fixtures/operators passes
    reproduce  mutastic run --only=m2f11fb5d fixtures/operators
+   or ignore  mutastic ignore m2f11fb5d --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a mix: some elements that match and some that don't.
@@ -130,6 +131,7 @@ No test has an unpaid order to leave out:
 
     done when  mutastic verify ma6f92819 fixtures/operators passes
     reproduce  mutastic run --only=ma6f92819 fixtures/operators
+    or ignore  mutastic ignore ma6f92819 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one whose input the stage has to change: here, an unpaid order the
@@ -191,6 +193,7 @@ fn totals_add_up() {
 
     done when  mutastic verify m23f62e2d fixtures/operators passes
     reproduce  mutastic run --only=m23f62e2d fixtures/operators
+    or ignore  mutastic ignore m23f62e2d --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that checks what the stage does.

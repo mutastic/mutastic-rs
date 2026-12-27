@@ -26,3 +26,4 @@
 
     [2mdone when [0m mutastic verify m68aafb6e fixtures/operators [2mpasses[0m
     [2mreproduce [0m mutastic run --only=m68aafb6e fixtures/operators
+    [2mor ignore [0m mutastic ignore m68aafb6e --reason="<why>" fixtures/operators

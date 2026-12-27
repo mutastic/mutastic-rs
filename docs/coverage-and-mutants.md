@@ -282,6 +282,7 @@ line; nothing checked what it worked out.
 
     done when  mutastic verify m3590a884 fixtures/checkout passes
     reproduce  mutastic run --only=m3590a884 fixtures/checkout
+    or ignore  mutastic ignore m3590a884 --reason="<why>" fixtures/checkout
 ```
 
 ### Return values
@@ -309,6 +310,7 @@ is less than 250:
 
     done when  mutastic verify mc509a35e fixtures/checkout passes
     reproduce  mutastic run --only=mc509a35e fixtures/checkout
+    or ignore  mutastic ignore mc509a35e --reason="<why>" fixtures/checkout
 ```
 
 ### Removed calls
@@ -334,6 +336,7 @@ gone, both pass:
 
     done when  mutastic verify ma1e58306 fixtures/checkout passes
     reproduce  mutastic run --only=ma1e58306 fixtures/checkout
+    or ignore  mutastic ignore ma1e58306 --reason="<why>" fixtures/checkout
 ```
 
 The tests that check the results catch all three: they assert what `pay()` returns and what's on
