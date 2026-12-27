@@ -239,6 +239,7 @@ words:
 
    done when  mutastic verify m06d09770 fixtures/configured passes
    reproduce  mutastic run --only=m06d09770 fixtures/configured
+   or ignore  mutastic ignore m06d09770 --reason="<why>" fixtures/configured
 ```
 
 ### Rewrites
@@ -308,6 +309,7 @@ A test that never sets a port can't tell the fallback from the port set:
 
     done when  mutastic verify m294c8110 fixtures/configured passes
     reproduce  mutastic run --only=m294c8110 fixtures/configured
+    or ignore  mutastic ignore m294c8110 --reason="<why>" fixtures/configured
 ```
 
 What differs from the Java edition: mutastic reads source without types, so a rule matches a call

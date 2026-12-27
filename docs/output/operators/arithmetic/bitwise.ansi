@@ -24,3 +24,4 @@
 
     [2mdone when [0m mutastic verify ma32c7819,maace5f2b fixtures/operators [2mpasses[0m
     [2mreproduce [0m mutastic run --only=ma32c7819,maace5f2b fixtures/operators
+    [2mor ignore [0m mutastic ignore <id> --reason="<why>" fixtures/operators for each of ma32c7819, maace5f2b

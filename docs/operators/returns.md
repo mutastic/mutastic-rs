@@ -89,6 +89,7 @@ The only test spends too little to earn a point, so a function that always retur
 
    done when  mutastic verify m5dafbb78 fixtures/operators passes
    reproduce  mutastic run --only=m5dafbb78 fixtures/operators
+   or ignore  mutastic ignore m5dafbb78 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that asserts a result other than the mutant's: here, a spend that
@@ -149,6 +150,7 @@ fn spaces_are_ignored() {
 
     done when  mutastic verify m18c28709 fixtures/operators passes
     reproduce  mutastic run --only=m18c28709 fixtures/operators
+    or ignore  mutastic ignore m18c28709 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one where the expression before `?` fails, asserting the error comes
@@ -264,6 +266,7 @@ fn a_good_code() {
 
     done when  mutastic verify m4f13eb3c fixtures/operators passes
     reproduce  mutastic run --only=m4f13eb3c fixtures/operators
+    or ignore  mutastic ignore m4f13eb3c --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that calls the function and asserts a result other than that
@@ -330,6 +333,7 @@ Without the early return, `"".parse()` fails too, and the test still gets an err
 
     done when  mutastic verify ma1f287d8 fixtures/operators passes
     reproduce  mutastic run --only=ma1f287d8 fixtures/operators
+    or ignore  mutastic ignore ma1f287d8 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one where it fails, asserting that it's this error, not one that

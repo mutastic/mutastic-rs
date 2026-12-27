@@ -24,3 +24,4 @@
 
    [2mdone when [0m mutastic verify m7c2deaec,m9fbcbdb2 fixtures/operators [2mpasses[0m
    [2mreproduce [0m mutastic run --only=m7c2deaec,m9fbcbdb2 fixtures/operators
+   [2mor ignore [0m mutastic ignore <id> --reason="<why>" fixtures/operators for each of m7c2deaec, m9fbcbdb2

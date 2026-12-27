@@ -22,3 +22,4 @@
 
     [2mdone when [0m mutastic verify m328e06d3 fixtures/operators [2mpasses[0m
     [2mreproduce [0m mutastic run --only=m328e06d3 fixtures/operators
+    [2mor ignore [0m mutastic ignore m328e06d3 --reason="<why>" fixtures/operators

@@ -65,6 +65,7 @@ which way the check went:
 
    done when  mutastic verify maedc1a33 fixtures/operators passes
    reproduce  mutastic run --only=maedc1a33 fixtures/operators
+   or ignore  mutastic ignore maedc1a33 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a value and one without, asserting what each does.
@@ -133,6 +134,7 @@ The test chose the size that's also the default:
 
     done when  mutastic verify m328e06d3 fixtures/operators passes
     reproduce  mutastic run --only=m328e06d3 fixtures/operators
+    or ignore  mutastic ignore m328e06d3 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that gets the value out, with a value unlike the default.
@@ -192,6 +194,7 @@ fn the_configured_port() {
 
     done when  mutastic verify m9e594423,ma9fa63c7 fixtures/operators passes
     reproduce  mutastic run --only=m9e594423,ma9fa63c7 fixtures/operators
+    or ignore  mutastic ignore <id> --reason="<why>" fixtures/operators for each of m9e594423, ma9fa63c7
 ```
 
 **The test that catches it:** a value that isn't the default, and none at all.
@@ -245,6 +248,7 @@ No test calls `largest` with no values, so nothing needs the 0:
 
     done when  mutastic verify m07e8bfcc fixtures/operators passes
     reproduce  mutastic run --only=m07e8bfcc fixtures/operators
+    or ignore  mutastic ignore m07e8bfcc --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with nothing there.
@@ -302,6 +306,7 @@ fn an_ordinary_age() {
 
     done when  mutastic verify m5a861387 fixtures/operators passes
     reproduce  mutastic run --only=m5a861387 fixtures/operators
+    or ignore  mutastic ignore m5a861387 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a value the filter must turn away.

@@ -73,6 +73,7 @@ fn small_orders_pay_for_delivery() {
 
    done when  mutastic verify m27535e4c fixtures/operators passes
    reproduce  mutastic run --only=m27535e4c fixtures/operators
+   or ignore  mutastic ignore m27535e4c --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one at the edge. Totals of 20 and 80 pass either way; only 50 tells
@@ -215,6 +216,7 @@ fn members_are_welcomed_back() {
 
     done when  mutastic verify m62a2d487 fixtures/operators passes
     reproduce  mutastic run --only=m62a2d487 fixtures/operators
+    or ignore  mutastic ignore m62a2d487 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one for each answer the condition can give. The card names the one no
@@ -346,6 +348,7 @@ fn ships_when_paid_and_in_stock() {
 
     done when  mutastic verify m069e3be4 fixtures/operators passes
     reproduce  mutastic run --only=m069e3be4 fixtures/operators
+    or ignore  mutastic ignore m069e3be4 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one where the two sides disagree, each way round: paid but out of
@@ -434,6 +437,7 @@ fn restock_when_low() {
 
     done when  mutastic verify m0afcf739 fixtures/operators passes
     reproduce  mutastic run --only=m0afcf739 fixtures/operators
+    or ignore  mutastic ignore m0afcf739 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one on the side where the two disagree, which the card names: here,
@@ -512,6 +516,7 @@ fn weekend_days_are_known() {
 
     done when  mutastic verify m4f55c224 fixtures/operators passes
     reproduce  mutastic run --only=m4f55c224 fixtures/operators
+    or ignore  mutastic ignore m4f55c224 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one that checks the answer on each side: a weekend day, and a weekday.

@@ -14,3 +14,4 @@
 
     [2mdone when [0m mutastic verify m294c8110 fixtures/configured [2mpasses[0m
     [2mreproduce [0m mutastic run --only=m294c8110 fixtures/configured
+    [2mor ignore [0m mutastic ignore m294c8110 --reason="<why>" fixtures/configured

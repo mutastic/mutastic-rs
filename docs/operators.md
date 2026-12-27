@@ -88,11 +88,11 @@ type is rejected by the compiler and reported as unviable, never run.
 
 ## Parity with the Java edition
 
-The Java edition has 48 operator ids. **42 carry over** with the same meaning, all implemented;
-**6 don't**, for want of the language feature they change. mutastic for Rust adds **4 ids of its
+Most of the Java edition's operator ids carry over with the same meaning, all implemented. **8
+don't**, for want of the language feature they change. mutastic for Rust adds **4 ids of its
 own**, each in the family it fits, and implements one of the Java edition's plugin operators.
 
-- **Not carried over (6):** `mutastic/flip-increment` (no `++`; `+=` and `-=` are math's),
+- **Not carried over (8):** `mutastic/flip-increment` (no `++`; `+=` and `-=` are math's),
   `library/omit-argument` (no overloading), the three `predicate/*` ids (no `Predicate`
   combinators in std; `&&` and `!` inside a closure are logical connector's and other
   comparison's), `mutastic/drop-catch-type` (no multi-catch).

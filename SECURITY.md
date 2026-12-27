@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Fixes ship as a patch release of the latest minor version (1.0.x today), for both editions. Older
-minor versions aren't patched: upgrade to the latest to get a fix.
+Fixes ship as a patch release of the latest minor version, for every edition. Older minor versions
+aren't patched: upgrade to the latest to get a fix.
 
 ## Reporting a vulnerability
 
@@ -64,7 +64,8 @@ mutastic's unsafe code is all in one crate, `crates/tastic-terminal`: a handful 
 calls for the terminal's width, its input mode and signals, each in a block of its own that says
 why it's sound, run nightly under Miri and AddressSanitizer. The rest of the workspace forbids it
 (`unsafe_code = "forbid"`). mutastic runs no network services. Its
-only network requests are for the Java edition, in a Maven or Gradle project: it looks up the
-Java edition's GitHub releases at most once a day, downloads one with `curl` the first time it's
-needed, and checks it against the release's `SHA256SUMS` before keeping it in `~/.mutastic`.
-`MUTASTIC_JAVA_RELEASES` points it at a mirror. For a Rust project it fetches nothing.
+only network requests are for another edition: the Java one in a Maven or Gradle project, the Swift
+one in a SwiftPM package or an Xcode project. It looks up that edition's GitHub releases at most
+once a day, downloads one with `curl` the first time it's needed, and checks it against the
+release's `SHA256SUMS` before keeping it in `~/.mutastic`. `MUTASTIC_JAVA_RELEASES` and
+`MUTASTIC_SWIFT_RELEASES` point it at a mirror. For a Rust project it fetches nothing.

@@ -237,6 +237,11 @@ fn card(output: &str, ids: &BTreeSet<String>) -> Option<String> {
                 let end = (index..lines.len())
                     .find(|&i| lines[i].trim_start().starts_with("reproduce"))
                     .unwrap();
+                // `or propose` and `or ignore`, where the card offers them.
+                let more = lines[end + 1..]
+                    .iter()
+                    .take_while(|line| line.trim_start().starts_with("or "));
+                let end = end + more.count();
                 return Some(coloured[first..=end].join("\n") + "\n");
             }
         }

@@ -61,6 +61,7 @@ fn plain_lines_are_not_comments() {
 
    done when  mutastic verify m739423e6 fixtures/operators passes
    reproduce  mutastic run --only=m739423e6 fixtures/operators
+   or ignore  mutastic ignore m739423e6 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** text with what's looked for at one end only.
@@ -129,6 +130,7 @@ At exactly the cap, `min` and `max` agree:
 
     done when  mutastic verify m5bb85f22 fixtures/operators passes
     reproduce  mutastic run --only=m5bb85f22 fixtures/operators
+    or ignore  mutastic ignore m5bb85f22 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one on the side the code guards against.
@@ -190,6 +192,7 @@ apart:
 
     done when  mutastic verify m1c9a050a fixtures/operators passes
     reproduce  mutastic run --only=m1c9a050a fixtures/operators
+    or ignore  mutastic ignore m1c9a050a --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one where what's searched for appears twice.
@@ -250,6 +253,7 @@ fn sorting_keeps_every_name() {
 
     done when  mutastic verify m6a7d7d94 fixtures/operators passes
     reproduce  mutastic run --only=m6a7d7d94 fixtures/operators
+    or ignore  mutastic ignore m6a7d7d94 --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with input out of order, asserting the order that comes out.
@@ -314,6 +318,7 @@ With one reading, it's both the first and the last:
 
     done when  mutastic verify m0052d2da fixtures/operators passes
     reproduce  mutastic run --only=m0052d2da fixtures/operators
+    or ignore  mutastic ignore m0052d2da --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one with a collection whose ends differ, asserting which end comes
@@ -378,6 +383,7 @@ With one column there's nothing to separate:
 
     done when  mutastic verify m55b8a89c fixtures/operators passes
     reproduce  mutastic run --only=m55b8a89c fixtures/operators
+    or ignore  mutastic ignore m55b8a89c --reason="<why>" fixtures/operators
 ```
 
 **The test that catches it:** one whose result depends on the text.
