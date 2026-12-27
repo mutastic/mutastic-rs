@@ -68,7 +68,9 @@ It downloads the release's archive for this machine, checks it against the relea
 `SHA256SUMS`, and refuses one that doesn't match. It keeps the release in
 `~/.mutastic/native-<version>` and links `mutastic` and `cargo-mutastic` into `~/.local/bin`. If
 `~/.local/bin` isn't on your `PATH`, it prints the line to add for your shell. It writes nowhere
-else, so removing those two directories uninstalls it.
+else. To uninstall, delete the `~/.mutastic` folder and the two links, `~/.local/bin/mutastic` and
+`~/.local/bin/cargo-mutastic`. Leave the rest of `~/.local/bin`: other tools keep their commands
+there.
 
 If an earlier installer linked `~/.local/bin/mutastic` to the Java edition, this one replaces that
 link. The Java edition's releases stay in `~/.mutastic`, where `mutastic` finds and uses them.

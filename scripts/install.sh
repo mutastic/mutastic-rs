@@ -8,8 +8,8 @@
 # against the release's SHA256SUMS, and links `mutastic` and `cargo-mutastic` into ~/.local/bin.
 # Run it again to update. In a Cargo project mutastic runs itself; the first time it runs in a Maven
 # or Gradle project, it fetches its Java edition into ~/.mutastic too, which needs JDK 25, and in a
-# SwiftPM package or Xcode project its Swift edition, on macOS and Linux. Nothing is installed
-# outside those two directories, so removing them uninstalls it.
+# SwiftPM package or Xcode project its Swift edition, on macOS and Linux. To uninstall, delete
+# ~/.mutastic and the two links in ~/.local/bin; the rest of that folder is other tools'.
 #
 # In Git Bash, MSYS2 or Cygwin, which run on Windows, it installs the Windows build, as
 # scripts/install.ps1 does from PowerShell: the same release and folders, so either updates the
