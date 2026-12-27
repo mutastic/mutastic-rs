@@ -11,6 +11,7 @@ const NAMES: usize = 16;
 /// Makes the directory `path`, readable and writable by this person alone. It fails when anything
 /// is there already, a link included, so what's in it is only what this process puts there.
 pub fn create(path: &Path) -> std::io::Result<()> {
+    #[cfg_attr(not(unix), expect(unused_mut, reason = "only Unix has a mode to set"))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
