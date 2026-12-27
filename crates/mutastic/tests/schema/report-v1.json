@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://docs.mutastic.io/schemas/report/v1.json",
   "title": "mutastic's additions to mutation.json, v1",
-  "description": "mutation.json follows the mutation-testing report schema (version 2), which other tools read. What mutastic knows beyond it, what its cards and HTML report show, is under one `mutastic` key: at the top level for the run, and on each mutant for that mutant. Both editions write the same. Every field is optional: a field is left out when there's nothing to say. Fields may be added within v1: read what you know. See https://docs.mutastic.io/reference/schemas/.",
+  "description": "mutation.json follows the mutation-testing report schema (version 2), which other tools read. What mutastic knows beyond it, what its cards and HTML report show, is under one `mutastic` key: at the top level for the run, and on each mutant for that mutant. Every edition writes the same. Every field is optional: a field is left out when there's nothing to say. Fields may be added within v1: read what you know. See https://docs.mutastic.io/reference/schemas/.",
   "type": "object",
   "properties": {
     "mutastic": { "$ref": "#/$defs/run" },
