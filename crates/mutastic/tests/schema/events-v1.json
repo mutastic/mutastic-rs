@@ -227,7 +227,7 @@
             "column": {
               "type": "integer",
               "minimum": 1,
-              "description": "The column, from 1. The Rust edition only."
+              "description": "The column, from 1. The Rust and Swift editions only."
             },
             "class": {
               "type": "string",
@@ -681,7 +681,7 @@
         "timeout": { "$ref": "#/$defs/count", "description": "How many timed out, which counts as caught." },
         "noCoverage": { "$ref": "#/$defs/count", "description": "How many no test reaches." },
         "ignored": { "$ref": "#/$defs/count", "description": "How many were skipped." },
-        "runtimeError": { "$ref": "#/$defs/count", "description": "The Rust edition only: how many crashed in a way no test can be said to have caught, out of the score (`RuntimeError`)." },
+        "runtimeError": { "$ref": "#/$defs/count", "description": "The Rust and Swift editions only: how many crashed in a way no test can be said to have caught, out of the score (`RuntimeError`)." },
         "notReached": {
           "$ref": "#/$defs/count",
           "description": "How many mutants' covering tests all passed without running them (`NotReached`), out of the score: written by an edition that can tell (decision 71)."
