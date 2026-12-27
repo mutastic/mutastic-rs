@@ -250,10 +250,11 @@ fn count<E: Counting>(
     token: &str,
 ) -> Result<Names, String> {
     let checked_out = snapshot(token);
-    let _ = std::fs::remove_dir_all(&checked_out);
-    std::fs::create_dir_all(&checked_out).map_err(|error| error.to_string())?;
+    crate::private::create(&checked_out).map_err(|error| error.to_string())?;
     let prefix = crate::since::git(dir, &["rev-parse", "--show-prefix"]).unwrap_or_default();
-    let index = std::env::temp_dir().join(format!("mutastic-gate-count-{token}.index"));
+    let indexed = crate::private::Private::new("mutastic-gate-count-index")
+        .map_err(|error| error.to_string())?;
+    let index = indexed.path().join("index");
     let git = |args: &[&str]| {
         Command::new("git")
             .args(args)
@@ -267,7 +268,7 @@ fn count<E: Counting>(
     let into = format!("{}/", slashed(&checked_out));
     let copied =
         git(&["read-tree", tree]) && git(&["checkout-index", "-a", &format!("--prefix={into}")]);
-    let _ = std::fs::remove_file(&index);
+    drop(indexed);
     if !copied {
         return Err("git couldn't check out the tree the task started from".into());
     }

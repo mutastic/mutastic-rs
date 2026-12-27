@@ -432,7 +432,12 @@ pub fn tree(dir: &Path) -> String {
     let Some(real) = git(dir, &["rev-parse", "--git-path", "index"]) else {
         return String::new();
     };
-    let index = std::env::temp_dir().join(format!("mutastic-gate-{}.index", std::process::id()));
+    // In a directory of its own: git runs what an index says of the files, so no other account may
+    // In a directory of its own, so the index git is given is this one and no other account's.
+    let Ok(private) = crate::private::Private::new("mutastic-gate") else {
+        return String::new();
+    };
+    let index = private.path().join("index");
     let real = dir.join(real.trim());
     if std::fs::copy(&real, &index).is_err() {
         let _ = std::fs::remove_file(&index);
@@ -456,11 +461,9 @@ pub fn tree(dir: &Path) -> String {
             .filter(|output| output.status.success())
             .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
     };
-    let tree = scratch(&["add", "--all"])
+    scratch(&["add", "--all"])
         .and_then(|_| scratch(&["write-tree"]))
-        .unwrap_or_default();
-    let _ = std::fs::remove_file(&index);
-    tree
+        .unwrap_or_default()
 }
 
 /// Whether the working tree is the commit `base`'s, file for file: a task that changed nothing
