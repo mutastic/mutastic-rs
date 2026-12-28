@@ -8,6 +8,136 @@ newest come first.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
+## 1.6.0 (2026-12-28)
+
+### Scoring changes
+
+- **A boundary the test before it already decides is skipped as `equivalent:`.** In `a > 0 || a >
+  2`, `a > 2` made `a >= 2` differs only when `a` is 2, where `a > 0` already holds, so no test
+  could catch it. The same goes for an `&&` whose earlier test fails at the edge. Proved from the
+  source, for a whole number that can't change compared with an integer literal; the Java edition
+  has it too (mutastic/mutastic#429). Scores can go up; no id changes.
+- **A `cfg!(…)` forced to the value it already has is skipped as `equivalent:`.** On a Mac
+  `cfg!(target_os = "macos")` made always true is the same program, so no test could catch it. It
+  was skipped for `cfg!(debug_assertions)` alone; now it is for any `cfg!` whose value the build
+  says, the target's and the features' too. The one forced the other way still runs. Scores can go
+  up; no id changes.
+
+### Security
+
+- **What mutastic keeps in the temporary folder is yours alone.** On a machine with other accounts,
+  anyone could read the copy of your source the gate counts tests in, and could guess where it put
+  git's index and each test's temporary folder, and make them first. Each is now a new folder only
+  you can open.
+
+### Changes
+
+- **Each crate on crates.io has a page of its own.** `cargo-mutastic`'s page says what mutastic
+  does, how to install it and where its docs are, and links https://docs.mutastic.io/rust/ as its
+  documentation. `mutastic-core` says, in its description, its page and on docs.rs, that it's
+  internal to mutastic and not for direct use. `tastic-cli`, `tastic-output` and `tastic-terminal`
+  say in the same places that they're the Tastic tools' shared internals, used by mutastic and
+  proptastic, and not for direct use. Each is published only so `cargo install cargo-mutastic`
+  builds, and nothing in its API is kept from one release to the next. Each links its API
+  reference on docs.rs.
+
+### Fixes
+
+- **A process a test leaves running no longer holds the run.** Once a test process ended, its
+  run read its output to the end of the pipe, and a process the test had started and left running,
+  a server or a build, held the pipe open for as long as it ran. A test that leaves a `sleep 90`
+  behind took 90 seconds a run; one that never ends held the run forever, past every limit, on one
+  mutant. A run now ends with its test process, passed, failed or timed out as before, and keeps
+  what it printed. A test process stopped for time is now stopped with every process it started
+  before any is killed, so none starts another between the look and the kill.
+- **`--fail-on-new` no longer fails on a mutant that timed out when the baseline was taken.** A
+  timeout counts as caught, so the baseline left it out, and on a faster machine the same mutant
+  could finish with no test failing: a new miss, though nothing had changed. `mutastic baseline`
+  now also writes the mutants that timed out, under `timeouts:`, and `--fail-on-new` says one that
+  is missed now, `1 timed out in the baseline and is missed now: …`, without failing the run. A
+  baseline taken before reads as it did; take it again to add its timeouts.
+- **A test whose coverage run started nothing no longer makes its code look untested.** A test
+  process that exited before its test library said anything, as a Swift Testing run that writes no
+  event stream does, passed with nothing recorded, so the coverage pass took the test to reach no
+  code, and the mutants only it reached came out `not covered`. Such a test now runs again, as a
+  failing one does, up to three times. One that never starts is left out, and a mutant no other
+  test reaches is skipped as `not run: no test started`, as it is when its own tests start none.
+- **A test that fails only for what earlier runs left behind no longer fails the run.** Where
+  tests keep a file in the directory they run in, a mutant can leave it as no test run would, and a
+  test that caught mutants then failed on its own after them: the run exited 3. Such a test now
+  runs once more in a clean copy of that directory, without the files the run's tests made or
+  changed. Passing there, it's named `left files` instead of flaky, `run-finished` and
+  `mutation.json` list it in `leftFiles`, and the run isn't failed for it, though its catches still
+  don't count (decision 79), as in the Java edition.
+- **A mutant reached only by a test that failed for left files says so.** Such a test's catches don't
+  count, so the mutant comes back not covered, and the run said no test reaches its line. It now
+  says `covered only by a test that fails without the mutant` and names the test, in the card and in
+  `coveredOnlyBy`, as for a test that fails on its own (decision 80), as in the Java edition.
+- **A download that meets a busy server is tried again.** GitHub answering with a 429 or a 5xx for
+  a moment ended the installers, `install.sh` and `install.ps1`, and the fetch of the Java or Swift
+  edition, which could then say the release had no `SHA256SUMS` when it does. Each now asks up to
+  three more times, a second or more apart.
+- **A workspace that depends on a crate beside it runs.** `shared = { path = "../shared" }` was looked
+  for from mutastic's copy of the workspace, where there's no such directory, and Cargo stopped. The
+  copy's manifests name a path that leaves the workspace from where it is.
+- **A package with a source that's a symbolic link builds.** mutastic's copy left links out, so a
+  linked file or directory stopped a run with "file not found for module". The copy now has what
+  each link leads to as files of its own, and your files are only ever read.
+- **A module with a `#[path]` is found, mutated and built as Rust reads it:**
+  - In a file like `src/a.rs`, the path is from `src`, not `src/a`. The module it names was left out
+    of the run, and nothing said so. So were the modules of that module.
+  - With `..` in the path, the module's mutants never went live, and its functions read as reached by
+    no test.
+  - One that leads outside the workspace stopped the run: `couldn't find file`. The run goes on now,
+    and that file isn't mutated. An `include!`, `include_str!` or `include_bytes!` works the same way.
+- **A slow test is no longer called flaky.** The coverage pass stops a test at 5 minutes and runs it
+  again. One that takes nearly that long could be stopped, then pass, and was reported as `failed,
+  then passed`, so you'd look for something random in it. It's now named `too slow`, with the limit
+  and how long it took when it passed, and what brings it back: make it faster or split it. The
+  events say it too, as `stopped` in its `flakyEvidence`.
+- **A mutant that damages a test's data file no longer fails the run.** A test can read a file beside
+  it by its whole path, from `CARGO_MANIFEST_DIR`. Once a mutant emptied or deleted that file, every
+  test that read it failed with or without a mutant, and a clean copy of the directory didn't help,
+  so the run exited 3 and called them flaky. Such files are now put back as the project has them, in
+  mutastic's copy, and each test runs once more. One that passes is named under `left files`, and
+  the run doesn't fail for it.
+- **A test that runs one of your project's scripts runs it.** mutastic's copy of the project left
+  out which files can be run, so a test or build script that ran one failed with `Permission denied`
+  there, though it passes under `cargo test`.
+- **Install says how to uninstall the command safely.** It said to remove `~/.local/bin`, where
+  other tools keep their commands too. Delete `~/.mutastic` and only our two links in
+  `~/.local/bin`
+
+### Internal
+
+- **The docs, held to the editions' contract.** `just docs-check` (`scripts/docs-check.sh`) runs
+  the contract's shared docs check at the newest pin: the files every edition has, the README's
+  headings, links and output, CONTRIBUTING's headings and the latest release in the changelog. CI
+  runs it on every change, with `just doc`, the crates' API reference built with every warning an
+  error, and the release check runs it too. The README's card is the one mutastic prints now, with
+  its `= operator` line, and the contract is pinned past the events schema's
+  `caughtByDisplayName`, which the Rust edition takes and doesn't yet give.
+- **Each docs page's copy of its output is its capture.** The site shows a page's output from its
+  capture, and GitHub the page's own copy, which had drifted on 98 of 154 blocks, most missing the
+  card's `= operator` line. `every_output_block_is_its_capture` now fails a copy that isn't its
+  capture, and `just docs-output` writes the copies after the captures.
+- **A release's GitHub notes are written for the reader.** They were its section of CHANGELOG.md,
+  every change in the words of someone working on mutastic. Each release now publishes
+  `release-notes/X.Y.Z.md` instead, a few highlights written for the release commit, benefit first
+  and with no pull request or decision numbers, then a link to the changelog's section.
+  `scripts/changelog.sh notes` fails without them, so `release-prepare`, `release-check` and the
+  release workflow all stop first; RELEASING.md's "Release notes" says how to write them.
+- **mutastic-core carries a test's display name to every place that names a catching test.** An
+  edition whose test library gives a test a name to be shown by, Swift Testing's `@Test("…")`,
+  sets it on the `Test` it lists, and the core names the test that caught a mutant beside it:
+  ` ("…")` in the text formats, `verify` and `explain`, as the edition's language writes a string
+  literal, and `caughtByDisplayName` in the events, `mutation.json` and a share's events (decision
+  83). libtest gives a test none, so the Rust edition's output is as it was.
+- **The events schema copy follows the Java edition's folded constants.** run-finished's
+  `notMutated` descriptions now say what the Java edition counts in `const` and `constIn`, and
+  the contract is pinned at mutastic#527, so the weekly drift check and a later pin find the
+  copy the same as the contract's. The schema's shape is unchanged.
+
 ## 1.5.4 (2026-12-17)
 
 ### Card changes

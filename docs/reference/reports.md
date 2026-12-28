@@ -135,7 +135,7 @@ toolchain's version and the start time left out:
   },
   "framework": {
     "name": "mutastic",
-    "version": "1.5.4"
+    "version": "1.6.0"
   },
   "mutastic": {
     "edition": "rust",
