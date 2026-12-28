@@ -6,14 +6,14 @@ once, with every mutant in it, and picks which one is live when the tests run. W
 
 <!-- output: concepts/run-progress -->
 ```text
-mutastic 1.5.4 · reading the Cargo package…
-building  11 mutants in one build · 4 workers
-built     11 mutants in 861ms · 2 rounds (check and build), none withdrawn
-coverage  3 tests on rustc 1.100.0 in 32ms · 11 mutants
- ❯  pricing  src/lib.rs (11 mutants | 1 missed) 45ms
+mutastic 1.6.0 · reading the Cargo package…
+building  11 mutants in one build · 2 workers
+built     11 mutants in 723ms · 2 rounds (check and build), none withdrawn
+coverage  3 tests on rustc 1.100.1 in 27ms · 11 mutants
+ ❯  pricing  src/lib.rs (11 mutants | 1 missed) 51ms
    × discount() :26 >= becomes >
-ran       11 mutants in 50ms · ✓ 10 caught · ✗ 1 missed · ○ 0 not covered · ⏱ 0 timed out
-checked   1 missed mutant in 4ms · a test to write for 1
+ran       11 mutants in 55ms · ✓ 10 caught · ✗ 1 missed · ○ 0 not covered · ⏱ 0 timed out
+checked   1 missed mutant in 10ms · a test to write for 1
 ```
 
 Each phase says when it ends. While one runs, a terminal shows a line under these, redrawn every

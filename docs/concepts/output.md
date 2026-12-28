@@ -352,13 +352,13 @@ six seconds at a door. Here's the terminal while that mutant runs, with one work
 
 <!-- output: concepts/run-live -->
 ```text
-mutastic 1.5.4 · reading the Cargo package…
+mutastic 1.6.0 · reading the Cargo package…
 building  13 mutants in one build · 1 worker
-built     13 mutants in 1.1s · 2 rounds (check and build), none withdrawn
-coverage  1 test on rustc 1.100.0 in 1.5s · 13 mutants
+built     13 mutants in 599ms · 2 rounds (check and build), none withdrawn
+coverage  1 test on rustc 1.100.1 in 1.5s · 13 mutants
  ❯  courier  src/lib.rs (8 mutants | 1 missed) 13.6s
    × postage() :11 > becomes >=
-⠏ mutants   ━━━━━━━━━━━━━━━━────  81% · 10/13 · ✓ 8 caught · ✗ 1 missed · ○ 1 · ⏱ 0 · 22s · ~5s left
+⠸ mutants   ━━━━━━━━━━━━━━━━────  81% · 10/13 · ✓ 8 caught · ✗ 1 missed · ○ 1 · ⏱ 0 · 22s · ~5s left
    1 [00:00:07] SLOW  src/handover.rs:5 hand_over() signature is always true
 ```
 
