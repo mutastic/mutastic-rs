@@ -11,7 +11,7 @@
 //! of a run takes: what a run finds ([`sites`]), the project ([`project`]), the lines `--at` asks
 //! for ([`at`]) and the run's result ([`run`]); what a card says of a mutant ([`words`]); the
 //! formats and report files ([`report`]); the run's progress ([`progress`]), a split run's
-//! shares ([`shares`]), the gate that holds an agent's task ([`gate`], [`gate_budget`],
+//! shares ([`shares`]), the temporary directories no other account can open ([`private`]), the gate that holds an agent's task ([`gate`], [`gate_budget`],
 //! [`gate_count`]) and what `verify` says ([`verify`]); and the parts an edition plugs into a run,
 //! as traits ([`parts`]), and the run made of them ([`engine`]), its time limits ([`limits`]), the
 //! false-catch guard ([`guard`]) and the likely-flaky tests ([`likely`]); and the commands' bodies
@@ -50,6 +50,7 @@ pub mod limits;
 pub mod nextrun;
 pub mod order;
 pub mod parts;
+pub mod private;
 pub mod progress;
 pub mod project;
 pub mod record;

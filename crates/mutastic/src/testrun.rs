@@ -367,8 +367,12 @@ impl RunTemp {
     fn create() -> Option<RunTemp> {
         let run = RUNS.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("mutastic-test-{}-{run}", std::process::id()));
+        // One a run of the same process id left behind goes first; one that can't be removed is
+        // someone else's, and never used.
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).ok().map(|()| RunTemp(dir))
+        mutastic_core::private::create(&dir)
+            .ok()
+            .map(|()| RunTemp(dir))
     }
 
     /// Makes it the process's temporary directory: `TMPDIR`, which `std::env::temp_dir()` and the
