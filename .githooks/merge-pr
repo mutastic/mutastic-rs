@@ -1,6 +1,6 @@
 #!/bin/sh
-# Squash-merges a pull request through main's merge queue, with a message main's commit check
-# will pass, written before the merge rather than found red after it:
+# Squash-merges a pull request, through main's merge queue when it has one, with a message main's
+# commit check will pass, written before the merge rather than found red after it:
 #
 #   .githooks/merge-pr [--wait] [--admin] <number> [body-file]
 #
@@ -10,20 +10,24 @@
 # while some are still running, since the queue takes the pull request only once they pass. No
 # local branch or checkout is touched.
 #
-# The merge queue tests the pull request merged with the latest main, and with every pull request
-# ahead of it, and merges it only if that passes too. merge-pr adds it to the queue and returns;
-# --wait stays until it lands and prints the commit on main, or says why it left the queue. Run
-# again with --wait on a pull request already queued, it only waits. The queue writes the squash
-# commit itself, and takes its body from the pull request's description when the repository's
-# squash message is the description (PR_BODY): merge-pr writes the body file there first. GitHub
-# deletes the branch once it lands.
+# Without a merge queue on main, it merges straight away, deletes the branch, and checks that main
+# got the message. --admin merges past the checks where the rules let an admin.
 #
-# Without a merge queue on main, it merges straight away, as it did before there was one.
-# With a queue, it waits only on the checks the rules require, as the queue does: a check that
-# isn't required, such as a self-run share, doesn't stop it. --admin skips that wait for checks;
-# with a queue the pull request still goes through it, as the rules let no one merge past it.
-# Without one, --admin merges past the checks where the rules let an admin. The message is
-# checked either way.
+# With a merge queue, which tests the pull request merged with the latest main and every pull
+# request ahead of it, merge-pr adds it to the queue and returns; --wait stays until it lands and
+# prints the commit on main, or says why it left the queue. Run again with --wait on a pull
+# request already queued, it only waits. The queue writes the squash commit itself, and takes its
+# body from the pull request's description when the repository's squash message is the
+# description (PR_BODY): merge-pr writes the body file there first. GitHub deletes the branch once
+# it lands. It waits only on the checks the rules require, as the queue does: a check that isn't
+# required doesn't stop it. --admin skips that wait; the pull request still goes through the
+# queue, as the rules let no one merge past it. The message is checked either way.
+#
+# It asks GitHub over REST, so it also runs in Claude Code's cloud sessions, where GraphQL is
+# refused. One step has no REST call: having a pull request join the queue by itself once its
+# checks pass. That takes GraphQL, or in a cloud session the route given there in its place.
+#
+# Every proptastic and mutastic repository has this same file; keep them the same.
 
 set -eu
 usage() {
@@ -57,28 +61,46 @@ if [ -n "$body" ] && [ ! -r "$body" ]; then
 fi
 hooks=$(cd "$(dirname "$0")" && pwd)
 
-repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-# The pull request as the queue sees it, one line of tab-separated fields: state, merge commit,
-# whether it's queued, whether it's waiting for its checks to join the queue, and where it is.
+repo=$(gh api 'repos/{owner}/{repo}' --jq .full_name)
+tab=$(printf '\t')
+# Every item of a REST list, a page at a time: list <path> <filter for the list> <filter for each>.
+list() {
+  page=1
+  case $1 in *\?*) sep='&' ;; *) sep='?' ;; esac
+  while :; do
+    items=$(gh api "repos/$repo/$1${sep}per_page=100&page=$page" \
+      --jq "($2 | length), ($2[] | $3)") || return 1
+    count=$(printf '%s\n' "$items" | head -n 1)
+    printf '%s\n' "$items" | tail -n +2
+    [ "$count" -eq 100 ] || return 0
+    page=$((page + 1))
+  done
+}
+# Whether the pull request is in the merge queue: the last its timeline says of it.
+in_queue() {
+  events=$(list "issues/$number/timeline" . \
+    'select(.event == "added_to_merge_queue" or .event == "removed_from_merge_queue") | .event') ||
+    return 1
+  case $(printf '%s\n' "$events" | tail -n 1) in
+    added_to_merge_queue) echo true ;;
+    *) echo false ;;
+  esac
+}
+# The pull request as the queue sees it, one line of tab-separated fields: whether it's queued,
+# its state, its merge commit, and whether it's waiting for its checks to join the queue.
 state() {
-  gh api graphql -F owner="${repo%/*}" -F name="${repo#*/}" -F number="$number" -f query='
-    query($owner: String!, $name: String!, $number: Int!) {
-      repository(owner: $owner, name: $name) {
-        pullRequest(number: $number) {
-          state mergeCommit { oid } isInMergeQueue autoMergeRequest { enabledAt }
-          mergeQueueEntry { state position }
-        }
-      }
-    }' --jq '.data.repository.pullRequest |
-      [.state, (.mergeCommit.oid // "-"), .isInMergeQueue, (.autoMergeRequest != null),
-       (.mergeQueueEntry.state // "-"), (.mergeQueueEntry.position // "-")] | @tsv'
+  is_queued=$(in_queue) || return 1
+  gh api "repos/$repo/pulls/$number" --jq "[\"$is_queued\", (if .merged then \"MERGED\"
+    elif .state == \"closed\" then \"CLOSED\" else \"OPEN\" end), (.merge_commit_sha // \"-\"),
+    (.auto_merge != null)] | @tsv"
 }
 # Waits for the pull request to land, and prints the commit on main.
 await() {
   last=
+  out=
   while :; do
     pr_state=
-    IFS=$(printf '\t') read -r pr_state oid queued waiting entry position <<EOF || true
+    IFS=$tab read -r queued pr_state oid waiting <<EOF || true
 $(state || true)
 EOF
     if [ -z "$pr_state" ]; then
@@ -98,15 +120,23 @@ EOF
         ;;
     esac
     if [ "$queued" != true ] && [ "$waiting" != true ]; then
+      # It leaves the queue just before it merges, and takes a moment to show as having joined:
+      # only out of it twice running is out.
+      if [ -z "$out" ]; then
+        out=1
+        sleep "${MERGE_PR_POLL:-30}"
+        continue
+      fi
       echo "merge-pr: #$number left the merge queue without merging: it no longer passes with" >&2
       echo "merge-pr: the main and pull requests ahead of it. The failed checks are on its" >&2
       echo "merge-pr: pull request page; fix them, then run merge-pr again" >&2
       return 1
     fi
-    now="$queued $entry $position"
+    out=
+    now=$queued
     if [ "$now" != "$last" ]; then
       if [ "$queued" = true ]; then
-        echo "merge-pr: #$number is in the merge queue, position $position ($entry)"
+        echo "merge-pr: #$number is in the merge queue"
       else
         echo "merge-pr: #$number joins the merge queue once its checks pass"
       fi
@@ -116,20 +146,74 @@ EOF
   done
 }
 
-info=$(gh api graphql -F owner="${repo%/*}" -F name="${repo#*/}" -F number="$number" -f query='
-  query($owner: String!, $name: String!, $number: Int!) {
-    repository(owner: $owner, name: $name) {
-      squashMergeCommitMessage
-      pullRequest(number: $number) {
-        id isMergeQueueEnabled isInMergeQueue autoMergeRequest { enabledAt } headRefOid title
-      }
-    }
-  }' --jq '.data.repository | [.squashMergeCommitMessage, .pullRequest.isMergeQueueEnabled,
-    (.pullRequest.isInMergeQueue or .pullRequest.autoMergeRequest != null),
-    .pullRequest.id, .pullRequest.headRefOid, .pullRequest.title] | @tsv')
-IFS=$(printf '\t') read -r squash_message queue_enabled already id head title <<EOF
+# Asks GitHub to merge the pull request or to queue it, only at the commit the checks ran on, and
+# waits for its answer: request_merge <gh api fields>. Sets result to merged, enqueued or failed,
+# landed to the commit on main, and reason to what GitHub says.
+request_merge() {
+  answer='[.status, (.details.uuid // "-"), (.details.sha // "-"),
+    (.details.message // "-")] | @tsv'
+  asked=0
+  result=failed uuid=- landed=- reason=
+  if ! reply=$(gh api -X PUT "repos/$repo/pulls/$number/merge-async" -f sha="$head" "$@" \
+    --jq "$answer" 2>&1); then
+    reason=$reply
+    return 0
+  fi
+  while :; do
+    if [ -n "$reply" ]; then
+      IFS=$tab read -r result answered landed reason <<EOF
+$reply
+EOF
+      [ "$result" = pending ] || return 0
+      [ "$answered" = - ] || uuid=$answered
+    fi
+    asked=$((asked + 1))
+    if [ "$asked" -gt 150 ]; then
+      reason="no answer after asking $asked times; look at the pull request before trying again"
+      return 0
+    fi
+    sleep "${MERGE_PR_POLL:-2}"
+    # No answer from GitHub this time: ask again.
+    reply=$(gh api "repos/$repo/pulls/$number/merge-async/$uuid" --jq "$answer") || reply=
+  done
+}
+
+info=$(gh api "repos/$repo/pulls/$number" --jq '[.state, (.auto_merge != null), .node_id, .head.sha,
+  (.head.repo.full_name // "-"), (.head.ref | split("/") | map(@uri) | join("/")),
+  (.base.ref | split("/") | map(@uri) | join("/")), .title] | @tsv')
+IFS=$tab read -r pr_state already id head head_repo branch base title <<EOF
 $info
 EOF
+if [ "$pr_state" = closed ]; then
+  # Merged or not, there's nothing left to do but say so.
+  await
+  exit
+fi
+settings=$(gh api "repos/$repo" \
+  --jq '[(.squash_merge_commit_message // "-"), (.delete_branch_on_merge == true)] | @tsv')
+IFS=$tab read -r squash_message deletes_branch <<EOF
+$settings
+EOF
+# The rules on the base branch: "merge_queue", or "required" and the name of a check. A private
+# repository on a free plan can't have rules, and GitHub says so with an error.
+if ! rules=$(list "rules/branches/$base" . 'if .type == "merge_queue" then .type
+  elif .type == "required_status_checks" then
+    .parameters.required_status_checks[] | ["required", .context] | @tsv
+  else empty end' 2>&1); then
+  case $rules in
+    *"Upgrade to GitHub"*) rules= ;;
+    *)
+      printf '%s\n' "$rules" >&2
+      echo "merge-pr: can't read the rules on #$number's base branch" >&2
+      exit 1
+      ;;
+  esac
+fi
+queue_enabled=false
+if printf '%s\n' "$rules" | grep -qx merge_queue; then
+  queue_enabled=true
+  [ "$already" = true ] || already=$(in_queue)
+fi
 queue=
 [ "$queue_enabled" = true ] && queue=1
 if [ -n "$queue" ] && [ "$already" = true ]; then
@@ -162,12 +246,60 @@ fi
 } > "$message"
 sh "$hooks/commit-msg" "$message"
 
+# The checks on the head commit that haven't passed, one to a line. Its status is 0 once they all
+# have, 8 while some are still running, and 1 when one failed or there are none. A check that ran
+# more than once for the same event counts as its last run. With a queue, only the required checks
+# count, and one that hasn't started is still running.
+checks() {
+  runs=$(list "actions/runs?head_sha=$head" .workflow_runs \
+    '["workflow", .check_suite_id, "\(.workflow_id) \(.event)"] | @tsv') || return 1
+  found=$(list "commits/$head/check-runs" .check_runs '["check", .check_suite.id, .app.slug,
+    (.started_at // "~"), (if .status != "completed" then "pending"
+      elif .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral"
+      then "pass" else "fail" end), .name] | @tsv') || return 1
+  statuses=$(list "commits/$head/status" .statuses '["status", (if .state == "success" then "pass"
+    elif .state == "pending" then "pending" else "fail" end), .context] | @tsv') || return 1
+  required=
+  if [ -n "$queue" ]; then
+    required=$(gh api "repos/$repo/branches/$base" \
+      --jq '.protection.required_status_checks.contexts[]? | ["required", .] | @tsv') || return 1
+    required=$(printf '%s\n%s\n' "$required" "$rules")
+  fi
+  printf '%s\n%s\n%s\n%s\n' "$runs" "$found" "$statuses" "$required" |
+    awk -F '\t' -v queue="$queue" '
+      $1 == "workflow" { workflow[$2] = $3 }
+      $1 == "check" {
+        key = $6 "\t" ($2 in workflow ? workflow[$2] : $3)
+        if (!(key in started) || $4 >= started[key]) {
+          started[key] = $4; result[key] = $5; name[key] = $6
+        }
+      }
+      $1 == "status" { result[$3 "\tstatus"] = $2; name[$3 "\tstatus"] = $3 }
+      $1 == "required" { required[$2] = 1 }
+      END {
+        for (key in result) {
+          if (queue && !(name[key] in required)) continue
+          count++
+          seen[name[key]] = 1
+          if (result[key] == "pass") continue
+          print name[key] ": " result[key]
+          if (result[key] == "fail") failed = 1
+          else pending = 1
+        }
+        for (check in required) {
+          if (check in seen) continue
+          print check ": not started"
+          count++
+          pending = 1
+        }
+        if (!count) print "no checks reported"
+        exit (failed || !count) ? 1 : (pending ? 8 : 0)
+      }'
+}
 if [ -z "$admin" ]; then
   status=0
   # The queue holds a pull request to the required checks only, so merge-pr does too.
-  required=
-  [ -n "$queue" ] && required=--required
-  checks=$(gh pr checks "$number" --repo "$repo" $required 2>&1) || status=$?
+  checks=$(checks) || status=$?
   # Checks still running are no reason to stop with a queue: the pull request joins it only once
   # they pass. They run again after merge-pr writes the description, so a second try finds them so.
   if [ "$status" -eq 8 ] && [ -n "$queue" ]; then
@@ -184,39 +316,90 @@ if [ -z "$admin" ]; then
   fi
 fi
 
-# --repo keeps gh away from the local checkout.
 if [ -z "$queue" ]; then
-  gh pr merge "$number" --repo "$repo" --squash --delete-branch $admin \
-    --match-head-commit "$head" --subject "$title (#$number)" --body-file "$message.body"
+  bypass=false
+  [ -z "$admin" ] || bypass=true
+  request_merge -f merge_action=direct_merge -f merge_method=squash -F bypass_rules="$bypass" \
+    -f commit_title="$title (#$number)" -f commit_message="$(cat "$message.body")"
+  if [ "$result" != merged ]; then
+    echo "merge-pr: GitHub didn't merge #$number: $reason" >&2
+    exit 1
+  fi
+  echo "merge-pr: #$number landed on main as $landed"
+  if [ "$deletes_branch" != true ] && [ "$head_repo" = "$repo" ] && [ "$branch" != "$base" ]; then
+    gh api -X DELETE "repos/$repo/git/refs/heads/$branch" > /dev/null ||
+      echo "merge-pr: couldn't delete #$number's branch; delete it by hand" >&2
+  fi
+  # The message was checked before the merge, so main has to have that one.
+  written=$(gh api "repos/$repo/commits/$landed" --jq .commit.message)
+  if [ "$written" != "$(cat "$message")" ]; then
+    echo "merge-pr: but its message isn't the one checked. It is:" >&2
+    printf '%s\n' "$written" | sed 's/^/  /' >&2
+    exit 1
+  fi
   exit
 fi
 
 # The queue's squash commit takes its body from the description, so the description becomes the
 # body. Changing it runs the commit checks on the pull request again; in the queue, squash-title
 # checks the commit written from it.
+described() {
+  current=$(gh api "repos/$repo/pulls/$number" --jq '.body // ""') || return 1
+  wanted=$(cat "$message.body")
+  [ "$current" != "$wanted" ] || return 0
+  # A cloud session signs every description sent from it, and nothing here can stop it.
+  case $current in
+    "$wanted"*) [ "$(printf '%s' "${current#"$wanted"}" | tr -d '\n')" = "---$signature" ] ;;
+    *) return 1 ;;
+  esac
+}
+signature='_Generated by [Claude Code](https://claude.ai/code)_'
 if [ "$squash_message" = PR_BODY ]; then
-  current=$(gh pr view "$number" --repo "$repo" --json body --jq .body)
-  if [ "$current" != "$(cat "$message.body")" ]; then
-    gh pr edit "$number" --repo "$repo" --body-file "$message.body" > /dev/null
+  if ! described; then
+    gh api -X PATCH "repos/$repo/pulls/$number" -F body=@"$message.body" > /dev/null
+    if ! described; then
+      echo "merge-pr: #$number's description isn't the body it was given; look at it" >&2
+      exit 1
+    fi
     echo "merge-pr: #$number's description is now the body of its squash commit"
   fi
+  [ "$current" = "$wanted" ] ||
+    echo "merge-pr: with the line a cloud session signs it with: $signature"
 fi
+# Has GitHub queue the pull request once its checks pass (the repository allows auto-merge).
+queue_later() {
+  if refusal=$(gh api graphql -f id="$id" -f head="$head" -f query='
+    mutation($id: ID!, $head: GitObjectID!) {
+      enablePullRequestAutoMerge(input: { pullRequestId: $id, expectedHeadOid: $head }) {
+        pullRequest { number }
+      }
+    }' 2>&1); then
+    return 0
+  fi
+  case $refusal in
+    *"GraphQL is not available"*) ;;
+    *)
+      printf '%s\n' "$refusal" >&2
+      return 1
+      ;;
+  esac
+  # A cloud session's own route. It doesn't take the commit, so look at it after.
+  gh api -X PUT "repos/$repo/pulls/$number/ccr/auto_merge" -f merge_method=squash > /dev/null ||
+    return 1
+  now=$(gh api "repos/$repo/pulls/$number" --jq .head.sha) || now=unknown
+  if [ "$now" != "$head" ]; then
+    gh api -X DELETE "repos/$repo/pulls/$number/ccr/auto_merge" > /dev/null || true
+    echo "merge-pr: #$number's head is now $now, not the $head checked; run merge-pr again" >&2
+    return 1
+  fi
+}
 # Into the queue, pinned to the commit the checks ran on. If GitHub won't take it yet, as with
-# checks still running, auto-merge queues it once they pass (the repository allows auto-merge).
-# Not gh pr merge: some versions ask for auto-merge even for a pull request that is ready.
-enqueue='mutation($id: ID!, $head: GitObjectID!) {
-  enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) {
-    mergeQueueEntry { position }
-  }
-}'
-automerge='mutation($id: ID!, $head: GitObjectID!) {
-  enablePullRequestAutoMerge(input: { pullRequestId: $id, expectedHeadOid: $head }) {
-    pullRequest { number }
-  }
-}'
-if ! gh api graphql -f id="$id" -f head="$head" -f query="$enqueue" > /dev/null; then
-  echo "merge-pr: GitHub won't queue #$number yet; it joins the queue once its checks pass" >&2
-  gh api graphql -f id="$id" -f head="$head" -f query="$automerge" > /dev/null
+# checks still running, auto-merge queues it once they pass.
+request_merge -f merge_action=merge_queue
+if [ "$result" != enqueued ] && [ "$result" != merged ]; then
+  echo "merge-pr: GitHub won't queue #$number yet: $reason" >&2
+  queue_later || exit 1
+  echo "merge-pr: #$number joins the queue once its checks pass" >&2
 fi
 if [ -z "$wait" ]; then
   echo "merge-pr: #$number lands once it passes with main and the pull requests ahead of it"

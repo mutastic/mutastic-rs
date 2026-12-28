@@ -183,67 +183,155 @@ checks "written under 50" 0 "2 commit(s) since" "$base"
 commit_on 2026-02-08 "fix: keep the exit status of the whole runs"
 checks "written under 42" 1 "the subject is 43 characters; keep it to 42" "$base"
 
-# merge-pr, against a fake gh that answers for pull request #59 and writes down the merge it is
-# asked for. FAKE_QUEUE says whether main has a merge queue, FAKE_SQUASH what the squash commit's
-# body is (BLANK or PR_BODY), FAKE_QUEUED whether #59 is in it already, and FAKE_LANDED how the
-# wait ends: MERGED, or OPEN for a pull request the queue dropped. FAKE_ENQUEUE=refused has GitHub
-# refuse to queue it, as for checks still running. FAKE_REQUIRED is the required checks' status,
-# when it differs from every check's.
+# merge-pr, against a fake gh that answers for pull request #59 as GitHub's REST API does, through
+# the filters merge-pr asks for, and writes down what it is asked to change. It needs jq.
+# FAKE_CHECKS is the checks on #59, "name conclusion" each, with "running" for one still running;
+# FAKE_QUEUE says whether main has a merge queue, FAKE_SQUASH what the squash commit's body is
+# (BLANK or PR_BODY), FAKE_QUEUED whether #59 is in the queue already, and FAKE_LANDED how the wait
+# ends: MERGED, or OPEN for a pull request the queue dropped. FAKE_ENQUEUE=refused has GitHub
+# refuse to queue or merge it. FAKE_CLOUD=true refuses GraphQL and signs descriptions, as a cloud
+# session does. FAKE_HEAD is #59's head once auto-merge is on, FAKE_WRITTEN the message main got.
 bin=$(mktemp -d)
 trap 'rm -f "$message" "$message.err"; rm -rf "$repo" "$bin"' EXIT
 cat > "$bin/gh" <<'GH'
 #!/bin/sh
-case "$1 $2" in
-  "repo view") echo mutastic/example ;;
-  "api graphql")
-    case "$*" in
-      *squashMergeCommitMessage*)
-        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$FAKE_SQUASH" "$FAKE_QUEUE" "$FAKE_QUEUED" PR_59 1a2b3c \
-          "$FAKE_TITLE" ;;
-      *enqueuePullRequest*)
-        echo "enqueuePullRequest $4 $6" >> "$FAKE_MERGE"
-        [ "$FAKE_ENQUEUE" != refused ] || exit 1
-        ;;
-      *enablePullRequestAutoMerge*) echo "enablePullRequestAutoMerge $4 $6" >> "$FAKE_MERGE" ;;
-      *) printf '%s\t%s\tfalse\tfalse\t-\t-\n' "$FAKE_LANDED" 4d5e6f ;;
-    esac
-    ;;
-  "api repos/mutastic/example/commits/4d5e6f") echo "the commit on main" ;;
-  "pr view") echo "the description" ;;
-  "pr checks")
-    case "$*" in
-      *--required*) echo "messages: status ${FAKE_REQUIRED:-$FAKE_STATUS}"; exit "${FAKE_REQUIRED:-$FAKE_STATUS}" ;;
-      *) echo "messages: status $FAKE_STATUS"; exit "$FAKE_STATUS" ;;
-    esac
-    ;;
-  "pr edit" | "pr merge")
-    printf '%s\n' "$*" >> "$FAKE_MERGE"
-    while [ "$#" -gt 0 ]; do
-      [ "$1" = --body-file ] && cat "$2" >> "$FAKE_MERGE"
+[ "$1" = api ] || { echo "fake gh: only gh api runs in a cloud session, not $*" >&2; exit 1; }
+shift
+method=GET path= filter=. fields=
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    -X) method=$2; shift ;;
+    --jq) filter=$2; shift ;;
+    -f | -F)
+      case $2 in
+        body=@*) cat "${2#body=@}" > "$FAKE_DIR/body" ;;
+        query=*) fields="$fields $(printf '%s' "$2" | grep -o 'enable[A-Za-z]*')" ;;
+        *) fields="$fields $2" ;;
+      esac
       shift
-    done
-    ;;
-  *) echo "fake gh: unexpected $*" >&2; exit 1 ;;
+      ;;
+    *) path=$1 ;;
+  esac
+  shift
+done
+answer() { jq -r "$filter"; }
+asked() { echo "$method ${path#repos/tastic/example/}$fields" >> "$FAKE_MERGE"; }
+page=${path##*page=}
+case $path in *page=*) path=${path%[?&]per_page=*} ;; *) page=1 ;; esac
+queued=$FAKE_QUEUED
+[ ! -f "$FAKE_DIR/queued" ] || queued=true
+[ ! -f "$FAKE_DIR/landing" ] || queued=false
+case "$method $path" in
+  "GET repos/{owner}/{repo}") echo '{"full_name": "tastic/example"}' | answer ;;
+  "GET repos/tastic/example")
+    printf '{"squash_merge_commit_message": "%s", "delete_branch_on_merge": %s}' \
+      "$FAKE_SQUASH" "$FAKE_DELETES" | answer ;;
+  "GET repos/tastic/example/pulls/59")
+    landed=false state=open head=1a2b3c
+    [ "$FAKE_LANDED" != MERGED ] || [ ! -f "$FAKE_DIR/landing" ] || landed=true state=closed
+    [ ! -f "$FAKE_DIR/auto" ] || head=$FAKE_HEAD
+    jq -n --arg title "$FAKE_TITLE" --rawfile body "$FAKE_DIR/body" --arg head "$head" \
+      --arg state "$state" --argjson merged "$landed" '{$title, $body, $state, $merged,
+        merge_commit_sha: "4d5e6f", auto_merge: null, node_id: "PR_59", base: {ref: "main"},
+        head: {sha: $head, ref: "ci/a#b", repo: {full_name: "tastic/example"}}}' | answer ;;
+  "GET repos/tastic/example/issues/59/timeline")
+    # A first page full of other events, and the queue's on the second.
+    if [ "$page" = 1 ]; then
+      jq -n '[range(100) | {event: "commented"}]' | answer
+    elif [ "$queued" = true ]; then
+      echo '[{"event": "added_to_merge_queue"}]' | answer
+      # It leaves the queue after merge-pr has seen it there three times.
+      echo >> "$FAKE_DIR/seen"
+      [ "$(wc -l < "$FAKE_DIR/seen")" -lt 3 ] || : > "$FAKE_DIR/landing"
+    else
+      echo '[{"event": "added_to_merge_queue"}, {"event": "removed_from_merge_queue"}]' | answer
+    fi ;;
+  "GET repos/tastic/example/rules/branches/main")
+    case $FAKE_QUEUE in
+      true) echo '[{"type": "merge_queue"}, {"type": "required_status_checks", "parameters":
+        {"required_status_checks": [{"context": "ruled"}]}}]' | answer ;;
+      plan) echo '{"message": "Upgrade to GitHub Pro"}'; echo "gh: Upgrade to GitHub Pro" >&2; exit 1 ;;
+      down) echo "gh: HTTP 502" >&2; exit 1 ;;
+      *) echo '[]' | answer ;;
+    esac ;;
+  "GET repos/tastic/example/branches/main")
+    echo '{"protection": {"required_status_checks": {"contexts": ["messages"]}}}' | answer ;;
+  "GET repos/tastic/example/actions/runs?head_sha=1a2b3c")
+    # Suites 1 and 2 are one workflow, run twice for the same event.
+    echo '{"workflow_runs": [{"check_suite_id": 1, "workflow_id": 7, "event": "pull_request"},
+      {"check_suite_id": 2, "workflow_id": 7, "event": "pull_request"},
+      {"check_suite_id": 3, "workflow_id": 8, "event": "pull_request"}]}' | answer ;;
+  "GET repos/tastic/example/commits/1a2b3c/check-runs")
+    # Each check is "name conclusion [suite [start]]".
+    printf '%s\n' "$FAKE_CHECKS" | jq -Rn '{check_runs: [inputs | select(. != "") | split(" ") |
+      {name: .[0], status: (if .[1] == "running" then "in_progress" else "completed" end),
+       conclusion: (if .[1] == "running" then null else .[1] end), app: {slug: "actions"},
+       started_at: (.[3] // "1"), check_suite: {id: ((.[2] // "1") | tonumber)}}]}' | answer ;;
+  "GET repos/tastic/example/commits/1a2b3c/status")
+    printf '%s' "$FAKE_STATUS" | jq -Rn '{statuses: [inputs | {context: "site", state: .}]}' |
+      answer ;;
+  "GET repos/tastic/example/commits/4d5e6f")
+    if [ -n "$FAKE_WRITTEN" ]; then
+      printf '%s' "$FAKE_WRITTEN" | jq -Rs '{commit: {message: .}}' | answer
+    else
+      jq -n --rawfile message "$FAKE_DIR/written" '{commit: {$message}}' | answer
+    fi ;;
+  "PUT repos/tastic/example/pulls/59/merge-async")
+    asked
+    if [ "$FAKE_ENQUEUE" = refused ]; then
+      echo '{"status": "failed", "details": {"message": "Not mergeable yet."}}' > "$FAKE_DIR/result"
+    elif [ "$FAKE_QUEUE" = true ]; then
+      echo '{"status": "enqueued", "details": {"message": "Queued."}}' > "$FAKE_DIR/result"
+      : > "$FAKE_DIR/queued"
+    else
+      echo '{"status": "merged", "details": {"sha": "4d5e6f"}}' > "$FAKE_DIR/result"
+      # What the merge asks for is what main gets.
+      sent=${fields#* commit_title=}
+      printf '%s\n\n%s\n' "${sent%% commit_message=*}" "${sent#* commit_message=}" \
+        > "$FAKE_DIR/written"
+    fi
+    echo '{"status": "pending", "details": {"uuid": "u-1", "message": "Accepted."}}' | answer ;;
+  "GET repos/tastic/example/pulls/59/merge-async/u-1") answer < "$FAKE_DIR/result" ;;
+  "PUT repos/tastic/example/pulls/59/ccr/auto_merge")
+    [ "$FAKE_CLOUD" = true ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+    asked; : > "$FAKE_DIR/auto" ;;
+  "DELETE repos/tastic/example/"*) asked ;;
+  "PATCH repos/tastic/example/pulls/59")
+    asked; cat "$FAKE_DIR/body" >> "$FAKE_MERGE"
+    [ "$FAKE_CLOUD" != true ] ||
+      printf '\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n' >> "$FAKE_DIR/body" ;;
+  "GET graphql")
+    if [ "$FAKE_CLOUD" = true ]; then
+      echo "gh: GitHub GraphQL is not available from Claude Code sessions (HTTP 403)" >&2; exit 1
+    fi
+    asked ;;
+  *) echo "fake gh: unexpected $method $path" >&2; exit 1 ;;
 esac
 GH
 chmod +x "$bin/gh"
-printf '%s\n' "Main's check counts the squash merge's message." "" "$long_trailer" > "$bin/body"
+printf '%s\n' "Main's check counts the squash merge's message." "" "$long_trailer" > "$bin/text"
 printf '%s\n' "$(printf '%073d' 0)" > "$bin/long-body"
 printf '%s\n' "#58 left this out." > "$bin/hash-body"
-export FAKE_MERGE="$bin/merge" MERGE_PR_POLL=0
-# merged <name> <status> <expected output or merge> <title> <checks' status> [merge-pr arguments]
-# A merge asked for fails a case expected to fail, unless it's the queue that drops it.
+export FAKE_DIR="$bin/state" FAKE_MERGE="$bin/merge" MERGE_PR_POLL=0
+passed="messages success" failed="messages failure" running="messages running"
+# merged <name> <status> <expected output or change> <title> <checks> [merge-pr arguments]
+# A change asked for fails a case expected to fail, unless the case says it may (changes=true).
 merged() {
   cases=$((cases + 1))
   name=$1 expected_status=$2 expected=$3 pr_title=$4 checks=$5
   shift 5
-  rm -f "$FAKE_MERGE"
+  rm -rf "$FAKE_MERGE" "$FAKE_DIR"
+  mkdir "$FAKE_DIR"
+  printf '%s' "${description:-the description}" > "$FAKE_DIR/body"
+  echo "the commit on main" > "$FAKE_DIR/written"
   status=0
-  FAKE_TITLE=$pr_title FAKE_STATUS=$checks FAKE_QUEUE=${queue:-false} FAKE_SQUASH=${squash:-BLANK} \
-    FAKE_REQUIRED=${required:-} FAKE_QUEUED=${queued:-false} FAKE_LANDED=${landed:-MERGED} FAKE_ENQUEUE=${enqueue:-} PATH="$bin:$PATH" \
+  FAKE_TITLE=$pr_title FAKE_CHECKS=$checks FAKE_STATUS=${site:-} FAKE_QUEUE=${queue:-false} \
+    FAKE_SQUASH=${squash:-BLANK} FAKE_QUEUED=${queued:-false} FAKE_LANDED=${landed:-MERGED} \
+    FAKE_ENQUEUE=${enqueue:-} FAKE_CLOUD=${cloud:-false} FAKE_HEAD=${moved:-1a2b3c} \
+    FAKE_WRITTEN=${written:-} FAKE_DELETES=${deletes:-false} PATH="$bin:$PATH" \
     sh ./merge-pr "$@" > "$message" 2>&1 || status=$?
   if [ -f "$FAKE_MERGE" ]; then
-    [ "$expected_status" -eq 0 ] || [ "${landed:-}" = OPEN ] || echo "merged anyway" >> "$message"
+    [ "$expected_status" -eq 0 ] || [ "${changes:-}" = true ] || echo "merged anyway" >> "$message"
     cat "$FAKE_MERGE" >> "$message"
   fi
   if [ "$status" -ne "$expected_status" ] || ! grep -qF -- "$expected" "$message" ||
@@ -260,52 +348,110 @@ unmerged() {
   fi
 }
 title="ci: check the squash title"
-merged "merge" 0 "--subject ci: check the squash title (#59)" "$title" 0 59
-merged "merge the head checked" 0 "--match-head-commit 1a2b3c" "$title" 0 59
-merged "merge with a body" 0 "Main's check counts the squash merge's message." "$title" 0 59 "$bin/body"
-merged "checks running" 1 "still running" "$title" 8 59
-merged "checks failed" 1 "not every check on #59 has passed" "$title" 1 59
-merged "checks failed, --admin" 0 "--admin" "$title" 1 --admin 59
+direct="PUT pulls/59/merge-async sha=1a2b3c merge_action=direct_merge merge_method=squash"
+merged "merge" 0 "commit_title=ci: check the squash title (#59) commit_message=" "$title" "$passed" 59
+merged "merge the head checked" 0 "$direct bypass_rules=false" "$title" "$passed" 59
+merged "merge says where it landed" 0 "landed on main as 4d5e6f" "$title" "$passed" 59
+merged "merge deletes the branch" 0 "DELETE git/refs/heads/ci/a%23b" "$title" "$passed" 59
+deletes=true
+merged "GitHub deletes the branch" 0 "landed on main" "$title" "$passed" 59
+unmerged "GitHub deletes the branch, not merge-pr" "DELETE"
+deletes=
+merged "merge with a body" 0 "Main's check counts the squash merge's message." "$title" "$passed" 59 "$bin/text"
+queue=plan
+merged "merge where the plan has no rules" 0 "$direct" "$title" "$passed" 59
+queue=down
+merged "rules not read" 1 "can't read the rules" "$title" "$passed" 59
+queue=
+changes=true
+written="something else"
+merged "another message on main" 1 "its message isn't the one checked" "$title" "$passed" 59
+written=
+enqueue=refused
+merged "merge refused" 1 "GitHub didn't merge #59: Not mergeable yet." "$title" "$passed" 59
+unmerged "merge refused, branch kept" "DELETE"
+enqueue=
+changes=
+merged "checks running" 1 "still running" "$title" "$running" 59
+merged "checks failed" 1 "not every check on #59 has passed" "$title" "$failed" 59
+merged "a check cancelled" 1 "not every check on #59 has passed" "$title" "messages cancelled" 59
+merged "a check skipped" 0 "$direct" "$title" "messages skipped" 59
+merged "no checks" 1 "no checks reported" "$title" "" 59
+merged "one of many failed" 1 "check-150: fail" "$title" "$passed
+check-150 failure" 59
+merged "failed, then passed again" 0 "$direct" "$title" "messages success 2 2
+messages failure 1 1" 59
+merged "passed, then failed again" 1 "messages: fail" "$title" "messages failure 2 2
+messages success 1 1" 59
+merged "failed in another workflow" 1 "messages: fail" "$title" "messages success 3 2
+messages failure 1 1" 59
+site=failure
+merged "a status failed" 1 "site: fail" "$title" "$passed" 59
+site=
+merged "checks failed, --admin" 0 "$direct bypass_rules=true" "$title" "$failed" --admin 59
 merged "title too long" 1 "can be at most 44 characters, and is 45" \
-  "docs(engine): $(printf '%031d' 0)" 0 59
-merged "body too wide" 1 "line 3 is 73 characters" "$title" 0 59 "$bin/long-body"
-merged "body with #" 1 "lines starting with #" "$title" 0 59 "$bin/hash-body"
-merged "no number" 2 "usage: merge-pr" "$title" 0
+  "docs(engine): $(printf '%031d' 0)" "$passed" 59
+merged "body too wide" 1 "line 3 is 73 characters" "$title" "$passed" 59 "$bin/long-body"
+merged "body with #" 1 "lines starting with #" "$title" "$passed" 59 "$bin/hash-body"
+merged "no number" 2 "usage: merge-pr" "$title" "$passed"
 
 # With a merge queue: the pull request joins it, and the queue writes the commit.
 queue=true
-merged "queue" 0 "enqueuePullRequest id=PR_59 head=1a2b3c" "$title" 0 59
-unmerged "queue, not gh pr merge" "pr merge"
+joins="PUT pulls/59/merge-async sha=1a2b3c merge_action=merge_queue"
+later="GET graphql id=PR_59 head=1a2b3c enablePullRequestAutoMerge"
+passed="messages success
+ruled success"
+merged "queue" 0 "$joins" "$title" "$passed" 59
+unmerged "queue, not merged directly" "direct_merge"
 unmerged "queue, no auto-merge" "AutoMerge"
+unmerged "queue, branch kept" "DELETE"
 enqueue=refused
-merged "queue refused, auto-merge" 0 "enablePullRequestAutoMerge id=PR_59 head=1a2b3c" "$title" 8 59
+merged "queue refused, auto-merge" 0 "$later" "$title" "$running" 59
+cloud=true
+merged "queue refused, auto-merge in the cloud" 0 "PUT pulls/59/ccr/auto_merge" "$title" "$running" 59
+changes=true
+moved=7a8b9c
+merged "auto-merge in the cloud, head moved" 1 "DELETE pulls/59/ccr/auto_merge" "$title" "$running" 59
+moved=
+changes=
+cloud=
 enqueue=
-merged "queue, message still checked" 1 "line 3 is 73 characters" "$title" 0 59 "$bin/long-body"
-merged "queue, checks still checked" 1 "not every check on #59 has passed" "$title" 1 59
-merged "queue, checks running" 0 "enqueuePullRequest id=PR_59 head=1a2b3c" "$title" 8 59
-merged "queue, blank body leaves the description" 0 "lands once it passes" "$title" 0 59 "$bin/body"
-unmerged "queue, description kept" "pr edit"
+merged "queue, message still checked" 1 "line 3 is 73 characters" "$title" "$passed" 59 "$bin/long-body"
+merged "queue, checks still checked" 1 "not every check on #59 has passed" "$title" "$failed" 59
+merged "queue, a rule's check failed" 1 "ruled: fail" "$title" "messages success
+ruled failure" 59
+merged "queue, checks running" 0 "$joins" "$title" "$running" 59
+merged "queue, blank body leaves the description" 0 "lands once it passes" "$title" "$passed" 59 "$bin/text"
+unmerged "queue, description kept" "PATCH"
 squash=PR_BODY
-merged "queue, body to the description" 0 "--body-file" "$title" 0 59 "$bin/body"
+merged "queue, body to the description" 0 "PATCH pulls/59" "$title" "$passed" 59 "$bin/text"
 merged "queue, the description is the body" 0 "Main's check counts the squash merge's message." \
-  "$title" 0 59 "$bin/body"
-merged "queue, an empty body empties the description" 0 "pr edit 59" "$title" 0 59
+  "$title" "$passed" 59 "$bin/text"
+merged "queue, an empty body empties the description" 0 "PATCH pulls/59" "$title" "$passed" 59
+cloud=true
+merged "queue, a signed description" 0 "a cloud session signs it with" "$title" "$passed" 59 "$bin/text"
+description=$(cat "$bin/text" && printf '\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_')
+merged "queue, signed already" 0 "$joins" "$title" "$passed" 59 "$bin/text"
+unmerged "queue, signed already, not again" "PATCH"
+description=
+cloud=
 squash=
-merged "queue, --wait" 0 "landed on main as 4d5e6f" "$title" 0 --wait 59
-merged "queue, --wait prints the commit" 0 "the commit on main" "$title" 0 --wait 59
-landed=OPEN
-merged "queue, dropped" 1 "left the merge queue without merging" "$title" 0 --wait 59
-landed=
 queued=true
-merged "queue, already queued" 0 "already queued" "$title" 0 59
-unmerged "queue, already queued, not again" "enqueuePullRequest"
-merged "queue, already queued, --wait" 0 "landed on main as 4d5e6f" "$title" 0 --wait 59
+merged "queue, already queued" 0 "already queued" "$title" "$passed" 59
+unmerged "queue, already queued, not again" "merge-async"
+merged "queue, --wait" 0 "is in the merge queue" "$title" "$passed" --wait 59
+merged "queue, --wait to the end" 0 "landed on main as 4d5e6f" "$title" "$passed" --wait 59
+merged "queue, --wait prints the commit" 0 "the commit on main" "$title" "$passed" --wait 59
+landed=OPEN
+merged "queue, dropped" 1 "left the merge queue without merging" "$title" "$passed" --wait 59
+landed=
 queued=
-required=0
-merged "queue, a check not required failed" 0 "enqueuePullRequest id=PR_59 head=1a2b3c" "$title" 1 59
-required=
-merged "queue, --admin still queues" 0 "enqueuePullRequest id=PR_59 head=1a2b3c" "$title" 1 --admin 59
-unmerged "queue, --admin not past it" "pr merge"
+merged "queue, joins and waits" 0 "landed on main as 4d5e6f" "$title" "$passed" --wait 59
+unmerged "queue, joins and waits, never out" "left the merge queue"
+merged "queue, a check not required failed" 0 "$joins" "$title" "$passed
+self-run failure" 59
+merged "queue, --admin still queues" 0 "$joins" "$title" "$failed" --admin 59
+unmerged "queue, --admin not past it" "bypass_rules"
 queue=
 
 echo "test-commit-msg: $cases cases, $failures failed"
