@@ -214,7 +214,8 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-answer() { jq -r "$filter"; }
+# The real gh ends its lines with LF; jq on Windows ends them with CRLF.
+answer() { jq -r "$filter" | tr -d '\r'; }
 asked() { echo "$method ${path#repos/tastic/example/}$fields" >> "$FAKE_MERGE"; }
 page=${path##*page=}
 case $path in *page=*) path=${path%[?&]per_page=*} ;; *) page=1 ;; esac
