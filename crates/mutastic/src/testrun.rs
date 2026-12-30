@@ -251,7 +251,6 @@ fn run_watched(
     let (printed, reader) = read_shared(child.stdout.take());
     let (errors, errors_reader) = read_shared(child.stderr.take());
     let mut running = Running::new(each, floor, names, crate::limits::test_threads());
-    let mut pause = Duration::from_micros(200);
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
@@ -261,8 +260,7 @@ fn run_watched(
                 break None;
             }
             Ok(None) => {
-                std::thread::sleep(pause);
-                pause = (pause * 2).min(Duration::from_millis(5));
+                std::thread::sleep(pause(started.elapsed()));
             }
             Err(_) => break None,
         }
@@ -658,6 +656,13 @@ fn read_shared(
     (printed, reader)
 }
 
+/// How long to wait before looking again for what has taken `so_far`: a sixteenth of that, so the
+/// wait after it ends is little beside it. A quick test's process takes 2 ms, and there are as
+/// many as there are mutants.
+fn pause(so_far: Duration) -> Duration {
+    (so_far / 16).clamp(Duration::from_micros(100), Duration::from_millis(5))
+}
+
 /// How long a test process's output is still read once the process has ended. What it printed
 /// is in the pipe by then, read in a moment. A process it started and left running, a test's
 /// server or a build a mutant made hang, holds the pipe open after it, and the run's end would
@@ -667,9 +672,9 @@ const DRAIN: Duration = Duration::from_secs(2);
 /// Waits up to `limit` for the readers to reach the end of their pipes. A reader still waiting
 /// then is left to end when the pipe's last holder does: the run keeps what it read so far.
 fn drained<const N: usize>(readers: [std::thread::JoinHandle<()>; N], limit: Duration) {
-    let until = Instant::now() + limit;
-    while readers.iter().any(|reader| !reader.is_finished()) && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(5));
+    let started = Instant::now();
+    while readers.iter().any(|reader| !reader.is_finished()) && started.elapsed() < limit {
+        std::thread::sleep(pause(started.elapsed()));
     }
     for reader in readers {
         if reader.is_finished() {
@@ -761,6 +766,13 @@ pub use mutastic_core::engine::{parallel, parallel_on};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_run_is_looked_at_more_often_the_shorter_it_is() {
+        assert_eq!(pause(Duration::ZERO), Duration::from_micros(100));
+        assert_eq!(pause(Duration::from_millis(16)), Duration::from_millis(1));
+        assert_eq!(pause(Duration::from_secs(9)), Duration::from_millis(5));
+    }
 
     /// `run`, again while the script it runs couldn't start. Writing an executable while another
     /// test's thread forks lets that child inherit the open file until it execs, and running the
