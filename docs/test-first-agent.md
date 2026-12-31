@@ -205,7 +205,8 @@ that:
 - **each mutant on the changed lines is caught, or proposed** for a person to ignore;
 - **the task made no ignore of its own**: it proposes, and you decide;
 - **the task added nothing to the baseline itself**: what's the project's backlog is yours to say;
-- **no test was taken away**: no fewer tests than at the start, and none more `#[ignore]`d;
+- **no test was taken away**: no fewer tests than at the start, none more `#[ignore]`d, and each
+  test that was there still is, by its name or its body, however many the task added;
 - **the tests pass.** When a test that was there before fails, the gate tells the agent to find
   out whether the change or the test is wrong, and to ask you if it isn't sure, rather than
   rewrite what the test expects.
