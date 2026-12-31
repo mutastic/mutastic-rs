@@ -8,7 +8,7 @@ newest come first.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
-## 1.6.0 (2026-12-28)
+## 1.6.0 (2027-01-01)
 
 ### Scoring changes
 
