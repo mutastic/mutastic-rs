@@ -312,7 +312,7 @@ impl RunRecord {
 const HEADERS: &[&str] = &["project", "operators", "code", "tool", "score"];
 
 /// A status from the name a record keeps it by, the report schema's: `Killed`.
-fn status_named(name: &str) -> Option<Status> {
+pub(crate) fn status_named(name: &str) -> Option<Status> {
     [
         Status::Killed,
         Status::Survived,
@@ -373,12 +373,16 @@ pub fn before<X: crate::edition::Extension>(
 }
 
 /// `/code/shop`: which project a record is of, by its directory.
-fn project_of<X: crate::edition::Extension>(project: &crate::project::Project<X>) -> String {
+pub(crate) fn project_of<X: crate::edition::Extension>(
+    project: &crate::project::Project<X>,
+) -> String {
+    project_in(&project.workspace.join(&project.package_dir))
+}
+
+/// The project in `dir`, a whole path, as a record names it.
+pub fn project_in(dir: &Path) -> String {
     // Rebuilt from its parts, so a project at the workspace's root has no `/` at the end.
-    project
-        .workspace
-        .join(&project.package_dir)
-        .components()
+    dir.components()
         .collect::<std::path::PathBuf>()
         .display()
         .to_string()

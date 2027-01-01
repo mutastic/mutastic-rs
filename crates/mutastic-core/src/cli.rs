@@ -306,10 +306,10 @@ pub fn prepare<D: Parsing>(
     Ok(Prepared::Ready(Box::new(parsed)))
 }
 
-/// Whether `command` reads `mutastic.yaml`: each the edition declares but `help`, and `init`,
-/// which reads no project.
+/// Whether `command` reads `mutastic.yaml`: each the edition declares but `help`; `init`,
+/// which reads no project; and `doctor`, which says what's wrong with one that doesn't read.
 fn reads_configuration<D: Declaring>(command: &str) -> bool {
-    D::WORDS.contains(&command) && !matches!(command, "help" | "init")
+    D::WORDS.contains(&command) && !matches!(command, "help" | "init" | "doctor")
 }
 
 /// The line with each value given after a space joined to its option, `--format agent` as
@@ -670,7 +670,7 @@ pub fn arguments<D: Parsing>(command: &str, parsed: &Parsed<D::Own>) -> Result<(
         "ignore" if parsed.prune => ("mutastic ignore --prune [DIR]", false, 1),
         "ignore" => (synopsis(command), true, 2),
         "gate" => ("mutastic gate open|check|close [DIR]", false, 2),
-        "init" => (synopsis(command), false, 1),
+        "init" | "doctor" => (synopsis(command), false, 1),
         _ => return Ok(()),
     };
     if command == "gate" && !parsed.help {
@@ -871,7 +871,7 @@ pub fn chosen<'w>(words: impl Iterator<Item = &'w str>) -> String {
 pub fn dir_slot<O>(command: &str, parsed: &Parsed<O>) -> Option<usize> {
     let words = parsed.positional.len();
     match command {
-        "run" | "mutants" | "next" | "baseline" => Some(0),
+        "run" | "mutants" | "next" | "baseline" | "doctor" => Some(0),
         "ignore" if parsed.prune => Some(0),
         "verify" if words > 0 => Some(verify_ids(&parsed.positional).1),
         "gate" if parsed.help => None,
@@ -921,7 +921,7 @@ pub fn locate<D: Parsing>(
 /// the run is on, so what it names reads as it did there. The project is the one `given` names,
 /// which may be a workspace's top with one project below it; where `given` isn't a project, the
 /// command says so itself, and the search starts at `given`.
-fn configured_dir<D: Parsing>(given: &str) -> Option<PathBuf> {
+pub(crate) fn configured_dir<D: Parsing>(given: &str) -> Option<PathBuf> {
     let run = std::fs::canonicalize(given).ok()?;
     let project = D::project_dir(given).unwrap_or_else(|| run.clone());
     let found = config::nearest(&project, &run)?;

@@ -1403,6 +1403,21 @@ pub fn clock() -> Option<String> {
     (output.status.success() && time.len() == 8).then_some(time)
 }
 
+/// How far the local clock is ahead of UTC, in seconds, from `date` likewise: none where there's no
+/// `date` to say.
+pub fn zone() -> Option<i64> {
+    let output = std::process::Command::new("date")
+        .arg("+%z")
+        .output()
+        .ok()?;
+    let zone = String::from_utf8(output.stdout).ok()?;
+    output
+        .status
+        .success()
+        .then(|| crate::doctor::text::ahead(&zone))
+        .flatten()
+}
+
 /// What the coverage pass found: each test's reach, which tests are flaky, and which never
 /// started.
 struct Covered {

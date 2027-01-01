@@ -1,6 +1,6 @@
 //! The commands' bodies, as every edition runs them: `run`, with `--from-shards`, its records,
 //! watch, baseline and reports; `next`, `verify` and `explain`; `ignore`, with `--propose`,
-//! `--accept`, `--remove` and `--prune`; and `baseline`. Each takes the command line as
+//! `--accept`, `--remove` and `--prune`; `baseline`; and `doctor`. Each takes the command line as
 //! [`cli::prepare`](crate::cli::prepare) read it, runs the mutants through the core's
 //! [`engine`](crate::engine), prints what it found, and gives the status the command exits with.
 //!
@@ -15,7 +15,7 @@
 
 use std::collections::BTreeSet;
 use std::io::IsTerminal;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use tastic_output::untrusted;
@@ -23,11 +23,12 @@ use tastic_output::untrusted;
 use crate::at::{At, Lines};
 use crate::baseline;
 use crate::cli::{choosing, format, id_first, partial, shell, style, verify_ids, Parsing};
+use crate::config::{self, Configuration};
 use crate::engine::Running;
 use crate::failure::{Code, Failure};
 use crate::ignores;
 use crate::parts::ProjectReader;
-use crate::progress::{Progressing, Step};
+use crate::progress::{Progressing, Step, Terminal};
 use crate::project::Project;
 use crate::report::files::Kind;
 use crate::report::{self, Format, Reporting, Style};
@@ -108,6 +109,15 @@ pub trait Commanding:
         options: &Options<Self>,
         progress: &(dyn Fn(crate::engine::Progress<Self>) + Sync),
     ) -> Result<Report<Self>, Failure>;
+    /// Where the runs of the project in `dir` are kept, and the project as a record of them names
+    /// it ([`project_in`](crate::record::project_in)): what `doctor` goes by. An edition that
+    /// reads a project by running its build gives these without, so `doctor` is quick and needs
+    /// none of the tools a run does.
+    fn kept_runs(dir: &str) -> Result<(PathBuf, String), Failure> {
+        let project = Self::default().read(dir)?;
+        let named = crate::record::project_of(&project);
+        Ok((project.mutastic_dir(), named))
+    }
     /// The lines of the edition's source files changed since `since`, from `dir`.
     fn changed_since(dir: &Path, since: &str) -> Result<ChangedLines, Failure> {
         crate::since::changed_since_in(dir, since, Self::SOURCES)
@@ -532,6 +542,79 @@ pub fn finish<E: Commanding>(
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// The widest a line of doctor's is, as help's.
+const WIDEST: usize = 100;
+
+/// `mutastic doctor [DIR]` (decision 87): what's wrong with a project's setup, and what its last
+/// run says of its tests, each with what fixes it. 1 when something is broken, else 0.
+pub fn doctor<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
+    let format = doctor_format(parsed)?;
+    let dir = parsed.positional.first().map_or(".", String::as_str);
+    let (work, project) = E::kept_runs(dir)?;
+    let configured =
+        crate::cli::configured_dir::<E>(dir).unwrap_or_else(|| Path::new(dir).to_path_buf());
+    let configuration = match configuration::<E>(&configured) {
+        // A build argument typed wrong is the line's, not the project's.
+        Err(error) if error.code != Code::Config => return Err(error),
+        read => read,
+    };
+    let looking = crate::doctor::Looking {
+        dir,
+        configured,
+        configuration,
+        work,
+        project,
+        version: <E as Reporting>::VERSION,
+        build_args: E::build_args(),
+    };
+    let checkup = looking.checkup();
+    let text = crate::doctor::text::Text {
+        checkup: &checkup,
+        again: looking.on("doctor"),
+        clock: crate::doctor::text::Clock {
+            now: std::time::SystemTime::now(),
+            ahead: crate::engine::zone().unwrap_or(0),
+        },
+    };
+    let terminal = std::io::stdout().is_terminal();
+    stdout_text!(
+        "{}",
+        match format {
+            Format::Agent => text.agent(),
+            Format::Jsonl => text.events(E::NAME),
+            _ => {
+                let columns = E::Terminal::width().filter(|_| terminal);
+                let width = columns.map_or(WIDEST, |columns| columns.clamp(40, WIDEST));
+                text.human(style(parsed, terminal), width)
+            }
+        }
+    );
+    Ok(ExitCode::from(u8::from(!checkup.passes())))
+}
+
+/// `mutastic.yaml` in `dir`, read and checked as a run does before it starts.
+fn configuration<E: Commanding>(dir: &Path) -> Result<Configuration, Failure> {
+    let read = Configuration::read::<E>(dir)?;
+    E::configured(&read)?;
+    config::resolve_from::<E>(&read.operators, &read.operators_from)?;
+    config::resolve_from::<E>(&read.gate_operators, &read.gate_operators_from)?;
+    Ok(read)
+}
+
+/// The format doctor prints in: whole for a person, on a terminal or not, as it's short; an
+/// agent's; or a program's. One it doesn't have is refused when typed, and is `full` when a
+/// variable set for every command names it.
+fn doctor_format<O>(parsed: &crate::cli::Parsed<O>) -> Result<Format, Failure> {
+    let taken = |format: &Format| matches!(format, Format::Full | Format::Agent | Format::Jsonl);
+    match parsed.format {
+        Some(other) if !taken(&other) => Err(Code::OptionValue.with(format!(
+            "doctor takes --format=full, --format=agent or --format=jsonl, not --format={}",
+            other.name()
+        ))),
+        _ => Ok(Some(format(parsed)).filter(taken).unwrap_or(Format::Full)),
+    }
 }
 
 /// `mutastic init --agents [DIR]` (decision 76): the notes on stdout and nothing else, or with

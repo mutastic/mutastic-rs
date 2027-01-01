@@ -15,6 +15,9 @@
 //! gate:
 //!   operators:
 //!     - stronger
+//! doctor:
+//!   - skip: untested-code
+//!     reason: the importer goes in March
 //! ```
 //!
 //! Patterns name an edition's paths where the Java edition names classes: `**` matches any depth,
@@ -22,7 +25,8 @@
 //! `com.acme.Money#add`. A plugin is a rules file of call operators; an edition without compiled
 //! plugins says so of `filters:`, which names a compiled plugin's filters. `gate:`'s `operators:`
 //! chooses for `gate open` alone, in place of `operators:`, so an agent's task can be held to more
-//! than everyday runs.
+//! than everyday runs. `doctor:` names checks `mutastic doctor` skips, each with its reason, which
+//! it shows.
 //!
 //! What only an edition knows, it gives through [`Configuring`]: how its paths are written, its
 //! arid rules, its operators and their sets, and what `filters:` is told.
@@ -31,6 +35,7 @@ use std::path::{Path, PathBuf};
 
 use tastic_output::similar;
 
+use crate::doctor::{Check, Skipped};
 use crate::failure::{Code, Failure};
 
 /// What the configuration needs of an edition.
@@ -204,6 +209,8 @@ pub struct Configuration {
     /// `build:`'s `args:`, what the build tool gets on each build call, each with where it's written: none
     /// when the file has none.
     pub build_args: Option<Vec<(String, String)>>,
+    /// The checks `doctor:` has `mutastic doctor` skip, each with its reason.
+    pub skipped_checks: Vec<Skipped>,
 }
 
 pub use crate::run::ExcludedTest;
@@ -213,6 +220,17 @@ fn joined_tests(first: Vec<ExcludedTest>, then: Vec<ExcludedTest>) -> Vec<Exclud
     let mut both = first;
     for each in then {
         if !both.iter().any(|kept| kept.test == each.test) {
+            both.push(each);
+        }
+    }
+    both
+}
+
+/// Two entries for one check are one, likewise.
+fn joined_checks(first: Vec<Skipped>, then: Vec<Skipped>) -> Vec<Skipped> {
+    let mut both: Vec<Skipped> = Vec::new();
+    for each in first.into_iter().chain(then) {
+        if !both.iter().any(|kept| kept.check == each.check) {
             both.push(each);
         }
     }
@@ -294,6 +312,7 @@ impl Configuration {
         Configuration {
             rules: joined(self.rules, parent.rules),
             exclude_tests: joined_tests(self.exclude_tests, parent.exclude_tests),
+            skipped_checks: joined_checks(self.skipped_checks, parent.skipped_checks),
             plugins,
             plugins_from,
             operators_from: if self.operators.is_empty() {
@@ -427,6 +446,8 @@ fn parse_as<E: Configuring>(text: &str, shown: &str) -> Result<Written, String> 
     let mut pending: Option<Pending> = None;
     // The test under `exclude-tests:` being read, and its reason once read.
     let mut pending_test: Option<(String, Option<String>)> = None;
+    // The check under `doctor:` being read, until its reason.
+    let mut pending_check: Option<String> = None;
     let mut last = 0;
     for (index, folded_line) in folded(text, shown)? {
         let error = |what: &str| format!("{shown} line {}: {what}", index + 1);
@@ -443,6 +464,9 @@ fn parse_as<E: Configuring>(text: &str, shown: &str) -> Result<Written, String> 
                 config
                     .exclude_tests
                     .push(test_done(test).map_err(|what| error(&what))?);
+            }
+            if let Some(check) = &pending_check {
+                return Err(error(&needs_reason(check)));
             }
             if let Some(path) = line.trim().strip_prefix("extends:") {
                 if extends.is_some() {
@@ -476,6 +500,7 @@ fn parse_as<E: Configuring>(text: &str, shown: &str) -> Result<Written, String> 
                 "exclude-tests:" => "exclude-tests",
                 "gate:" => "gate",
                 "build:" => "build",
+                "doctor:" => "doctor",
                 key if key.starts_with("build:") => return Err(error(BUILD_SHAPE)),
                 key if key.starts_with("gate:") => return Err(error(GATE_SHAPE)),
                 line => return Err(error(&not_a_section(line))),
@@ -565,6 +590,18 @@ fn parse_as<E: Configuring>(text: &str, shown: &str) -> Result<Written, String> 
             pending_test = Some((test, None));
             continue;
         }
+        if section == "doctor" {
+            let reason = item.strip_prefix("reason:").map(value);
+            let reason = reason.filter(|reason| !reason.is_empty());
+            match (pending_check.take(), reason) {
+                (Some(check), Some(reason)) => {
+                    config.skipped_checks.push(Skipped { check, reason });
+                }
+                (Some(check), None) => return Err(error(&needs_reason(&check))),
+                (None, _) => pending_check = Some(check_named(item).map_err(|what| error(&what))?),
+            }
+            continue;
+        }
         if section == "gate" {
             if item == "operators:" && !gate_key {
                 gate_key = true;
@@ -608,10 +645,40 @@ fn parse_as<E: Configuring>(text: &str, shown: &str) -> Result<Written, String> 
             .exclude_tests
             .push(test_done(test).map_err(|what| format!("{shown} line {last}: {what}"))?);
     }
+    if let Some(check) = &pending_check {
+        return Err(format!("{shown} line {last}: {}", needs_reason(check)));
+    }
+    config.skipped_checks = joined_checks(std::mem::take(&mut config.skipped_checks), Vec::new());
     Ok(Written {
         own: config,
         extends,
     })
+}
+
+/// The check that `- skip: <check>` under `doctor:` names.
+fn check_named(item: &str) -> Result<String, String> {
+    let check = listed(item)
+        .and_then(|listed| listed.strip_prefix("skip:").map(value))
+        .filter(|check| !check.is_empty())
+        .ok_or("a check doctor skips is `- skip: <check>`, then `reason: …`")?;
+    let checks: Vec<String> = Check::skippable().map(String::from).collect();
+    if checks.contains(&check) {
+        return Ok(check);
+    }
+    Err(
+        match similar::closest(&check, checks.iter().map(String::as_str)) {
+            Some(close) => format!("{check} isn't a check. There's one called {close}."),
+            None => format!(
+                "{check} isn't a check doctor can skip; they are {}",
+                crate::at::listed(&checks, "and")
+            ),
+        },
+    )
+}
+
+/// What a skipped check without its reason is told: what's skipped is always said, with why.
+fn needs_reason(check: &str) -> String {
+    format!("the check `{check}` needs a `reason:` under it: why it's skipped, which doctor shows")
 }
 
 /// What an entry under `exclude-tests:` is, as an error says it.
@@ -872,7 +939,7 @@ fn not_a_section(line: &str) -> String {
         Some(close) => format!("{key} isn't a section. There's one called {close}:."),
         None => format!(
             "{key} isn't a section; the sections are extends:, rules:, plugins:, filters:, \
-             operators:, exclude-tests:, gate:, build: and timeout-ceiling:"
+             operators:, exclude-tests:, gate:, build:, timeout-ceiling: and doctor:"
         ),
     }
 }
@@ -888,6 +955,7 @@ const SECTIONS: &[&str] = &[
     "gate",
     "build",
     "timeout-ceiling",
+    "doctor",
 ];
 
 /// What `build:` takes, as an error says it.
