@@ -1006,6 +1006,18 @@
             }
           }
         },
+        "tests": {
+          "type": "array",
+          "description": "The slow tests it's about, all of them, the slowest first.",
+          "items": {
+            "type": "object",
+            "required": ["test", "durationMs"],
+            "properties": {
+              "test": { "type": "string", "description": "The test, by its name in the edition." },
+              "durationMs": { "$ref": "#/$defs/count", "description": "How long it takes with no mutant in, in milliseconds." }
+            }
+          }
+        },
         "command": { "type": "string", "description": "The command that fixes it, or starts to, as typed from where mutastic ran. Only when there's one to run." }
       }
     },
@@ -1024,7 +1036,7 @@
         "waiting": {
           "type": "array",
           "items": { "$ref": "#/$defs/doctorCheck" },
-          "description": "The checks that had nothing to go by, as no full run is on record here."
+          "description": "The checks that had nothing to go by, as no full run is on record here, or the one that is kept no times."
         },
         "skipped": {
           "type": "array",

@@ -568,6 +568,7 @@ pub fn doctor<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
         project,
         version: <E as Reporting>::VERSION,
         build_args: E::build_args(),
+        docs: <E as Reporting>::DOCS,
     };
     let checkup = looking.checkup();
     let text = crate::doctor::text::Text {
@@ -1056,7 +1057,30 @@ pub fn recorded<E: Commanding>(
             folder.display()
         ))
     })?;
+    keep_run_times(report, &record, folder);
     Ok(comparison)
+}
+
+/// Keeps how long `report`'s run and its tests took, for `doctor`, beside its `record`. Nothing
+/// else needs them, so one that can't be kept leaves doctor waiting for a run, and the run goes on;
+/// and where no test ran here, as for shares put together, there's nothing to keep.
+fn keep_run_times<E: Commanding>(
+    report: &Report<E>,
+    record: &crate::record::RunRecord,
+    folder: &Path,
+) {
+    let file = folder.join(crate::run_times::FILE);
+    if report.test_times.is_empty() {
+        let _ = std::fs::remove_file(file);
+        return;
+    }
+    let times = crate::run_times::RunTimes {
+        operators: record.operators.clone(),
+        code: record.code.clone(),
+        took: report.took,
+        tests: report.test_times.clone(),
+    };
+    let _ = times.write(&file);
 }
 
 /// The last run of this package, when it used other operators than `record`'s: by the set's name,

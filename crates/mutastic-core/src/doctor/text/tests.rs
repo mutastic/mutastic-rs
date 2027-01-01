@@ -92,7 +92,7 @@ fn a_person_reads_each_finding_then_the_verdict_last() {
      fix  mutastic next   the one most worth a test, and the test to write
 
       From  the run on 30 December, 2 days ago
-    Doctor  [FAIL] 1 broken · 1 to improve · 7 fine
+    Doctor  [FAIL] 1 broken · 1 to improve · 9 fine
 "
     );
 }
@@ -196,7 +196,7 @@ fn nothing_to_say_is_two_rows() {
     };
     assert_eq!(
         plain(&well, 100),
-        "      From  the run on 30 December, 2 days ago\n    Doctor  [PASS] 9 fine\n"
+        "      From  the run on 30 December, 2 days ago\n    Doctor  [PASS] 11 fine\n"
     );
 }
 
@@ -215,7 +215,7 @@ fn what_is_skipped_and_what_waits_are_rows() {
         "   Skipped  no-run
             CI runs it
    Waiting  1 check needs a run
-    Doctor  [PASS] 7 fine
+    Doctor  [PASS] 9 fine
 "
     );
     shown.waiting.push(Check::UntestedCode);
@@ -245,7 +245,7 @@ fn colour_marks_what_s_broken_and_what_to_copy() {
         (paint::AMBER, "!"),
         (paint::CYAN, "mutastic next"),
         (paint::RED, "1 broken"),
-        (paint::GREEN, "7 fine"),
+        (paint::GREEN, "9 fine"),
     ] {
         assert!(
             shown.contains(&paint::paint(true, code, painted)),
@@ -259,7 +259,7 @@ fn colour_marks_what_s_broken_and_what_to_copy() {
 fn an_agent_reads_the_verdict_first_and_the_project_s_text_fenced() {
     let agent = text(&needs_work()).agent();
     let head = format!(
-        "mutastic doctor: FAIL · 1 broken, 1 to improve, 7 fine\n\
+        "mutastic doctor: FAIL · 1 broken, 1 to improve, 9 fine\n\
          from: the run on 30 December, 2 days ago\nrules: {RULES}\n<<mutastic-data"
     );
     assert!(agent.starts_with(&head), "{agent}");
@@ -296,7 +296,7 @@ fn what_is_a_person_s_to_decide_is_asked_of_one() {
 fn an_agent_with_nothing_to_do_reads_no_rules() {
     assert_eq!(
         text(&Checkup::default()).agent(),
-        "mutastic doctor: PASS · 0 broken, 0 to improve, 9 fine\n"
+        "mutastic doctor: PASS · 0 broken, 0 to improve, 11 fine\n"
     );
 }
 
@@ -324,7 +324,7 @@ fn the_events_are_one_a_finding_then_the_verdict() {
     assert_eq!(
         lines[2],
         "{\"schema\":\"mutastic.events/v1\",\"edition\":\"rust\",\"reason\":\"doctor-finished\",\
-         \"passed\":false,\"broken\":1,\"improve\":1,\"fine\":7,\"waiting\":[],\"skipped\":[],\
+         \"passed\":false,\"broken\":1,\"improve\":1,\"fine\":9,\"waiting\":[],\"skipped\":[],\
          \"ranAt\":\"2026-12-30T16:04:11Z\"}"
     );
 }
@@ -398,4 +398,69 @@ fn a_time_is_read_as_it_s_written() {
     ] {
         assert_eq!(instant(other), None, "{other}");
     }
+}
+
+fn slow() -> Found {
+    let secs = Duration::from_secs;
+    let says = "5 of 640 tests take 91% of the test time, 3m02s of 3m20s";
+    let mut found = Found::of(Check::SlowTests, says).fixed_by(Fix {
+        why: "make them faster".to_string(),
+        ..Fix::default()
+    });
+    found.slow = Some(Slow {
+        tests: vec![
+            ("statement_is_whole".to_string(), secs(100)),
+            ("imports".to_string(), secs(48)),
+            ("closes".to_string(), Duration::from_millis(4_200)),
+            ("late".to_string(), secs(3)),
+            ("later".to_string(), secs(2)),
+        ],
+        all: secs(200),
+    });
+    found.open = Some("https://example.com/#slow".to_string());
+    found
+}
+
+#[test]
+fn slow_tests_are_rows_with_their_share_of_the_time() {
+    let shown = checkup(vec![slow()]);
+    let wide = plain(&shown, 100);
+    let rows = "\
+\u{20}    statement_is_whole   1m40s  ━━━━━━━━━━━━────────────
+     imports              48.0s  ━━━━━━──────────────────
+     closes                4.2s  ━───────────────────────
+     and 5.0s in 2 more
+     fix  make them faster
+     open https://example.com/#slow
+";
+    assert!(wide.contains(rows), "{wide}");
+    let narrow = plain(&shown, 50);
+    assert!(
+        narrow.contains("     imports              48.0s\n"),
+        "{narrow}"
+    );
+    let style = Style {
+        color: true,
+        ..Style::default()
+    };
+    let painted = text(&shown).human(style, 100);
+    let bar = paint::paint(true, paint::AMBER, &glyphs::FILLED.repeat(12));
+    assert!(painted.contains(&bar), "{painted}");
+}
+
+#[test]
+fn slow_tests_are_evidence_for_an_agent_and_all_in_the_event() {
+    let shown = checkup(vec![slow()]);
+    let agent = text(&shown).agent();
+    let evidence = "   evidence: statement_is_whole, 1m40s\n   evidence: imports, 48.0s\n   \
+                    evidence: closes, 4.2s\n   fix: make them faster\n   read: https";
+    assert!(agent.contains(evidence), "{agent}");
+    let events = text(&shown).events("rust");
+    let first: Value = serde_json::from_str(events.lines().next().unwrap()).unwrap();
+    assert_eq!(first["tests"].as_array().unwrap().len(), 5);
+    assert_eq!(
+        first["tests"][2],
+        json!({"test": "closes", "durationMs": 4200})
+    );
+    assert!(first["command"].is_null());
 }

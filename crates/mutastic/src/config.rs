@@ -153,7 +153,7 @@ mod tests {
             ("doctor:\n  - skip: ''\n", "mutastic.yaml line 2: a check doctor skips is `- skip: <check>`, then `reason: …`"),
             ("doctor:\n  - skip: no-run\n    reason: r\n    reason: s\n", "mutastic.yaml line 4: a check doctor skips is `- skip: <check>`, then `reason: …`"),
             ("doctor:\n  - skip: weak-test\n", "mutastic.yaml line 2: weak-test isn't a check. There's one called weak-tests."),
-            ("doctor:\n  - skip: config-unreadable\n", "mutastic.yaml line 2: config-unreadable isn't a check doctor can skip; they are no-run, weak-tests, untested-code, baseline-caught, proposals-waiting, agent-notes-old and agent-notes-unread"),
+            ("doctor:\n  - skip: config-unreadable\n", "mutastic.yaml line 2: config-unreadable isn't a check doctor can skip; they are no-run, weak-tests, untested-code, slow-tests, long-run, baseline-caught, proposals-waiting, agent-notes-old and agent-notes-unread"),
             ("exclude-tests:\n  - test: tests::races\n", "mutastic.yaml line 2: the test `tests::races` needs a `reason:` under it: why it's left out, which the summary shows"),
             ("exclude-tests:\n  - test: a\n    reason: ''\noperators:\n  - stronger\n", "mutastic.yaml line 4: the test `a` needs a `reason:` under it: why it's left out, which the summary shows"),
             ("exclude-tests:\n  - test: a\n  - test: b\n    reason: r\n", "mutastic.yaml line 3: the test `a` needs a `reason:` under it: why it's left out, which the summary shows"),

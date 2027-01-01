@@ -386,6 +386,7 @@ pub(super) mod tests {
             audited: Vec::new(),
             left_out: Vec::new(),
             measured: BTreeMap::new(),
+            test_times: Vec::new(),
             ext: (),
         }
     }

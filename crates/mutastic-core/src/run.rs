@@ -184,6 +184,9 @@ pub struct Report<X: Extension = ()> {
     /// Each site the coverage pass measured, with the time of the tests that reach it, flaky tests
     /// left out: what `test-times.tsv` keeps. Empty when nothing was built.
     pub measured: BTreeMap<String, Duration>,
+    /// Each test the run's mutants were tried against, by its display name, with its own time with
+    /// no mutant in: empty when no test ran here, as for shares put together.
+    pub test_times: Vec<(String, Duration)>,
     /// What the edition knows of the run besides: the Rust edition's, the compiler's version,
     /// the build's profile and how much unsafe code it mutated.
     pub ext: X::Run,

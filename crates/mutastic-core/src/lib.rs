@@ -58,6 +58,7 @@ pub mod record;
 pub mod records;
 pub mod report;
 pub mod run;
+pub mod run_times;
 pub mod shares;
 pub mod since;
 pub mod sites;

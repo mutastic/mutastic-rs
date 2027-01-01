@@ -10,19 +10,33 @@ pub mod text;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 
+use crate::amounts::duration;
 use crate::config::{self, Configuration};
 use crate::failure::Failure;
 use crate::record::RunRecord;
 use crate::report::files::from_here;
+use crate::run_times::{self, RunTimes};
 use crate::status::Status;
 use crate::{baseline, ignores, init};
 
 /// The threshold of a run whose `mutation.json` isn't there to say.
 const THRESHOLD: f64 = 80.0;
+
+/// The least a slow test takes.
+const SLOW_TEST: Duration = Duration::from_secs(1);
+
+/// The least a suite takes for its slow tests to matter.
+const SLOW_SUITE: Duration = Duration::from_secs(10);
+
+/// The shortest run too long for every pull request.
+const LONG_RUN: Duration = Duration::from_secs(10 * 60);
+
+/// The shortest run too long for every night.
+const WEEKLY_RUN: Duration = Duration::from_secs(60 * 60);
 
 /// What doctor looks for, in the order it's said. An id is named in `mutastic.yaml`, scripts and
 /// the docs, so it never changes.
@@ -38,6 +52,10 @@ pub enum Check {
     WeakTests,
     /// Mutants no test reaches.
     UntestedCode,
+    /// A few tests that take most of the tests' time.
+    SlowTests,
+    /// A full run too long for every change.
+    LongRun,
     /// Misses in the baseline that the last run caught.
     BaselineCaught,
     /// Proposed ignores, which wait for a person.
@@ -56,6 +74,8 @@ impl Check {
         Check::NoRun,
         Check::WeakTests,
         Check::UntestedCode,
+        Check::SlowTests,
+        Check::LongRun,
         Check::BaselineCaught,
         Check::ProposalsWaiting,
         Check::AgentNotesOld,
@@ -63,8 +83,16 @@ impl Check {
     ];
 
     /// The checks that go by the last run.
-    const OF_A_RUN: &'static [Check] =
-        &[Check::WeakTests, Check::UntestedCode, Check::BaselineCaught];
+    const OF_A_RUN: &'static [Check] = &[
+        Check::WeakTests,
+        Check::UntestedCode,
+        Check::SlowTests,
+        Check::LongRun,
+        Check::BaselineCaught,
+    ];
+
+    /// The checks that go by its times, which a mutastic before 1.7.0 didn't keep.
+    const OF_ITS_TIMES: &'static [Check] = &[Check::SlowTests, Check::LongRun];
 
     /// As it's named: `weak-tests`.
     pub fn id(self) -> &'static str {
@@ -74,6 +102,8 @@ impl Check {
             Check::NoRun => "no-run",
             Check::WeakTests => "weak-tests",
             Check::UntestedCode => "untested-code",
+            Check::SlowTests => "slow-tests",
+            Check::LongRun => "long-run",
             Check::BaselineCaught => "baseline-caught",
             Check::ProposalsWaiting => "proposals-waiting",
             Check::AgentNotesOld => "agent-notes-old",
@@ -154,6 +184,15 @@ pub struct SourceFile {
     pub not_covered: usize,
 }
 
+/// The tests `slow-tests` is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Slow {
+    /// Each, with how long it takes with no mutant in, the slowest first.
+    pub tests: Vec<(String, Duration)>,
+    /// What every test takes between them.
+    pub all: Duration,
+}
+
 /// One finding.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
@@ -167,9 +206,11 @@ pub struct Found {
     pub detail: Vec<String>,
     /// The source files it's about, the worst first.
     pub files: Vec<SourceFile>,
+    /// The tests it's about.
+    pub slow: Option<Slow>,
     /// What fixes it.
     pub fix: Option<Fix>,
-    /// A file to read about it, as typed from here.
+    /// A file to read about it, as typed from here, or a page of the docs.
     pub open: Option<String>,
 }
 
@@ -181,6 +222,7 @@ impl Found {
             place: None,
             detail: Vec::new(),
             files: Vec::new(),
+            slow: None,
             fix: None,
             open: None,
         }
@@ -230,7 +272,8 @@ pub struct Checkup {
     pub found: Vec<Found>,
     /// The checks `mutastic.yaml` skips.
     pub skipped: Vec<Skipped>,
-    /// The checks that have nothing to go by yet, as there's no run on record.
+    /// The checks that have nothing to go by yet, as there's no run on record, or none that kept
+    /// its times.
     pub waiting: Vec<Check>,
     /// When the run the findings about tests go by started; none with no run.
     pub ran_at: Option<SystemTime>,
@@ -275,6 +318,8 @@ pub struct Looking<'a> {
     pub version: &'a str,
     /// What a command that builds ends with, ` -- --offline`: empty for none.
     pub build_args: String,
+    /// The edition's docs, ending in `/`.
+    pub docs: &'a str,
 }
 
 impl Looking<'_> {
@@ -295,6 +340,13 @@ impl Looking<'_> {
         found.extend(self.agent_notes());
         let run = RunRecord::read(&self.work.join("last-run.tsv"))
             .filter(|record| record.project == self.project);
+        let times = run
+            .as_ref()
+            .and_then(|record| RunTimes::read(&self.work.join(run_times::FILE), record));
+        if let Some(times) = &times {
+            found.extend(self.slow_tests(&times.tests));
+            found.extend(self.long_run(times.took));
+        }
         let ran_at = match &run {
             Some(record) => {
                 let report = Reported::read(&self.work.join("mutation.json"))
@@ -313,7 +365,10 @@ impl Looking<'_> {
         found.retain(|finding| !skips(finding.check));
         found.sort_by_key(|finding| finding.check);
         let waiting = Check::OF_A_RUN.iter().copied();
-        let waiting = waiting.filter(|check| run.is_none() && !skips(*check));
+        let waiting = waiting.filter(|check| {
+            let untimed = times.is_none() && Check::OF_ITS_TIMES.contains(check);
+            (run.is_none() || untimed) && !skips(*check)
+        });
         Checkup {
             waiting: waiting.collect(),
             found,
@@ -496,6 +551,62 @@ impl Looking<'_> {
         finding
     }
 
+    /// The few tests that take most of the tests' time: each takes a second and ten times what
+    /// half the tests do, and between them they take half the time. Under ten seconds in all,
+    /// making them faster saves too little to say.
+    fn slow_tests(&self, tests: &[(String, Duration)]) -> Option<Found> {
+        let mut slowest = tests.to_vec();
+        slowest.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        // Of an even number, the faster of the two in the middle.
+        let half = slowest.get(slowest.len() / 2)?.1;
+        let all: Duration = tests.iter().map(|test| test.1).sum();
+        slowest.retain(|test| test.1 >= SLOW_TEST.max(half * 10));
+        let slow: Duration = slowest.iter().map(|test| test.1).sum();
+        if all < SLOW_SUITE || slow * 2 < all {
+            return None;
+        }
+        let says = format!(
+            "{} of {} tests take{} {}% of the test time, {} of {}",
+            slowest.len(),
+            tests.len(),
+            if slowest.len() == 1 { "s" } else { "" },
+            slow.as_millis() * 100 / all.as_millis(),
+            duration(slow),
+            duration(all)
+        );
+        let mut finding = Found::of(Check::SlowTests, says).fixed_by(Fix {
+            why: "make them faster: every mutant they reach runs them again".to_string(),
+            ..Fix::default()
+        });
+        finding.slow = Some(Slow {
+            tests: slowest,
+            all,
+        });
+        finding.open = Some(format!("{}troubleshooting/#a-few-slow-tests", self.docs));
+        Some(finding)
+    }
+
+    /// A full run nobody waits for on each change, and where it goes instead.
+    fn long_run(&self, took: Duration) -> Option<Found> {
+        if took < LONG_RUN {
+            return None;
+        }
+        let says = format!(
+            "The last full run took {}, too long for every pull request",
+            hours(took)
+        );
+        let full = if took < WEEKLY_RUN {
+            "every night"
+        } else {
+            "once a week or before a release"
+        };
+        Some(Found::of(Check::LongRun, says).fixed_by(Fix {
+            command: self.building("run --since=origin/main"),
+            why: format!("on pull requests; the full run {full}"),
+            person: false,
+        }))
+    }
+
     /// The baseline's misses that the last run caught: each is a hole a later change can fall into
     /// unseen, as the gate and `--fail-on-new` take it for an old one.
     fn baseline_caught(&self, record: &RunRecord) -> Option<Found> {
@@ -546,6 +657,15 @@ fn typed(real: &Path) -> PathBuf {
     match whole {
         Some(path) if !path.starts_with(r"UNC\") => PathBuf::from(path),
         _ => real.to_path_buf(),
+    }
+}
+
+/// `42m`, `3h10m`: a long time, to the minute.
+fn hours(took: Duration) -> String {
+    let minutes = took.as_secs() / 60;
+    match (minutes / 60, minutes % 60) {
+        (0, minutes) => format!("{minutes}m"),
+        (hours, minutes) => format!("{hours}h{minutes:02}m"),
     }
 }
 

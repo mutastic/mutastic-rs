@@ -662,6 +662,9 @@ fn run_from<E: Running>(
         }))
         .collect();
     let first = first_at_site(&found, &built_set, &built.unviable);
+    let test_times = tests.iter().zip(&reach);
+    let test_times = test_times.map(|(test, reached)| (test.display.clone(), reached.own()));
+    let test_times = test_times.collect();
     let sites_measured = measured(&found, &built_set, &built.unviable, &tests, &reach, false);
     let costs: Vec<Cost> = order
         .iter()
@@ -864,6 +867,7 @@ fn run_from<E: Running>(
         audited,
         left_out,
         measured: sites_measured,
+        test_times,
         ext,
     })
 }
@@ -1141,6 +1145,7 @@ fn nothing_to_run<E: Running>(
         audited: Vec::new(),
         left_out: options.exclude_tests.clone(),
         measured: BTreeMap::new(),
+        test_times: Vec::new(),
         ext: edition.run_ext(edition.toolchain(), None, &options.own),
     }
 }

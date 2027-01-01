@@ -47,6 +47,32 @@ impl Project {
             .write(&self.0.join("work/last-run.tsv"))
             .unwrap();
         self.write("work/mutation.json", &report(threshold, files));
+        self.timed(Duration::from_secs(60), &[]);
+    }
+
+    /// The times of the run [`Project::ran`] records: how long it took, and each of its tests, in
+    /// milliseconds.
+    fn timed(&self, took: Duration, tests: &[u64]) {
+        let tests = tests.iter().enumerate();
+        RunTimes {
+            operators: "o".to_string(),
+            code: "c".to_string(),
+            took,
+            tests: tests
+                .map(|(at, ms)| (format!("t{at}"), Duration::from_millis(*ms)))
+                .collect(),
+        }
+        .write(&self.0.join("work/run-times.tsv"))
+        .unwrap();
+    }
+
+    /// What a run of tests that take `tests` milliseconds is said to be slow for.
+    fn slow(&self, tests: &[u64]) -> Option<Found> {
+        self.timed(Duration::from_secs(60), tests);
+        let found = self.checkup().found;
+        found
+            .into_iter()
+            .find(|found| found.check == Check::SlowTests)
     }
 
     fn with(&self, configuration: Result<Configuration, Failure>) -> Checkup {
@@ -58,6 +84,7 @@ impl Project {
             project: "p".to_string(),
             version: "1.7.0",
             build_args: " -- --offline".to_string(),
+            docs: "https://example.com/docs/",
         }
         .checkup()
     }
@@ -155,7 +182,7 @@ fn a_run_at_its_threshold_is_fine() {
     project.ran(80, &[("fees.rs", 80, 20, 0)]);
     let checkup = project.checkup();
     assert_eq!(ids(&checkup), NONE);
-    assert_eq!(checkup.fine(), 9);
+    assert_eq!(checkup.fine(), 11);
     assert_eq!(checkup.ran_at, text::instant("2026-12-30T16:04:11Z"));
 }
 
@@ -441,6 +468,8 @@ fn each_check_keeps_its_name() {
         "no-run",
         "weak-tests",
         "untested-code",
+        "slow-tests",
+        "long-run",
         "baseline-caught",
         "proposals-waiting",
         "agent-notes-old",
@@ -490,5 +519,91 @@ fn a_skipped_check_is_left_out_with_its_reason() {
 #[test]
 fn a_skipped_check_that_would_wait_doesn_t() {
     let waiting = Project::new("waiting").skipping("weak-tests").waiting;
-    assert_eq!(waiting, [Check::UntestedCode, Check::BaselineCaught]);
+    assert_eq!(waiting, Check::OF_A_RUN[1..]);
+}
+
+#[test]
+fn a_few_tests_that_take_most_of_the_time_are_named() {
+    let project = Project::new("slow");
+    project.ran(80, &[("fees.rs", 10, 0, 0)]);
+    // 36 quick ones, and four slow: 20 s of 22.
+    let mut tests = vec![50; 36];
+    tests.extend([4_000, 9_000, 4_000, 3_000]);
+    let slow = project.slow(&tests).unwrap();
+    let says = "4 of 40 tests take 91% of the test time, 20.0s of 21.8s";
+    assert_eq!(slow.says, says);
+    let named = slow.slow.unwrap();
+    let names: Vec<&str> = named.tests.iter().map(|test| test.0.as_str()).collect();
+    assert_eq!(names, ["t37", "t36", "t38", "t39"]);
+    assert_eq!(named.all, Duration::from_millis(21_800));
+    let page = "https://example.com/docs/troubleshooting/#a-few-slow-tests";
+    assert_eq!(slow.open.as_deref(), Some(page));
+    assert_eq!(slow.fix.unwrap().command, "");
+}
+
+#[test]
+fn a_test_is_slow_beside_the_others_and_only_where_it_matters() {
+    let project = Project::new("slowness");
+    project.ran(80, &[("fees.rs", 10, 0, 0)]);
+    let says = |tests: &[u64]| project.slow(tests).map(|found| found.says);
+    let one = "1 of 3 tests takes 98% of the test time, 9.8s of 10.0s";
+    assert_eq!(says(&[9_800, 100, 100]).as_deref(), Some(one));
+    assert_eq!(says(&[9_799, 100, 100]), None, "ten seconds in all");
+    assert_eq!(says(&[9_000, 9_000, 9_000]), None, "all alike");
+    assert!(
+        says(&[10_000, 1_000, 1_000]).is_some(),
+        "ten times the rest"
+    );
+    assert_eq!(says(&[10_000, 1_001, 1_001]), None, "not ten times");
+    // Each of 12 takes a second: half of it all, then a little less.
+    let suite = |quick: u64| [vec![1_000; 12], vec![quick; 120]].concat();
+    assert!(says(&suite(100)).is_some());
+    assert_eq!(says(&suite(101)), None, "ten times 101 is over a second");
+    let under_a_second = [vec![999; 12], vec![1; 120]].concat();
+    assert_eq!(says(&under_a_second), None);
+    let most = [vec![1_000; 11], vec![100; 120]].concat();
+    assert_eq!(says(&most), None, "less than half");
+    assert_eq!(says(&[]), None);
+}
+
+#[test]
+fn a_full_run_too_long_for_each_change_has_a_place_to_go() {
+    let project = Project::new("long");
+    project.ran(80, &[("fees.rs", 10, 0, 0)]);
+    let long = |seconds: u64| {
+        project.timed(Duration::from_secs(seconds), &[]);
+        let found = project.checkup().found;
+        found.into_iter().next().map(|found| {
+            assert_eq!(found.check, Check::LongRun);
+            let fix = found.fix.unwrap();
+            (found.says, fix.command, fix.why)
+        })
+    };
+    assert_eq!(long(599), None);
+    let (says, command, why) = long(600).unwrap();
+    let ten = "The last full run took 10m, too long for every pull request";
+    assert_eq!(says, ten);
+    assert_eq!(
+        command,
+        project.on("run --since=origin/main") + " -- --offline"
+    );
+    assert_eq!(why, "on pull requests; the full run every night");
+    assert!(long(3_599).unwrap().2.ends_with("every night"));
+    let (says, _, why) = long(11_430).unwrap();
+    assert!(says.contains(" took 3h10m, "), "{says}");
+    assert!(why.ends_with("the full run once a week or before a release"));
+    assert!(long(3_600).unwrap().2.ends_with("before a release"));
+    assert!(long(3_660).unwrap().0.contains(" 1h01m,"));
+}
+
+/// A mutastic before 1.7.0 kept no times: what goes by them waits, and the rest is said.
+#[test]
+fn a_run_that_kept_no_times_leaves_what_needs_them_waiting() {
+    let project = Project::new("untimed");
+    project.ran(80, &[("fees.rs", 10, 0, 0)]);
+    std::fs::remove_file(project.0.join("work/run-times.tsv")).unwrap();
+    let checkup = project.checkup();
+    assert_eq!(checkup.waiting, [Check::SlowTests, Check::LongRun]);
+    assert_eq!(checkup.fine(), 9);
+    assert_eq!(project.skipping("long-run").waiting, [Check::SlowTests]);
 }

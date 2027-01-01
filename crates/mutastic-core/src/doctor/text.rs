@@ -8,11 +8,12 @@ use tastic_output::layout::wrapped;
 use tastic_output::progress::width as shown_width;
 use tastic_output::{envelope, glyphs, paint, untrusted};
 
-use super::{Checkup, Fix, Found, Skipped, SourceFile};
+use super::{Checkup, Fix, Found, Skipped, Slow, SourceFile};
+use crate::amounts::duration;
 use crate::report::files::utc;
 use crate::report::Style;
 
-/// Files shown for a finding; the rest are counted.
+/// Files, or tests, shown for a finding; the rest are counted.
 const MOST_FILES: usize = 3;
 
 /// How wide a file's bar is.
@@ -246,6 +247,7 @@ impl Pen {
             lines.extend(wrapped(&untrusted::value(detail), self.width - 5));
         }
         lines.extend(self.files(found));
+        lines.extend(found.slow.iter().flat_map(|slow| self.slow(slow)));
         if let Some(fix) = &found.fix {
             lines.extend(self.fix(fix));
         }
@@ -286,6 +288,45 @@ impl Pen {
             lines.push(self.paint(paint::DIM, &said));
         }
         lines
+    }
+
+    /// A row for each of the slowest tests, its bar its share of every test's time, then what the
+    /// rest take.
+    fn slow(self, slow: &Slow) -> Vec<String> {
+        let (shown, rest) = slow.tests.split_at(slow.tests.len().min(MOST_FILES));
+        let names: Vec<String> = shown.iter().map(|test| untrusted::value(&test.0)).collect();
+        let longest = names.iter().map(|name| shown_width(name)).max();
+        let column = longest.unwrap_or(0).min(NAME);
+        let mut lines = Vec::new();
+        for ((_, took), name) in shown.iter().zip(&names) {
+            let gap = " ".repeat(column.saturating_sub(shown_width(name)));
+            let time = self.paint(paint::BOLD, &format!("{:>6}", duration(*took)));
+            let row = format!("{name}{gap}  {time}");
+            let room = 5 + shown_width(&row) + 2 + BAR <= self.width;
+            lines.push(if room {
+                format!("{row}  {}", self.share(*took, slow.all))
+            } else {
+                row
+            });
+        }
+        if !rest.is_empty() {
+            let more: Duration = rest.iter().map(|test| test.1).sum();
+            let said = format!("and {} in {} more", duration(more), rest.len());
+            lines.push(self.paint(paint::DIM, &said));
+        }
+        lines
+    }
+
+    /// `part` of `all`, to the nearest.
+    fn share(self, part: Duration, all: Duration) -> String {
+        let (part, all) = (part.as_millis(), all.as_millis().max(1));
+        let filled = (2 * BAR as u128 * part + all) / (2 * all);
+        let filled = usize::try_from(filled).map_or(BAR, |filled| filled.min(BAR));
+        format!(
+            "{}{}",
+            self.paint(paint::AMBER, &glyphs::FILLED.repeat(filled)),
+            self.paint(paint::DIM, &glyphs::RULE.repeat(BAR - filled))
+        )
     }
 
     /// How much of a file is fine, then how much isn't.
@@ -415,6 +456,11 @@ impl Text<'_> {
                 found.fate()
             ));
         }
+        let slow = found.slow.iter().flat_map(|slow| &slow.tests);
+        lines.extend(slow.take(MOST_FILES).map(|(test, took)| {
+            let test = untrusted::value(test);
+            format!("evidence: {test}, {}", duration(*took))
+        }));
         lines.extend(found.fix.as_ref().map(agent_fix));
         lines.extend(found.open.as_ref().map(|file| format!("read: {file}")));
         lines.push(format!("done when: `{}` no longer lists {id}", self.again));
@@ -491,6 +537,13 @@ fn finding(found: &Found) -> Value {
     if !found.files.is_empty() {
         let files: Vec<Value> = found.files.iter().map(counts).collect();
         fields.insert("files".into(), json!(files));
+    }
+    if let Some(slow) = &found.slow {
+        let tests = slow.tests.iter();
+        let tests: Vec<Value> = tests
+            .map(|(test, took)| json!({"test": test, "durationMs": took.as_millis() as u64}))
+            .collect();
+        fields.insert("tests".into(), json!(tests));
     }
     if let Some(fix) = found.fix.as_ref().filter(|fix| !fix.command.is_empty()) {
         fields.insert("command".into(), json!(fix.command));
