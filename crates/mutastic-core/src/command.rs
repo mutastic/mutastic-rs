@@ -15,7 +15,7 @@
 
 use std::collections::BTreeSet;
 use std::io::IsTerminal;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use tastic_output::untrusted;
@@ -80,6 +80,16 @@ pub type Options<E> = crate::engine::Options<<E as Running>::Own>;
 
 /// The run's progress on stderr.
 pub type Progress<E> = crate::progress::Progress<E>;
+
+/// Where the runs of the project in `dir` are kept, and the project as a record of them names
+/// it ([`project_in`](crate::record::project_in)): what `doctor` goes by. An edition that
+/// reads a project by running its build gives these without, so `doctor` is quick and needs
+/// none of the tools a run does.
+fn kept_runs(dir: &str) -> Result<(PathBuf, String), Failure> {
+    let project = Self::default().read(dir)?;
+    let named = crate::record::project_of(&project);
+    Ok((project.mutastic_dir(), named))
+}
 
 /// What a command needs of an edition besides its command line and its run.
 pub trait Commanding:
@@ -543,7 +553,7 @@ const WIDEST: usize = 100;
 pub fn doctor<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
     let format = doctor_format(parsed)?;
     let dir = parsed.positional.first().map_or(".", String::as_str);
-    let project = E::default().read(dir)?;
+    let (work, project) = E::kept_runs(dir)?;
     let configured =
         crate::cli::configured_dir::<E>(dir).unwrap_or_else(|| Path::new(dir).to_path_buf());
     let configuration = match configuration::<E>(&configured) {
@@ -555,8 +565,8 @@ pub fn doctor<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
         dir,
         configured,
         configuration,
-        work: project.mutastic_dir(),
-        project: crate::record::project_of(&project),
+        work,
+        project,
         version: <E as Reporting>::VERSION,
         build_args: E::build_args(),
     };

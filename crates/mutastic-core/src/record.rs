@@ -376,11 +376,13 @@ pub fn before<X: crate::edition::Extension>(
 pub(crate) fn project_of<X: crate::edition::Extension>(
     project: &crate::project::Project<X>,
 ) -> String {
+    project_in(&project.workspace.join(&project.package_dir))
+}
+
+/// The project in `dir`, a whole path, as a record names it.
+pub fn project_in(dir: &Path) -> String {
     // Rebuilt from its parts, so a project at the workspace's root has no `/` at the end.
-    project
-        .workspace
-        .join(&project.package_dir)
-        .components()
+    dir.components()
         .collect::<std::path::PathBuf>()
         .display()
         .to_string()
