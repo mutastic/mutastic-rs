@@ -30,6 +30,13 @@ build:
 run *args:
     sh scripts/run.sh "$@"
 
+# Times the mutastic command, scenario by scenario, or those the arguments pick: just bench since,
+# or just bench --slow 40
+[group('build')]
+bench *args:
+    cargo build --locked --release --bin mutastic
+    MUTASTIC_BIN=target/release/mutastic python3 -I scripts/bench.py "$@"
+
 # Installs the mutastic command built from here
 [group('build')]
 install:

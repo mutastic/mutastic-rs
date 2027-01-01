@@ -47,6 +47,7 @@ just test-e2e                  # the end-to-end tier: tests/e2e and each mod e2e
 just test --lib sites          # the unit tests in one module
 just run                       # mutastic, built from here, on fixtures/pricing
 just run explain mb2f8ae57     # a command, then its arguments; the fixture is added
+just bench                     # how long mutastic takes, scenario by scenario
 just start-here                # what the repository is and where things are
 ```
 
