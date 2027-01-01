@@ -2,7 +2,7 @@
 //! the Java edition holds it, so the agents' plugins work with either edition unchanged.
 //!
 //! `gate open` keeps where the task starts: the commit, the ignores, the baseline's mutants, and how
-//! many tests run and how many are ignored (`#[ignore]` in Rust). `gate check` asks whether it's done: the mutants on the lines
+//! many tests run, how many are ignored (`#[ignore]` in Rust), and which tests they are. `gate check` asks whether it's done: the mutants on the lines
 //! changed since are each caught or proposed for a person to ignore, no ignore was added, no test
 //! was taken away or ignored, and no test that failed at an earlier check is gone. If not, it says
 //! what's left, as the agent format does, so an agent can carry on; after `--tries` of those, it
@@ -68,6 +68,13 @@ const FILE: &str = "gate.properties";
 /// Before each test that failed at a check, in [`FILE`]: its body's fingerprint is the value.
 const RED: &str = "red:";
 
+/// Before each test function in the sources when the task started, in [`FILE`].
+const WRITTEN: &str = "written:";
+
+/// Before each test that ran when the task started, in [`FILE`]: its cases and its body's
+/// fingerprint are the value.
+const STARTED: &str = "started:";
+
 /// Where a task started, and how often the gate has sent the agent back since it last passed.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct State {
@@ -85,6 +92,11 @@ pub struct State {
     pub excluded: Option<BTreeSet<String>>,
     /// How many tests the package had when it opened.
     pub shape: Shape,
+    /// The test functions in the sources when it opened, each with its body's fingerprint. `None`
+    /// in a file an older gate wrote, whose checks compare how many tests there are alone.
+    pub written: Option<BTreeMap<String, String>>,
+    /// The tests that ran when it opened, once the count that lists them is read: see [`Tests`].
+    pub started: Tests,
     /// How often the gate has sent the agent back since it last passed.
     pub blocks: usize,
     /// The working tree when the gate last sent the agent back: empty when it hasn't since it last
@@ -131,8 +143,28 @@ impl State {
                 "counting" => state.counting = value,
                 "uncounted" => state.uncounted = value,
                 "operators" => state.operators = value,
+                "written" => state.written = state.written.or_else(|| Some(BTreeMap::new())),
                 _ => {
-                    if let Some(test) = key.strip_prefix(RED) {
+                    // A test's own name may hold a `=`: its value is after the last one.
+                    if let Some((test, body)) = line
+                        .strip_prefix(WRITTEN)
+                        .and_then(|rest| rest.rsplit_once('='))
+                    {
+                        state
+                            .written
+                            .get_or_insert_default()
+                            .insert(test.to_string(), body.to_string());
+                    } else if let Some((test, ran)) = line
+                        .strip_prefix(STARTED)
+                        .and_then(|rest| rest.rsplit_once('='))
+                    {
+                        let (cases, body) = ran.split_once(' ').unwrap_or((ran, ""));
+                        let written = Written {
+                            cases: cases.parse().unwrap_or(1),
+                            body: body.to_string(),
+                        };
+                        state.started.insert(test.to_string(), written);
+                    } else if let Some(test) = key.strip_prefix(RED) {
                         state.red.insert(test.to_string(), value);
                     }
                 }
@@ -182,6 +214,15 @@ impl State {
                 "stopped={}",
                 stopped.iter().cloned().collect::<Vec<_>>().join(",")
             ));
+        }
+        if let Some(written) = &self.written {
+            lines.push("written=".to_string());
+            for (test, body) in written {
+                lines.push(format!("{WRITTEN}{test}={body}"));
+            }
+        }
+        for (test, Written { cases, body }) in &self.started {
+            lines.push(format!("{STARTED}{test}={cases} {body}"));
         }
         for (test, body) in &self.red {
             lines.push(format!("{RED}{test}={body}"));
@@ -381,6 +422,113 @@ pub fn gone<T: TestCode>(
     red.iter()
         .filter(|(test, body)| !now.has(test) && (body.is_empty() || !bodies.contains(*body)))
         .map(|(test, _)| test.clone())
+        .collect()
+}
+
+/// A test as its sources have it: how many of its cases run, and its body's fingerprint.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Written {
+    /// How many cases run: one for a plain test, a row each for a table of them.
+    pub cases: usize,
+    /// Its body's fingerprint: empty where no function in the sources is known to be it.
+    pub body: String,
+}
+
+/// The tests that run, each by its function's whole name, `tests::halves` for
+/// `tests::halves::case_1`: a row put into a table renumbers those after it, so a table's cases are
+/// counted, not named.
+pub type Tests = BTreeMap<String, Written>;
+
+/// The tests in the package's sources now, by name, to their bodies' fingerprints.
+pub fn written<T: TestCode>(package: &Path) -> BTreeMap<String, String> {
+    test_functions::<T>(package)
+}
+
+/// The tests of `names` that run, as `functions` has them.
+pub fn running<T: TestCode>(names: &Names, functions: &BTreeMap<String, String>) -> Tests {
+    let mut tests = Tests::new();
+    for name in &names.run {
+        let function = written_as::<T>(name, functions);
+        let whole = function.map_or(name.as_str(), |function| up_to::<T>(name, function));
+        let test = tests.entry(whole.to_string()).or_default();
+        test.cases += 1;
+        test.body = function
+            .map(|function| functions[function].clone())
+            .unwrap_or_default();
+    }
+    tests
+}
+
+/// The tests the sources alone name, where the build's list of them failed: each one case.
+pub fn unlisted(functions: &BTreeMap<String, String>) -> Tests {
+    functions
+        .iter()
+        .map(|(name, body)| {
+            (
+                name.clone(),
+                Written {
+                    cases: 1,
+                    body: body.clone(),
+                },
+            )
+        })
+        .collect()
+}
+
+/// `test` up to its last segment that is `function`.
+fn up_to<'t, T: TestCode>(test: &'t str, function: &str) -> &'t str {
+    let mut whole = test;
+    while whole.rsplit(T::SEPARATOR).next() != Some(function) {
+        let Some((before, _)) = whole.rsplit_once(T::SEPARATOR) else {
+            return test;
+        };
+        whole = before;
+    }
+    whole
+}
+
+/// The tests of `before` that no longer run, or run fewer cases, whatever the task added. One no
+/// longer there by its whole name was moved or renamed when a test that wasn't there before has its
+/// function's name, or else its body; each new test stands for one old one. A test changed in both
+/// at once can't be told from one taken away and another written, so it's named.
+pub fn taken_away<T: TestCode>(before: &Tests, now: &Tests) -> Vec<String> {
+    let function = |test: &str| test.rsplit(T::SEPARATOR).next().map(str::to_string);
+    let mut new: Vec<(&String, &Written)> = now
+        .iter()
+        .filter(|(test, _)| !before.contains_key(*test))
+        .collect();
+    let mut found: BTreeMap<&String, usize> = before
+        .keys()
+        .filter_map(|test| Some((test, now.get(test)?.cases)))
+        .collect();
+    // Every name first, so a rename isn't given a test that only moved.
+    for by_name in [true, false] {
+        for (test, written) in before {
+            if found.contains_key(test) {
+                continue;
+            }
+            let at = new.iter().position(|(name, other)| {
+                if by_name {
+                    function(name) == function(test)
+                } else {
+                    !written.body.is_empty() && other.body == written.body
+                }
+            });
+            if let Some(at) = at {
+                found.insert(test, new.remove(at).1.cases);
+            }
+        }
+    }
+    before
+        .iter()
+        .filter_map(|(test, written)| match found.get(test) {
+            None => Some(test.clone()),
+            Some(cases) if *cases < written.cases => Some(format!(
+                "{test} ({} cases when the task started, now {cases})",
+                written.cases
+            )),
+            Some(_) => None,
+        })
         .collect()
 }
 
@@ -601,6 +749,13 @@ mod tests {
         );
     }
 
+    fn ran(cases: usize, body: &str) -> Written {
+        Written {
+            cases,
+            body: body.into(),
+        }
+    }
+
     #[test]
     fn a_state_is_written_and_read_back() {
         let work = std::env::temp_dir().join(format!("mutastic-gate-{}", std::process::id()));
@@ -622,6 +777,12 @@ mod tests {
             counting: "c0ffee".into(),
             uncounted: "it doesn't build".into(),
             operators: "stronger,-stream".into(),
+            written: Some([("adds".to_string(), "00ff".to_string())].into()),
+            started: [
+                ("tests::adds".to_string(), ran(2, "00ff")),
+                ("a = b".to_string(), ran(1, "")),
+            ]
+            .into(),
         };
         state.write(&work).unwrap();
         assert_eq!(State::read(&work), Some(state));

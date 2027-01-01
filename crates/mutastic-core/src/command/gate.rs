@@ -177,6 +177,7 @@ fn gate_open<E: Commanding>(
         baselined: Some(crate::baseline::ids(here)),
         excluded: Some(configured_names::<E>(parsed)),
         shape: crate::gate::Shape::of::<E>(here),
+        written: Some(crate::gate::written::<E>(here)),
         uncounted: if counting.is_empty() {
             "the count couldn't start".into()
         } else {
@@ -235,7 +236,7 @@ fn gate_check<E: Commanding>(
         budget: crate::gate_budget::Budget::of(|name| std::env::var(name).ok(), work)?,
         own_since: started,
     };
-    let (open, waited) = counted(open, here, work, &time)?;
+    let (open, waited) = counted::<E>(open, here, work, &time)?;
     // The check's own time, from here on: its wait for the count left out.
     let time = CheckTime {
         own_since: started + waited,
@@ -317,7 +318,7 @@ impl CheckTime {
 /// how long it waited: a task that changed nothing needs no count. A count that failed, or isn't
 /// done within the wait, leaves the source's test attributes standing in, and says why. As a hook,
 /// the wait is what the budget leaves for it, with a run as long as the last still to come.
-fn counted(
+fn counted<E: Commanding>(
     mut open: crate::gate::State,
     here: &std::path::Path,
     work: &std::path::Path,
@@ -338,7 +339,12 @@ fn counted(
     };
     let waiting = std::time::Instant::now();
     match crate::gate_count::wait(work, &open.counting, wait) {
-        Ok(names) => open.shape = crate::gate::Shape::listed(&names),
+        Ok(names) => {
+            open.shape = crate::gate::Shape::listed(&names);
+            if let Some(written) = &open.written {
+                open.started = crate::gate::running::<E>(&names, written);
+            }
+        }
         Err(why) => {
             crate::gate_count::stop(work);
             open.uncounted = why;
@@ -497,6 +503,23 @@ fn gate_verdict<E: Commanding>(
             before.tests, before.disabled, now.tests, now.disabled
         )));
     }
+    if let Some(written) = &state.written {
+        let sources = crate::gate::written::<E>(here);
+        let (before, now) = match &names {
+            Some(names) if state.shape.listed => (
+                state.started.clone(),
+                crate::gate::running::<E>(names, &sources),
+            ),
+            _ => (
+                crate::gate::unlisted(written),
+                crate::gate::unlisted(&sources),
+            ),
+        };
+        let taken = crate::gate::taken_away::<E>(&before, &now);
+        if !taken.is_empty() {
+            return Ok(crate::gate::Verdict::block(taken_away(&taken)));
+        }
+    }
     let changed = E::changed_since(here, &state.base)?;
     let found = E::default().find_all(project)?;
     let ours = found.files.iter().any(|file| {
@@ -614,6 +637,24 @@ fn gate_verdict<E: Commanding>(
             &parsed.operators_chosen
         )
     )))
+}
+
+/// Tests that ran when the task started and don't now, though it added as many: which they are.
+fn taken_away(taken: &[String]) -> String {
+    let one = taken.len() == 1;
+    let named: Vec<String> = taken.iter().map(|test| untrusted::value(test)).collect();
+    format!(
+        "mutastic gate: {} there when the task started, and {} since taken away or turned off. Put {} back: the gate doesn't pass a change by taking tests away, whatever tests it adds. A test you renamed and rewrote counts as taken away: give it back its old name. If the task asked for {} to go, say so and stop\n\n{}",
+        if one {
+            "the test named below was".to_string()
+        } else {
+            format!("the {} tests named below were", taken.len())
+        },
+        if one { "was" } else { "were" },
+        if one { "it" } else { "them" },
+        if one { "it" } else { "them" },
+        untrusted::fence(&named.join("\n"))
+    )
 }
 
 /// The gate's run of the lines the task changed. It always builds and runs the tests, as

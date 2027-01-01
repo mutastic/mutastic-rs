@@ -257,6 +257,37 @@ fn removing_a_case_row_is_fewer_tests() {
     );
 }
 
+/// The gate looks for each test that was there, not for as many: one taken away beside others added
+/// is named, a row of a table too, and one that's renamed is still there.
+#[test]
+fn a_test_taken_away_is_missed_whatever_was_added() {
+    let dir = copy("gate-added");
+    let _git = committed(&dir);
+    let (code, out) = mutastic(&dir, &["gate", "open"]);
+    assert_eq!(code, 0, "{out}");
+    let lib = dir.join("src/lib.rs");
+    std::fs::write(
+        dir.join("tests/added.rs"),
+        "#[test]\nfn one() {}\n#[test]\nfn two() {}\n",
+    )
+    .unwrap();
+    let row = "    #[case::just_under(99, 0)]\n";
+    let kept = std::fs::read_to_string(&lib).unwrap();
+    edit(&lib, row, "");
+    let (code, out) = mutastic(&dir, &["gate", "check"]);
+    assert_eq!(code, 1, "{out}");
+    assert!(
+        out.contains("mutastic gate: the test named below was there when the task started")
+            && out.contains("cases when the task started, now"),
+        "{out}"
+    );
+    std::fs::write(&lib, kept).unwrap();
+    let rows = dir.join("tests/rows.rs");
+    edit(&rows, "fn multiplies(", "fn times(");
+    let (code, out) = mutastic(&dir, &["gate", "check"]);
+    assert_eq!(code, 0, "{out}");
+}
+
 /// A case turned off is a test turned off: libtest lists an `#[ignore]`d test with `--ignored`, so
 /// the gate counts it as ignored, not as there. One rstest case or test-case row, a whole
 /// function's cases, or a plain test, each holds the gate.

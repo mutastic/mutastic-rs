@@ -240,6 +240,107 @@ mod tests {
         std::fs::remove_dir_all(&package).ok();
     }
 
+    /// Which tests are gone, by what the binaries list and what the sources say, whatever was
+    /// added: a move keeps a test's name and a rename its body, and a table's rows are counted.
+    #[test]
+    fn a_test_taken_away_is_named_whatever_was_added() {
+        use mutastic_core::gate::{running, taken_away};
+        let tests_of = |listed: &[&str], bodies: &[(&str, &str)]| {
+            let functions = bodies
+                .iter()
+                .map(|(name, body)| (name.to_string(), body.to_string()))
+                .collect();
+            let names = Names {
+                run: listed.iter().map(|name| name.to_string()).collect(),
+                ignored: BTreeSet::new(),
+            };
+            running::<Rust>(&names, &functions)
+        };
+        let table = ["a::halves::case_1_one", "a::halves::case_2_two"];
+        let before = tests_of(
+            &["a::adds", "a::takes", table[0], table[1]],
+            &[("adds", "1"), ("takes", "2"), ("halves", "3")],
+        );
+        let gone = |listed: &[&str], bodies: &[(&str, &str)]| {
+            taken_away::<Rust>(&before, &tests_of(listed, bodies))
+        };
+
+        let added = gone(
+            &["a::adds", table[0], table[1], "a::new", "a::newer"],
+            &[("adds", "1"), ("halves", "3"), ("new", "8"), ("newer", "9")],
+        );
+        assert_eq!(added, ["a::takes"], "hidden by two added");
+
+        let kept: &[&str] = &[];
+        let moved = gone(
+            &[
+                "b::adds",
+                "b::takes",
+                "b::halves::case_1_one",
+                "b::halves::case_2_two",
+            ],
+            &[("adds", "7"), ("takes", "2"), ("halves", "3")],
+        );
+        assert_eq!(moved, kept, "moved, one of them rewritten");
+        let renamed = gone(
+            &[
+                "a::sums",
+                "a::takes",
+                "a::halving::case_1_one",
+                "a::halving::case_2_two",
+            ],
+            &[("sums", "1"), ("takes", "2"), ("halving", "3")],
+        );
+        assert_eq!(renamed, kept, "renamed");
+        let both = gone(
+            &["a::sums", "a::takes", table[0], table[1]],
+            &[("sums", "7"), ("takes", "2"), ("halves", "3")],
+        );
+        assert_eq!(both, ["a::adds"], "renamed and rewritten at once");
+
+        let row_added = gone(
+            &[
+                "a::adds",
+                "a::takes",
+                table[0],
+                "a::halves::case_2_nil",
+                "a::halves::case_3_two",
+            ],
+            &[("adds", "1"), ("takes", "2"), ("halves", "3")],
+        );
+        assert_eq!(
+            row_added, kept,
+            "a row put in the middle renumbers the rest"
+        );
+        let row_gone = gone(
+            &["a::adds", "a::takes", table[0], "a::new"],
+            &[("adds", "1"), ("takes", "2"), ("halves", "3"), ("new", "8")],
+        );
+        assert_eq!(
+            row_gone,
+            ["a::halves (2 cases when the task started, now 1)"]
+        );
+    }
+
+    /// Two tests of one name in two modules: one new test stands for one of them, not both.
+    #[test]
+    fn a_new_test_stands_for_one_old_one() {
+        use mutastic_core::gate::{running, taken_away};
+        let functions: BTreeMap<String, String> = [("works".to_string(), "1".to_string())].into();
+        let tests_of = |listed: &[&str]| {
+            let names = Names {
+                run: listed.iter().map(|name| name.to_string()).collect(),
+                ignored: BTreeSet::new(),
+            };
+            running::<Rust>(&names, &functions)
+        };
+        let before = tests_of(&["a::works", "b::works"]);
+        let now = tests_of(&["a::works", "a::other"]);
+        assert_eq!(taken_away::<Rust>(&before, &now), ["b::works"]);
+        let now = tests_of(&["c::works", "a::other"]);
+        assert_eq!(taken_away::<Rust>(&before, &now), ["b::works"]);
+    }
+
     #[test]
     fn a_check_taken_out_of_a_test_is_seen() {
         assert!(took_out_a_check("-        assert_eq!(total(2), 4);"));
