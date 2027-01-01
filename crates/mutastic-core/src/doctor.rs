@@ -536,7 +536,17 @@ fn in_directory(command: &str, dir: &Path) -> String {
 }
 
 fn real(path: &Path) -> PathBuf {
-    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+    std::fs::canonicalize(path).map_or_else(|_| path.to_path_buf(), |real| typed(&real))
+}
+
+/// A real path as a person would type it: Windows begins each with `\\?\`, which few shells take
+/// unquoted. A network share's stays, as it isn't a path without it.
+fn typed(real: &Path) -> PathBuf {
+    let whole = real.to_str().and_then(|real| real.strip_prefix(r"\\?\"));
+    match whole {
+        Some(path) if !path.starts_with(r"UNC\") => PathBuf::from(path),
+        _ => real.to_path_buf(),
+    }
 }
 
 fn modified(file: &Path) -> Option<SystemTime> {

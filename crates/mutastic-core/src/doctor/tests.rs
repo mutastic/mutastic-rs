@@ -82,7 +82,11 @@ impl Project {
     }
 
     fn shown(&self, file: &str) -> String {
-        from_here(&self.0.join(file))
+        from_here(
+            &file
+                .split('/')
+                .fold(self.0.clone(), |at, name| at.join(name)),
+        )
     }
 }
 
@@ -376,9 +380,18 @@ fn the_repository_s_notes_are_read() {
     top.write("crates/shop/notes.txt", "");
     let member = Project(top.0.join("crates/shop"));
     let old = only(&member.checkup(), Check::AgentNotesOld);
-    let at = std::fs::canonicalize(&top.0).unwrap();
+    let at = typed(&std::fs::canonicalize(&top.0).unwrap());
     let write = format!("mutastic init --agents --write {}", at.display());
     assert_eq!(command(&old), write);
+}
+
+#[test]
+fn a_real_path_is_offered_as_it_s_typed() {
+    let offered = |real: &str| typed(Path::new(real));
+    assert_eq!(offered(r"\\?\C:\code\shop"), Path::new(r"C:\code\shop"));
+    let share = r"\\?\UNC\files\shop";
+    assert_eq!(offered(share), Path::new(share));
+    assert_eq!(offered("/code/shop"), Path::new("/code/shop"));
 }
 
 #[test]
