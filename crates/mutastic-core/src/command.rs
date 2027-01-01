@@ -81,16 +81,6 @@ pub type Options<E> = crate::engine::Options<<E as Running>::Own>;
 /// The run's progress on stderr.
 pub type Progress<E> = crate::progress::Progress<E>;
 
-/// Where the runs of the project in `dir` are kept, and the project as a record of them names
-/// it ([`project_in`](crate::record::project_in)): what `doctor` goes by. An edition that
-/// reads a project by running its build gives these without, so `doctor` is quick and needs
-/// none of the tools a run does.
-fn kept_runs(dir: &str) -> Result<(PathBuf, String), Failure> {
-    let project = Self::default().read(dir)?;
-    let named = crate::record::project_of(&project);
-    Ok((project.mutastic_dir(), named))
-}
-
 /// What a command needs of an edition besides its command line and its run.
 pub trait Commanding:
     Running
@@ -119,6 +109,15 @@ pub trait Commanding:
         options: &Options<Self>,
         progress: &(dyn Fn(crate::engine::Progress<Self>) + Sync),
     ) -> Result<Report<Self>, Failure>;
+    /// Where the runs of the project in `dir` are kept, and the project as a record of them names
+    /// it ([`project_in`](crate::record::project_in)): what `doctor` goes by. An edition that
+    /// reads a project by running its build gives these without, so `doctor` is quick and needs
+    /// none of the tools a run does.
+    fn kept_runs(dir: &str) -> Result<(PathBuf, String), Failure> {
+        let project = Self::default().read(dir)?;
+        let named = crate::record::project_of(&project);
+        Ok((project.mutastic_dir(), named))
+    }
     /// The lines of the edition's source files changed since `since`, from `dir`.
     fn changed_since(dir: &Path, since: &str) -> Result<ChangedLines, Failure> {
         crate::since::changed_since_in(dir, since, Self::SOURCES)
