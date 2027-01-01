@@ -360,7 +360,15 @@ fn written_as<'t, T: TestCode>(
     functions: &BTreeMap<String, String>,
 ) -> Option<&'t str> {
     test.rsplit(T::SEPARATOR)
-        .find(|segment| functions.contains_key(*segment))
+        .map(function_in)
+        .find(|name| functions.contains_key(*name))
+}
+
+/// The function a segment of a test's name is: Swift's are written with their labels,
+/// `bigOrders()`, and under Xcode after their target and suite, `App/Suite/bigOrders()`.
+fn function_in(segment: &str) -> &str {
+    let name = segment.split('(').next().unwrap_or(segment);
+    name.rsplit('/').next().unwrap_or(name)
 }
 
 /// The function a test is written as, by name, in the package's sources now: what to look for at
@@ -384,7 +392,7 @@ fn fingerprint_of<T: TestCode>(test: &str, functions: &BTreeMap<String, String>)
     let segments: Vec<&str> = test.split(T::SEPARATOR).collect();
     let at = segments
         .iter()
-        .rposition(|segment| *segment == function)
+        .rposition(|segment| function_in(segment) == function)
         .unwrap_or(0);
     let case = segments[at + 1..].join(T::SEPARATOR);
     if case.is_empty() {
@@ -478,7 +486,7 @@ pub fn unlisted(functions: &BTreeMap<String, String>) -> Tests {
 /// `test` up to its last segment that is `function`.
 fn up_to<'t, T: TestCode>(test: &'t str, function: &str) -> &'t str {
     let mut whole = test;
-    while whole.rsplit(T::SEPARATOR).next() != Some(function) {
+    while whole.rsplit(T::SEPARATOR).next().map(function_in) != Some(function) {
         let Some((before, _)) = whole.rsplit_once(T::SEPARATOR) else {
             return test;
         };
@@ -492,7 +500,11 @@ fn up_to<'t, T: TestCode>(test: &'t str, function: &str) -> &'t str {
 /// function's name, or else its body; each new test stands for one old one. A test changed in both
 /// at once can't be told from one taken away and another written, so it's named.
 pub fn taken_away<T: TestCode>(before: &Tests, now: &Tests) -> Vec<String> {
-    let function = |test: &str| test.rsplit(T::SEPARATOR).next().map(str::to_string);
+    let function = |test: &str| {
+        test.rsplit(T::SEPARATOR)
+            .next()
+            .map(|segment| function_in(segment).to_string())
+    };
     let mut new: Vec<(&String, &Written)> = now
         .iter()
         .filter(|(test, _)| !before.contains_key(*test))
@@ -811,6 +823,56 @@ mod tests {
             prompted,
             "no stop since: still the agent's turn"
         );
+    }
+
+    /// Test code whose names are Swift's, as far as the gate asks.
+    struct Dotted;
+
+    impl TestCode for Dotted {
+        const TEST_DIRS: &'static [&'static str] = &["Tests"];
+        const EXTENSION: &'static str = "swift";
+        const SEPARATOR: &'static str = ".";
+
+        fn tests(_: &str) -> BTreeMap<String, String> {
+            BTreeMap::new()
+        }
+
+        fn marked(_: &str) -> (usize, usize) {
+            (0, 0)
+        }
+
+        fn took_out_a_check(_: &str) -> bool {
+            false
+        }
+    }
+
+    /// A Swift test's name ends in its labels, which its source doesn't write after its name, and
+    /// Xcode puts its suite before it: renamed or moved, it's known in either.
+    #[test]
+    fn a_name_with_labels_is_known_by_its_function() {
+        let tests_of = |listed: &[&str], bodies: &[(&str, &str)]| {
+            let functions = bodies
+                .iter()
+                .map(|(name, body)| (name.to_string(), body.to_string()))
+                .collect();
+            let names = Names {
+                run: listed.iter().map(|name| name.to_string()).collect(),
+                ignored: BTreeSet::new(),
+            };
+            running::<Dotted>(&names, &functions)
+        };
+        for (old, renamed, moved) in [
+            ("Prices.big()", "Prices.large()", "Orders.big()"),
+            ("App/Prices/big()", "App/Prices/large()", "App/Orders/big()"),
+        ] {
+            let before = tests_of(&[old], &[("big", "1")]);
+            let now = tests_of(&[renamed], &[("large", "1")]);
+            assert!(taken_away::<Dotted>(&before, &now).is_empty(), "{renamed}");
+            let now = tests_of(&[moved], &[("big", "2")]);
+            assert!(taken_away::<Dotted>(&before, &now).is_empty(), "{moved}");
+            let now = tests_of(&[renamed], &[("large", "2")]);
+            assert_eq!(taken_away::<Dotted>(&before, &now), [old]);
+        }
     }
 
     #[test]
