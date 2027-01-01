@@ -416,6 +416,7 @@ fn dispatch(args: &[String]) -> Result<ExitCode, Failure> {
         "next" => command::next::<Rust>(&parsed),
         "baseline" => command::baseline_command::<Rust>(&parsed),
         "init" => command::init::<Rust>(&parsed),
+        "doctor" => command::doctor::<Rust>(&parsed),
         // For measuring the schema itself: build with a share of the mutants, and say how it went.
         "build" => build(&parsed),
         "--version" | "-V" => {

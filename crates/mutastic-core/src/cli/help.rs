@@ -39,6 +39,10 @@ pub const START_HERE: &[Entry] = &[
         "mutastic init --agents",
         "Notes for a coding agent's AGENTS.md; agents read --format=agent",
     ),
+    recipe(
+        "mutastic doctor",
+        "What to fix in the setup and the tests, and how",
+    ),
 ];
 
 const fn recipe(name: &'static str, meaning: &'static str) -> Entry {

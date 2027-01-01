@@ -5,6 +5,48 @@ package mutastic won't run, code it doesn't mutate. Each section starts from wha
 on one of the repository's fixtures where it can, then says what to do. What each exit status
 means is on [Environment and exit codes](reference/commands.md#exit-codes).
 
+## Ask mutastic doctor
+
+When you don't know where to start, `mutastic doctor` looks at how a project is set up and at what
+its last run said of its tests, and says what to fix, with the command that does it. This is the
+pricing fixture after a run held to a threshold above its score:
+
+```sh
+mutastic doctor fixtures/pricing
+```
+
+<!-- output: troubleshooting/doctor -->
+```text
+ ! Your tests run this code but miss 1 of the 11 changes made to it  weak-tests
+     lib.rs     1 of   11 missed  ━━━━━━━━━━━━━━━━━━━━━━──
+     fix  mutastic next fixtures/pricing   the one most worth a test, and the test to write
+
+      From  the run on 1 January, today
+    Doctor   PASS  1 to improve · 8 fine
+```
+
+It only reads files. It builds nothing, runs no test and changes nothing, so it's quick and safe to
+run anywhere. What it can find, by the name each finding ends its first line with:
+
+| Check | What it finds |
+|---|---|
+| `config-unreadable` | `mutastic.yaml` has a mistake, so every run stops |
+| `records-unreadable` | The ignores or proposals in `.mutastic` have a mistake, so every run stops |
+| `no-run` | There's no full run on record, so nothing is known of the tests |
+| `weak-tests` | Tests run the code and don't notice it change: coverage is high and the score isn't |
+| `untested-code` | No test reaches the code at all |
+| `baseline-caught` | The baseline lists misses your tests catch now, so losing those tests wouldn't count as new |
+| `proposals-waiting` | An agent proposed an ignore, and a person has to accept or withdraw it |
+| `agent-notes-old` | The notes `mutastic init --agents` wrote are an older version's |
+| `agent-notes-unread` | The notes are in `AGENTS.md`, and `CLAUDE.md` doesn't read it |
+
+The first two are broken, and doctor exits with 1 for them. The rest are to improve: doctor says
+them and exits with 0, so its advice never fails a build. `weak-tests` and `untested-code` show only
+when the last run is below its threshold, as a run that reaches it is as good as you asked for.
+
+A check that doesn't suit a project can be
+[skipped, with a reason](reference/configuration.md#skipping-a-doctor-check).
+
 ## A mutant is skipped as unviable
 
 A few operators make changes the compiler may reject: a call left out whose result is another type,

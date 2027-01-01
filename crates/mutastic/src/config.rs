@@ -131,7 +131,7 @@ mod tests {
     fn what_it_doesnt_understand_is_an_error_that_names_the_line() {
         for (text, error) in [
             ("rule:\n", "mutastic.yaml line 1: rule: isn't a section. There's one called rules:."),
-            ("colour:\n", "mutastic.yaml line 1: colour: isn't a section; the sections are extends:, rules:, plugins:, filters:, operators:, exclude-tests:, gate:, build: and timeout-ceiling:"),
+            ("colour:\n", "mutastic.yaml line 1: colour: isn't a section; the sections are extends:, rules:, plugins:, filters:, operators:, exclude-tests:, gate:, build:, timeout-ceiling: and doctor:"),
             ("operators: [stronger]\n", "mutastic.yaml line 1: operators: takes a list, an item a line under it:\n  operators:\n    - stronger"),
             ("rules:\n  - skp: a\n", "mutastic.yaml line 2: skp: isn't a rule. There's one called skip:."),
             ("extends: a.yaml\nextends: b.yaml\n", "mutastic.yaml line 2: a file extends one other file, once"),
@@ -145,6 +145,15 @@ mod tests {
             ("rules:\n  - mutate: a\n    arid: [mutastic:outptu]\n    reason: r\n", "mutastic.yaml line 3: mutastic:outptu isn't an arid rule. There's one called mutastic:output."),
             ("rules:\n  - mutate: a\n    arid: [sleeps]\n    reason: r\n", "mutastic.yaml line 3: sleeps isn't an arid rule; the rules are mutastic:debug-representations, mutastic:output, mutastic:messages, mutastic:capacity, mutastic:wait-times, mutastic:waits, mutastic:null-checks, mutastic:thread-names, mutastic:keep-alive, mutastic:stack-sizes and mutastic:c-results"),
             ("rules:\n  - skip: a\n    arid: [mutastic:output]\n    reason: r\n", "mutastic.yaml line 3: `arid:` goes on a `mutate:` rule: it says which arid skips to bring back, and a `skip:` rule skips everything it covers"),
+            ("doctor:\n  - skip: no-run\n", "mutastic.yaml line 2: the check `no-run` needs a `reason:` under it: why it's skipped, which doctor shows"),
+            ("doctor:\n  - skip: no-run\ngate:\n", "mutastic.yaml line 3: the check `no-run` needs a `reason:` under it: why it's skipped, which doctor shows"),
+            ("doctor:\n  - skip: no-run\n    reason: ''\n", "mutastic.yaml line 3: the check `no-run` needs a `reason:` under it: why it's skipped, which doctor shows"),
+            ("doctor:\n  - skip: no-run\n  - skip: weak-tests\n    reason: r\n", "mutastic.yaml line 3: the check `no-run` needs a `reason:` under it: why it's skipped, which doctor shows"),
+            ("doctor:\n  - no-run\n", "mutastic.yaml line 2: a check doctor skips is `- skip: <check>`, then `reason: …`"),
+            ("doctor:\n  - skip: ''\n", "mutastic.yaml line 2: a check doctor skips is `- skip: <check>`, then `reason: …`"),
+            ("doctor:\n  - skip: no-run\n    reason: r\n    reason: s\n", "mutastic.yaml line 4: a check doctor skips is `- skip: <check>`, then `reason: …`"),
+            ("doctor:\n  - skip: weak-test\n", "mutastic.yaml line 2: weak-test isn't a check. There's one called weak-tests."),
+            ("doctor:\n  - skip: config-unreadable\n", "mutastic.yaml line 2: config-unreadable isn't a check doctor can skip; they are no-run, weak-tests, untested-code, baseline-caught, proposals-waiting, agent-notes-old and agent-notes-unread"),
             ("exclude-tests:\n  - test: tests::races\n", "mutastic.yaml line 2: the test `tests::races` needs a `reason:` under it: why it's left out, which the summary shows"),
             ("exclude-tests:\n  - test: a\n    reason: ''\noperators:\n  - stronger\n", "mutastic.yaml line 4: the test `a` needs a `reason:` under it: why it's left out, which the summary shows"),
             ("exclude-tests:\n  - test: a\n  - test: b\n    reason: r\n", "mutastic.yaml line 3: the test `a` needs a `reason:` under it: why it's left out, which the summary shows"),
@@ -284,6 +293,26 @@ mod tests {
             std::fs::write(file, text).unwrap();
         }
         dir
+    }
+
+    /// `doctor:` names checks `mutastic doctor` skips, each with the reason it shows: one named twice
+    /// keeps the first, and a file's own comes before the one it extends.
+    #[test]
+    fn a_check_is_skipped_with_its_reason() {
+        let top =
+            "doctor:\n  - skip: no-run\n    reason: top\n  - skip: weak-tests\n    reason: top\n";
+        let own = "extends: ../mutastic.yaml\ndoctor:\n  - skip: 'no-run'\n    reason: CI runs it # weekly\n\
+                   \x20 - skip: no-run\n    reason: again\noperators:\n  - stronger\n";
+        let files = [("mutastic.yaml", top), ("shop/mutastic.yaml", own)];
+        let dir = written("skipped-checks", &files);
+        let shop = Configuration::read::<Rust>(&dir.join("shop")).unwrap();
+        let skipped: Vec<(&str, &str)> = shop
+            .skipped_checks
+            .iter()
+            .map(|skipped| (skipped.check.as_str(), skipped.reason.as_str()))
+            .collect();
+        assert_eq!(skipped, [("no-run", "CI runs it"), ("weak-tests", "top")]);
+        assert_eq!(shop.operators, ["stronger"]);
     }
 
     /// `exclude-tests:` leaves tests out of every run, each with the reason the summary shows.

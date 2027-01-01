@@ -36,6 +36,7 @@ operators:
 | `exclude-tests:` | Tests every run leaves out, each `- test: <name>` with a `reason:` under it: see [Leaving a test out](#leaving-a-test-out) |
 | `gate:` | What the gate holds an agent's task to: `operators:` under it, a list as `operators:` takes, chooses the gate's operators in its place, and `gate open --operators` replaces it. See [Which operators](../test-first-agent.md#which-operators) |
 | `timeout-ceiling:` | The most one mutant's tests may take, a whole number with its unit (`30m`, `90s`, `2h`), in place of ten minutes or twenty times the suite's own time. A mutant stopped there is timed out, with a note that says so. A package's file sets it over the one it extends. See [How long a mutant's tests may run](../troubleshooting.md#how-long-a-mutants-tests-may-run) |
+| `doctor:` | Checks [`mutastic doctor`](../troubleshooting.md#ask-mutastic-doctor) leaves out, each `- skip: <check>` with a `reason:` under it: see [Skipping a doctor check](#skipping-a-doctor-check) |
 | `filters:` | A compiled plugin's filters: the Rust edition has no compiled plugins yet, so naming one is an error |
 
 A pattern is a path: `**` matches any depth, `*` one name, and a function is its path in the crate,
@@ -119,6 +120,21 @@ file's, and a test named in both keeps this file's reason.
 
 Leaving a test out is a person's call: an agent's output never offers it, and `mutastic gate`
 holds a task that adds one as a task that took a test away.
+
+### Skipping a doctor check
+
+[`mutastic doctor`](../troubleshooting.md#ask-mutastic-doctor) says what to improve in a project's
+setup and tests. Where a finding is one you've decided to live with, `doctor:` skips its check, by
+the name the finding ends its first line with:
+
+```yaml
+doctor:
+  - skip: untested-code
+    reason: the importer goes in March
+```
+
+Doctor still names each check it skipped, with the reason, so the decision stays in sight. A check
+that finds something broken can't be skipped.
 
 ### In a workspace
 

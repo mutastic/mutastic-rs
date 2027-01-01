@@ -15,6 +15,7 @@ Every command `mutastic` takes, with its options, the environment it reads and t
 - [`mutastic gate close`](#gate-close): Stop gating a task: forget where it started
 - [`mutastic mutants`](#mutants): List the mutants, without building or running anything
 - [`mutastic init`](#init): Print notes for a coding agent's AGENTS.md or CLAUDE.md, and write them with --write
+- [`mutastic doctor`](#doctor): Say what's wrong with a project's setup and tests, and what fixes each
 - [Environment](#environment) and [exit codes](#exit-codes)
 
 ## run
@@ -196,6 +197,22 @@ mutastic init --agents --write=CLAUDE.md
 
 **Exit status:** 0 once the notes are printed, written, or found there already.
 
+## doctor
+
+`mutastic doctor [DIR]`
+
+Say what's wrong with a project's setup and tests, and what fixes each. Reads mutastic.yaml, what's in .mutastic, a coding agent's notes and the last full run on record. It builds nothing, runs no test and changes nothing. What's broken stops mutastic doing what the project asks; what's to improve works, and could work better: tests that run code and don't check it, code no test reaches, a baseline to prune. Each has a name, and doctor: in mutastic.yaml skips one by it, with a reason.
+
+```sh
+mutastic doctor
+mutastic doctor fixtures/pricing
+mutastic doctor --format=agent
+```
+
+**Options:** [`--format=FORMAT`](#--format), [`--color=WHEN`](#--color), [`--edition=EDITION`](#--edition).
+
+**Exit status:** 0 when nothing is broken, whatever there is to improve; 1 when something is.
+
 ## Options
 
 ### `--threshold`
@@ -361,9 +378,10 @@ mutastic run --report=json
 
 ### `--format`
 
-`--format=FORMAT`, for [`explain`](#explain), [`next`](#next), [`run`](#run). How the result is shown; full on a terminal, concise elsewhere, agent for coding agents; explain takes full and jsonl. One of `full`, `brief`, `concise`, `grouped`, `agent`, `jsonl`. Also set by `MUTASTIC_FORMAT` or `MUTASTIC_AGENT`.
+`--format=FORMAT`, for [`doctor`](#doctor), [`explain`](#explain), [`next`](#next), [`run`](#run). How the result is shown; full on a terminal, concise elsewhere, agent for coding agents; explain takes full and jsonl, and doctor those and agent. One of `full`, `brief`, `concise`, `grouped`, `agent`, `jsonl`. Also set by `MUTASTIC_FORMAT` or `MUTASTIC_AGENT`.
 
 ```sh
+mutastic doctor --format=jsonl
 mutastic explain mb2f8ae57 --format=jsonl
 mutastic next --format=jsonl
 mutastic run --format=jsonl
@@ -389,9 +407,10 @@ mutastic run --vocabulary=classic
 
 ### `--color`
 
-`--color=WHEN`, for [`explain`](#explain), [`next`](#next), [`run`](#run). Colour: auto uses it on a terminal that wants it. One of `auto`, `always`, `never`. Also set by `NO_COLOR` or `FORCE_COLOR`.
+`--color=WHEN`, for [`doctor`](#doctor), [`explain`](#explain), [`next`](#next), [`run`](#run). Colour: auto uses it on a terminal that wants it. One of `auto`, `always`, `never`. Also set by `NO_COLOR` or `FORCE_COLOR`.
 
 ```sh
+mutastic doctor --color=never
 mutastic explain mb2f8ae57 --color=never
 mutastic next --color=never
 mutastic run --color=never
@@ -512,10 +531,11 @@ mutastic init --agents --write=CLAUDE.md
 
 ### `--edition`
 
-`--edition=EDITION`, for [`baseline`](#baseline), [`explain`](#explain), [`gate check`](#gate-check), [`gate close`](#gate-close), [`gate open`](#gate-open), [`ignore`](#ignore), [`mutants`](#mutants), [`next`](#next), [`run`](#run), [`verify`](#verify). Which edition runs; unless set, the build file in DIR, or the nearest above it: Cargo.toml for rust, pom.xml, build.gradle or settings.gradle for java, Package.swift, an .xcodeproj or an .xcworkspace for swift. One of `rust`, `java`, `swift`.
+`--edition=EDITION`, for [`baseline`](#baseline), [`doctor`](#doctor), [`explain`](#explain), [`gate check`](#gate-check), [`gate close`](#gate-close), [`gate open`](#gate-open), [`ignore`](#ignore), [`mutants`](#mutants), [`next`](#next), [`run`](#run), [`verify`](#verify). Which edition runs; unless set, the build file in DIR, or the nearest above it: Cargo.toml for rust, pom.xml, build.gradle or settings.gradle for java, Package.swift, an .xcodeproj or an .xcworkspace for swift. One of `rust`, `java`, `swift`.
 
 ```sh
 mutastic baseline --edition=rust
+mutastic doctor --edition=rust
 mutastic explain mb2f8ae57 --edition=rust
 mutastic gate check --edition=rust
 mutastic gate close --edition=rust
@@ -564,6 +584,6 @@ mutastic verify mb2f8ae57 --edition=rust
 ## Exit codes
 
 - **0**: The score reaches the threshold, or with --fail-on-new no miss is new; for verify, each mutant named is caught, skipped, or crashed where a crash proves nothing; for gate check, the task is done; for next, nothing missed is left but what's proposed for ignoring.
-- **1**: The score is below the threshold, or with --fail-on-new a miss is new; for verify, a mutant named is still missed or not covered; for gate check, the task isn't done; for ignore --accept or --remove, the mutant isn't proposed or ignored; for next, something is queued; for baseline, there's one already, or none to prune.
+- **1**: The score is below the threshold, or with --fail-on-new a miss is new; for verify, a mutant named is still missed or not covered; for gate check, the task isn't done; for ignore --accept or --remove, the mutant isn't proposed or ignored; for next, something is queued; for baseline, there's one already, or none to prune; for doctor, something is broken.
 - **2**: mutastic couldn't run: an unknown option, a word the command doesn't take, not a Cargo package, a workspace's root, an id that isn't a mutant of the package, shares --from-shards can't put together as one run, --fail-on-new with no baseline, a Java or Swift edition that can't start, or no task open for gate check.
 - **3**: The tests fail without any mutant: a test fails with no mutant in, so the run stops; or, for run and verify, a test that caught mutants fails on its own, with no mutant in. Its message offers the way past it: leaving the test out, with a reason, under exclude-tests: in mutastic.yaml.

@@ -1226,6 +1226,69 @@ fn init_answers_in_any_project_and_writes_only_when_asked() {
     assert!(text(&unasked.stderr).contains("init needs --agents"));
 }
 
+/// `doctor` reads the project, so a Maven one's is the Java edition's (decision 87). Here it says
+/// what's broken, a `mutastic.yaml` no run reads, which stops every other command, and fails for
+/// it; a project with only things to improve passes.
+#[test]
+fn doctor_says_what_is_broken_and_hands_on_another_edition_s_project() {
+    let root = scratch("doctor");
+    let maven = root.join("shop");
+    write(&maven.join("pom.xml"), "<project/>");
+    let (_, given) = forwarded(&root, &maven, &["doctor"], 0);
+    assert_eq!(given, Some(vec!["doctor".to_string()]));
+
+    let cargo = root.join("till");
+    write(
+        &cargo.join("Cargo.toml"),
+        "[package]\nname = \"till\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    );
+    write(&cargo.join("src/lib.rs"), "");
+    let doctor = |args: &[&str]| {
+        let line: Vec<&str> = ["doctor"].iter().chain(args).copied().collect();
+        output_of(&mut mutastic(&cargo, &line))
+    };
+    let well = doctor(&[]);
+    assert_eq!(well.status.code(), Some(0), "{}", said(&well));
+    let stdout = text(&well.stdout);
+    // Whole for a person, off a terminal too.
+    assert!(
+        stdout.ends_with("    Doctor  [PASS] 1 to improve · 5 fine\n"),
+        "{stdout}"
+    );
+
+    // Each is read as a run reads it: its lines, then the operators and rules files they name.
+    for (written, line) in [
+        ("threshold: [\n", 1),
+        ("operators:\n  - stronge\n", 2),
+        ("gate:\n  operators:\n    - stronge\n", 3),
+        ("plugins:\n  - gone.yaml\n", 2),
+    ] {
+        write(&cargo.join("mutastic.yaml"), written);
+        let broken = doctor(&["--format=jsonl"]);
+        assert_eq!(broken.status.code(), Some(1), "{}", said(&broken));
+        let stdout = text(&broken.stdout);
+        let place = format!("\"location\":{{\"file\":\"mutastic.yaml\",\"line\":{line}}}");
+        assert!(
+            stdout.contains("\"check\":\"config-unreadable\"") && stdout.contains(&place),
+            "{stdout}"
+        );
+    }
+    assert!(!cargo.join("target").exists(), "it builds nothing");
+
+    let brief = doctor(&["--format=brief"]);
+    assert_eq!(brief.status.code(), Some(2), "{}", said(&brief));
+    assert!(text(&brief.stderr).contains(
+        "doctor takes --format=full, --format=agent or --format=jsonl, not --format=brief"
+    ));
+    // A variable set for every command names a format for those that have it.
+    let set = output_of(mutastic(&cargo, &["doctor"]).env("MUTASTIC_FORMAT", "brief"));
+    assert!(
+        text(&set.stdout).contains("[FAIL] 1 broken"),
+        "{}",
+        said(&set)
+    );
+}
+
 /// With no arguments, where to start, on stderr, exiting 2 (decision 77): not the whole reference.
 #[test]
 fn no_arguments_say_where_to_start() {

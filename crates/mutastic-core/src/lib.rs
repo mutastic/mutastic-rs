@@ -33,6 +33,7 @@ pub mod command;
 pub mod command_line;
 pub mod commands;
 pub mod config;
+pub mod doctor;
 pub mod edition;
 pub mod engine;
 pub mod failure;

@@ -52,7 +52,8 @@ mod tests {
             \x20 mutastic explain ID               Why no test catches a mutant, and a test that would\n\
             \x20 mutastic verify ID                Whether a test catches it now\n\
             \x20 mutastic baseline                 Today's misses, so run --fail-on-new fails only on new ones\n\
-            \x20 mutastic init --agents            Notes for a coding agent's AGENTS.md; agents read --format=agent\n";
+            \x20 mutastic init --agents            Notes for a coding agent's AGENTS.md; agents read --format=agent\n\
+            \x20 mutastic doctor                   What to fix in the setup and the tests, and how\n";
         let tagline = format!(
             "mutastic {}: finds the changes your tests don't notice.\n",
             env!("CARGO_PKG_VERSION")

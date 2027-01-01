@@ -198,6 +198,8 @@ fn steady(text: &str) -> String {
             r"\b\d{1,2} [A-Z][a-z]{2} \d{4} \d\d:\d\d UTC\b",
             "22 Nov 2026 14:03 UTC",
         ),
+        // The day of the run doctor goes by, which is today's here.
+        (r"\bon \d{1,2} [A-Z][a-z]+, today", "on 1 January, today"),
         // The commit a gate's task starts from, which changes with each repository a run makes.
         (r"(?<w>from |--since=)[0-9a-f]{7,40}\b", "$w…"),
         (r"(?<c>\x1b\[[0-9;]*m|\b)\d+ workers?\b", "${c}… workers"),
@@ -687,6 +689,11 @@ fn operators(work: &Path, shown: &mut BTreeMap<String, String>) {
     reason = "a test's helper: its expect is the test's assertion"
 )]
 fn troubleshooting(work: &Path, shown: &mut BTreeMap<String, String>) {
+    // Above pricing's score, so its one miss is why the run failed. `mutastic` adds the colour.
+    let held = mutastic(work, &["run", "fixtures/pricing", "--threshold=95"]);
+    assert_eq!(held.code, 1, "{}", held.stderr);
+    let doctor = ran(work, &["doctor", "fixtures/pricing"]);
+    shown.insert("troubleshooting/doctor".into(), doctor.stdout);
     let jsonl = ran(
         work,
         &[

@@ -372,6 +372,34 @@
         "--agents",
         "--write"
       ]
+    },
+    {
+      "name": "doctor",
+      "page": "doctor",
+      "synopsis": "mutastic doctor [DIR]",
+      "summary": "Say what's wrong with a project's setup and tests, and what fixes each",
+      "detail": "Reads mutastic.yaml, what's in .mutastic, a coding agent's notes and the last full run on record. It builds nothing, runs no test and changes nothing. What's broken stops mutastic doing what the project asks; what's to improve works, and could work better: tests that run code and don't check it, code no test reaches, a baseline to prune. Each has a name, and doctor: in mutastic.yaml skips one by it, with a reason.",
+      "exits": "0 when nothing is broken, whatever there is to improve; 1 when something is.",
+      "takesMutantId": false,
+      "examples": [
+        {
+          "commandLine": "mutastic doctor",
+          "cargo": "cargo mutastic doctor"
+        },
+        {
+          "commandLine": "mutastic doctor fixtures/pricing",
+          "cargo": "cargo mutastic doctor fixtures/pricing"
+        },
+        {
+          "commandLine": "mutastic doctor --format=agent",
+          "cargo": "cargo mutastic doctor --format=agent"
+        }
+      ],
+      "options": [
+        "--format",
+        "--color",
+        "--edition"
+      ]
     }
   ],
   "options": [
@@ -846,14 +874,19 @@
         "agent",
         "jsonl"
       ],
-      "help": "How the result is shown; full on a terminal, concise elsewhere, agent for coding agents; explain takes full and jsonl",
+      "help": "How the result is shown; full on a terminal, concise elsewhere, agent for coding agents; explain takes full and jsonl, and doctor those and agent",
       "commands": [
+        "doctor",
         "explain",
         "next",
         "run"
       ],
       "environment": "MUTASTIC_FORMAT, MUTASTIC_AGENT",
       "examples": {
+        "doctor": {
+          "commandLine": "mutastic doctor --format=jsonl",
+          "cargo": "cargo mutastic doctor --format=jsonl"
+        },
         "explain": {
           "commandLine": "mutastic explain mb2f8ae57 --format=jsonl",
           "cargo": "cargo mutastic explain mb2f8ae57 --format=jsonl"
@@ -932,12 +965,17 @@
       ],
       "help": "Colour: auto uses it on a terminal that wants it",
       "commands": [
+        "doctor",
         "explain",
         "next",
         "run"
       ],
       "environment": "NO_COLOR, FORCE_COLOR",
       "examples": {
+        "doctor": {
+          "commandLine": "mutastic doctor --color=never",
+          "cargo": "cargo mutastic doctor --color=never"
+        },
         "explain": {
           "commandLine": "mutastic explain mb2f8ae57 --color=never",
           "cargo": "cargo mutastic explain mb2f8ae57 --color=never"
@@ -1275,6 +1313,7 @@
       "help": "Which edition runs; unless set, the build file in DIR, or the nearest above it: Cargo.toml for rust, pom.xml, build.gradle or settings.gradle for java, Package.swift, an .xcodeproj or an .xcworkspace for swift",
       "commands": [
         "baseline",
+        "doctor",
         "explain",
         "gate check",
         "gate close",
@@ -1290,6 +1329,10 @@
         "baseline": {
           "commandLine": "mutastic baseline --edition=rust",
           "cargo": "cargo mutastic baseline --edition=rust"
+        },
+        "doctor": {
+          "commandLine": "mutastic doctor --edition=rust",
+          "cargo": "cargo mutastic doctor --edition=rust"
         },
         "explain": {
           "commandLine": "mutastic explain mb2f8ae57 --edition=rust",
@@ -1495,7 +1538,7 @@
     },
     {
       "name": "1",
-      "meaning": "The score is below the threshold, or with --fail-on-new a miss is new; for verify, a mutant named is still missed or not covered; for gate check, the task isn't done; for ignore --accept or --remove, the mutant isn't proposed or ignored; for next, something is queued; for baseline, there's one already, or none to prune",
+      "meaning": "The score is below the threshold, or with --fail-on-new a miss is new; for verify, a mutant named is still missed or not covered; for gate check, the task isn't done; for ignore --accept or --remove, the mutant isn't proposed or ignored; for next, something is queued; for baseline, there's one already, or none to prune; for doctor, something is broken",
       "detail": ""
     },
     {
