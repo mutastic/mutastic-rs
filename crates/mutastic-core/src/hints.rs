@@ -3,7 +3,9 @@
 //! that names the command, in the run's own numbers, made the difference.
 //!
 //! At most two, in this order, each only when its rule holds: a cheaper `--since` after a slow run
-//! of every mutant; `next` for two or more missed mutants; `explain` for one. Nothing is said when
+//! of every mutant, or `doctor` where a long one has none; `next` for two or more missed mutants;
+//! `explain` for one; `doctor` where nothing is missed and the score is low all the same, for want
+//! of tests (decision 89). Nothing is said when
 //! git or a count can't be read: never a guess. A run of every mutant that will take a while also
 //! says the cheaper scope before the wait, as a progress note ([`note`]). `MUTASTIC_HINTS=0` turns
 //! all of it off, as git's `advice.*` can be ([`on`]).
@@ -17,6 +19,8 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tastic_output::untrusted;
 
+use crate::amounts::hours;
+use crate::doctor::{Check, Skipped, LONG_RUN};
 use crate::failure::Failure;
 use crate::harness::Env;
 use crate::report::{Reporting, Vocabulary};
@@ -64,7 +68,7 @@ pub struct Hint {
 }
 
 /// The commands that take the agent format, which an agent reads best.
-const AGENT_FORMATTED: &[&str] = &["run", "next"];
+const AGENT_FORMATTED: &[&str] = &["run", "next", "doctor"];
 
 impl Hint {
     /// `mutastic next fixtures/pricing`, as a person types it.
@@ -72,7 +76,7 @@ impl Hint {
         format!("mutastic {} {}", self.words.join(" "), self.dir)
     }
 
-    /// The command as an agent runs it: `run` and `next` with `--format=agent` before the
+    /// The command as an agent runs it: `run`, `next` and `doctor` with `--format=agent` before the
     /// directory; `explain` has no agent format.
     pub fn for_agent(&self) -> String {
         if !self
@@ -146,6 +150,15 @@ pub struct Asked<'a> {
     pub every_mutant: bool,
     /// The words the output uses: `missed`, or `survived`.
     pub words: Vocabulary,
+    /// The checks `mutastic.yaml` has `doctor` skip: it isn't offered for what it wouldn't say.
+    pub skipped: &'a [Skipped],
+}
+
+impl Asked<'_> {
+    /// Whether `doctor` says what `check` finds here.
+    fn checks(&self, check: Check) -> bool {
+        self.skipped.iter().all(|skip| skip.check != check.id())
+    }
 }
 
 /// What a run did, as the hints read it.
@@ -159,6 +172,12 @@ pub struct Ran<'a> {
     pub workspace: &'a Path,
     /// The ids of its missed mutants, in the order found.
     pub missed: Vec<&'a str>,
+    /// How many of its mutants no test reaches.
+    pub untested: usize,
+    /// How many of its mutants count in its score.
+    pub scored: usize,
+    /// Whether its score is below its threshold.
+    pub low: bool,
     /// Whether it was of some mutants, asked for by id or by their lines (`--only`, `--at`).
     pub only: bool,
     /// The directory as its commands name it: `fixtures/pricing`, quoted for a shell, with the
@@ -185,6 +204,9 @@ impl<'a> Ran<'a> {
                 .filter(|result| result.status == Status::Survived)
                 .map(|result| mutant(result).id.as_str())
                 .collect(),
+            untested: report.count(Status::NoCoverage),
+            scored: report.results.len() - report.unscored(),
+            low: report.score().is_some_and(|score| score < report.threshold),
             only: report.only,
             dir: format!(
                 "{}{}",
@@ -215,15 +237,50 @@ pub fn said(asked: Asked, ran: &Ran, scope: &dyn Fn() -> Option<Scope>) -> Vec<H
                 .counted(ran.workspace, ran.mutants.iter().copied())
                 .map(|counted| counted.hint(ran.took, &ran.dir, asked.operators))
         });
-        hints.extend(cheaper);
+        hints.extend(cheaper.or_else(|| {
+            (ran.took >= LONG_RUN && asked.checks(Check::LongRun)).then(|| too_long(ran))
+        }));
     }
     match ran.missed.as_slice() {
-        [] => {}
+        [] => {
+            let untested = asked.every_mutant && ran.low && ran.untested > 0;
+            if hints.is_empty() && untested && asked.checks(Check::UntestedCode) {
+                hints.push(untested_code(ran));
+            }
+        }
         [id] => hints.push(explain(id, &ran.dir)),
         _ if !ran.only => hints.push(next(asked, ran.missed.len(), &ran.dir)),
         _ => {}
     }
     hints
+}
+
+/// `mutastic doctor fixtures/pricing`, after a long run with no cheaper one to offer, as on the
+/// default branch.
+fn too_long(ran: &Ran) -> Hint {
+    let took = hours(ran.took);
+    doctor(
+        ran,
+        format!("this run took {took}: which tests are slow, and how often to run it all"),
+    )
+}
+
+/// `mutastic doctor fixtures/pricing`, where the tests miss nothing they reach and the score is
+/// low all the same: a run lists every line no test reaches, and not where to start.
+fn untested_code(ran: &Ran) -> Hint {
+    let (untested, scored) = (ran.untested, ran.scored);
+    doctor(
+        ran,
+        format!("no test reaches {untested} of the {scored} changes: which to test first"),
+    )
+}
+
+fn doctor(ran: &Ran, why: String) -> Hint {
+    Hint {
+        words: vec!["doctor".to_string()],
+        dir: ran.dir.clone(),
+        why,
+    }
 }
 
 /// `mutastic next fixtures/pricing`, with the run's `--since` and `--operators` as typed: the
@@ -489,6 +546,9 @@ mod tests {
             mutants: mutants.iter().collect(),
             workspace: Path::new(WORKSPACE),
             missed: missed.to_vec(),
+            untested: 0,
+            scored: mutants.len(),
+            low: false,
             only: false,
             dir: "fixtures/pricing".to_string(),
         }
@@ -506,6 +566,7 @@ mod tests {
             operators: None,
             every_mutant: true,
             words: Vocabulary::Plain,
+            skipped: &[],
         }
     }
 
@@ -593,6 +654,7 @@ mod tests {
             operators: None,
             every_mutant: false,
             words: Vocabulary::Plain,
+            skipped: &[],
         };
         assert_eq!(
             said(since("main"), &missed, &|| None)[0].command(),
@@ -850,6 +912,117 @@ mod tests {
             None,
             "most of them"
         );
+    }
+
+    /// A long run with no cheaper scope, as on the default branch, is `doctor`'s to explain.
+    #[test]
+    fn a_long_run_with_no_cheaper_scope_hints_doctor() {
+        let mutants = ten();
+        let long = Duration::from_secs(14 * 60 + 2);
+        let missed = ran(&mutants, long, &["m00000003", "m00000004"]);
+        let hints = said(asked(), &missed, &|| None);
+        assert_eq!(
+            lines(&hints),
+            [
+                " hint: mutastic doctor fixtures/pricing   (this run took 14m: which tests are \
+                 slow, and how often to run it all)",
+                " hint: mutastic next fixtures/pricing   (the 2 missed mutants one at a time, the \
+                 one most worth a test first)",
+            ]
+        );
+        assert_eq!(
+            hints[0].agent_line(),
+            "hint: `mutastic doctor --format=agent fixtures/pricing` (this run took 14m: which \
+             tests are slow, and how often to run it all)"
+        );
+        let first = |asked: Asked, took, scope: Option<Scope>| {
+            let hints = said(asked, &ran(&mutants, took, &[]), &|| scope.clone());
+            hints.first().map(|hint| hint.words[0].clone())
+        };
+        let doctor = Some("doctor".to_string());
+        assert_eq!(first(asked(), LONG_RUN, None), doctor);
+        assert_eq!(
+            first(asked(), LONG_RUN - Duration::from_millis(1), None),
+            None
+        );
+        // The changes are most of the code: no cheaper scope.
+        let most = scope(true, &[1, 2, 3, 4, 5, 6]);
+        assert_eq!(first(asked(), long, Some(most)), doctor);
+        let cheaper = first(asked(), long, Some(scope(true, &[2])));
+        assert_eq!(cheaper, Some("run".to_string()));
+        let partial = Asked {
+            every_mutant: false,
+            ..asked()
+        };
+        assert_eq!(first(partial, long, None), None);
+        let skipped = [skipping("long-run")];
+        let skips = Asked {
+            skipped: &skipped,
+            ..asked()
+        };
+        assert_eq!(first(skips, long, None), None, "doctor wouldn't say it");
+    }
+
+    fn skipping(check: &str) -> Skipped {
+        Skipped {
+            check: check.to_string(),
+            reason: "known".to_string(),
+        }
+    }
+
+    /// Nothing missed, and a low score for want of tests: `doctor` says where to start.
+    #[test]
+    fn untested_code_alone_hints_doctor() {
+        let mutants = ten();
+        let untested = |took, missed: &[&'static str]| Ran {
+            untested: 4,
+            low: true,
+            ..ran(&mutants, took, missed)
+        };
+        assert_eq!(
+            lines(&said(asked(), &untested(QUICK, &[]), &|| None)),
+            [
+                " hint: mutastic doctor fixtures/pricing   (no test reaches 4 of the 10 changes: \
+              which to test first)"
+            ]
+        );
+        let none = |asked: Asked, ran: Ran| assert_eq!(said(asked, &ran, &|| None), []);
+        none(
+            asked(),
+            Ran {
+                low: false,
+                ..untested(QUICK, &[])
+            },
+        );
+        none(
+            asked(),
+            Ran {
+                untested: 0,
+                ..untested(QUICK, &[])
+            },
+        );
+        none(
+            Asked {
+                every_mutant: false,
+                ..asked()
+            },
+            untested(QUICK, &[]),
+        );
+        let skipped = [skipping("untested-code")];
+        none(
+            Asked {
+                skipped: &skipped,
+                ..asked()
+            },
+            untested(QUICK, &[]),
+        );
+        // A miss has a surer next step, and a command is offered once.
+        let words = |took, missed: &[&'static str]| -> Vec<String> {
+            let hints = said(asked(), &untested(took, missed), &|| None);
+            hints.iter().map(|hint| hint.words[0].clone()).collect()
+        };
+        assert_eq!(words(QUICK, &["m00000003"]), ["explain"]);
+        assert_eq!(words(LONG_RUN, &[]), ["doctor"]);
     }
 
     /// A directory of the test's own, empty, under the system's temporary one.

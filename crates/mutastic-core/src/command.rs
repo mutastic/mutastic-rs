@@ -560,6 +560,7 @@ pub fn doctor<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
         Err(error) if error.code != Code::Config => return Err(error),
         read => read,
     };
+    let base = crate::hints::remote_default(&|args| crate::since::git(Path::new(dir), args));
     let looking = crate::doctor::Looking {
         dir,
         configured,
@@ -569,6 +570,7 @@ pub fn doctor<E: Commanding>(parsed: &Parsed<E>) -> Result<ExitCode, Failure> {
         version: <E as Reporting>::VERSION,
         build_args: E::build_args(),
         docs: <E as Reporting>::DOCS,
+        base: base.as_deref().unwrap_or("origin/main"),
     };
     let checkup = looking.checkup();
     let text = crate::doctor::text::Text {
@@ -714,13 +716,18 @@ pub fn hints<E: Commanding>(parsed: &Parsed<E>, report: &Report<E>) -> Vec<crate
     if !hints_on() {
         return Vec::new();
     }
+    let dir = parsed.positional.first().map_or(".", String::as_str);
+    let configured = crate::cli::configured_dir::<E>(dir);
+    let skipped = Configuration::read::<E>(&configured.unwrap_or_else(|| dir.into()))
+        .map(|configuration| configuration.skipped_checks)
+        .unwrap_or_default();
     let asked = crate::hints::Asked {
         since: parsed.since.as_deref(),
         operators: parsed.operators_given.as_deref(),
         every_mutant: every_mutant::<E>(parsed),
         words: style(parsed, false).words,
+        skipped: &skipped,
     };
-    let dir = parsed.positional.first().map_or(".", String::as_str);
     crate::hints::after(asked, report, &|| scope::<E>(dir))
 }
 
