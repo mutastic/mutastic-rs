@@ -22,7 +22,7 @@ mutastic doctor fixtures/pricing
      fix  mutastic next fixtures/pricing   the one most worth a test, and the test to write
 
       From  the run on 1 January, today
-    Doctor   PASS  1 to improve · 8 fine
+    Doctor   PASS  1 to improve · 10 fine
 ```
 
 It only reads files. It builds nothing, runs no test and changes nothing, so it's quick and safe to
@@ -35,6 +35,8 @@ run anywhere. What it can find, by the name each finding ends its first line wit
 | `no-run` | There's no full run on record, so nothing is known of the tests |
 | `weak-tests` | Tests run the code and don't notice it change: coverage is high and the score isn't |
 | `untested-code` | No test reaches the code at all |
+| `slow-tests` | A few tests take most of the tests' time: see [A few slow tests](#a-few-slow-tests) |
+| `long-run` | A full run takes ten minutes or more: see [A full run that takes too long](#a-full-run-that-takes-too-long) |
 | `baseline-caught` | The baseline lists misses your tests catch now, so losing those tests wouldn't count as new |
 | `proposals-waiting` | An agent proposed an ignore, and a person has to accept or withdraw it |
 | `agent-notes-old` | The notes `mutastic init --agents` wrote are an older version's |
@@ -46,6 +48,36 @@ when the last run is below its threshold, as a run that reaches it is as good as
 
 A check that doesn't suit a project can be
 [skipped, with a reason](reference/configuration.md#skipping-a-doctor-check).
+
+### A few slow tests
+
+mutastic tries each mutant against the tests that reach it, so you pay for a slow test again and
+again. `slow-tests` names the tests that take a second or more, and ten times as long as most of the
+others, when together they take half of the tests' time.
+
+Make them faster if you can: look for a sleep, a server started for one test, or a large file read
+each time. If a test has to be slow, leave it out of the runs you wait for, and keep it in the full
+one:
+
+```sh
+mutastic run --since=origin/main --exclude-tests=tests::statement_is_whole
+```
+
+A mutant that only that test catches then shows as missed, so go by the full run.
+
+### A full run that takes too long
+
+`long-run` shows when a full run takes ten minutes or more. On each pull request, run only the
+mutants on changed lines, with `mutastic run --since=origin/main`, and give the full run a schedule:
+
+| A full run takes | When to run it |
+|---|---|
+| Under ten minutes | On each merge to main |
+| Ten minutes to an hour | Every night |
+| Over an hour | Once a week or before a release, [split across CI jobs](concepts/how-a-run-works.md#one-run-across-ci-jobs) |
+
+Keep the full run somewhere. A run of changed lines can't see that a change to a test stopped it
+catching mutants elsewhere.
 
 ## A mutant is skipped as unviable
 

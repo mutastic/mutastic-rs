@@ -512,6 +512,7 @@ impl Shares {
             left_out: run.left_out,
             // The shares measured their own sites: put together, no coverage pass ran here.
             measured: BTreeMap::new(),
+            test_times: Vec::new(),
             ext: run.ext,
         }
     }
