@@ -34,7 +34,7 @@ run anywhere. What it can find, by the name each finding ends its first line wit
 | `records-unreadable` | The ignores or proposals in `.mutastic` have a mistake, so every run stops |
 | `no-run` | There's no full run on record, so nothing is known of the tests |
 | `weak-tests` | Tests run the code and don't notice it change: coverage is high and the score isn't |
-| `untested-code` | No test reaches the code at all |
+| `untested-code` | No test reaches the code at all, and which functions to test first |
 | `slow-tests` | A few tests take most of the tests' time: see [A few slow tests](#a-few-slow-tests) |
 | `long-run` | A full run takes ten minutes or more: see [A full run that takes too long](#a-full-run-that-takes-too-long) |
 | `baseline-caught` | The baseline lists misses your tests catch now, so losing those tests wouldn't count as new |
@@ -46,6 +46,10 @@ The first two are broken, and doctor exits with 1 for them. The rest are to impr
 them and exits with 0, so its advice never fails a build. `weak-tests` and `untested-code` show only
 when the last run is below its threshold, as a run that reaches it is as good as you asked for.
 
+A run points you here when doctor can say more than it does: after ten minutes or more with no
+quicker run to offer, and when no mutant was missed but the score is low, as no test reaches some of
+the code.
+
 A check that doesn't suit a project can be
 [skipped, with a reason](reference/configuration.md#skipping-a-doctor-check).
 
@@ -53,7 +57,12 @@ A check that doesn't suit a project can be
 
 mutastic tries each mutant against the tests that reach it, so you pay for a slow test again and
 again. `slow-tests` names the tests that take a second or more, and ten times as long as most of the
-others, when together they take half of the tests' time.
+others, when together they take half of the tests' time. It says nothing where all the
+tests take under ten seconds between them, unless the whole run took ten minutes or more.
+
+Even a few seconds add up. In a sample of 24 tests, four waited two and a half seconds each for a
+server to start, and the run took 12 minutes. With a server that started at once, it took 16 seconds.
+Sharing one slow server between the tests saved nothing, as each mutant's tests start afresh.
 
 Make them faster if you can: look for a sleep, a server started for one test, or a large file read
 each time. If a test has to be slow, leave it out of the runs you wait for, and keep it in the full

@@ -17,3 +17,12 @@ pub fn duration(took: std::time::Duration) -> String {
         format!("{}m{:02}s", millis / 60_000, (millis / 1000) % 60)
     }
 }
+
+/// `42m`, `3h10m`: a long time, to the minute.
+pub fn hours(took: std::time::Duration) -> String {
+    let minutes = took.as_secs() / 60;
+    match (minutes / 60, minutes % 60) {
+        (0, minutes) => format!("{minutes}m"),
+        (hours, minutes) => format!("{hours}h{minutes:02}m"),
+    }
+}

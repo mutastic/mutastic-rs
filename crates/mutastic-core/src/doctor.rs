@@ -8,13 +8,15 @@
 
 pub mod text;
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
+use tastic_output::untrusted;
 
-use crate::amounts::duration;
+use crate::amounts::{duration, hours};
 use crate::config::{self, Configuration};
 use crate::failure::Failure;
 use crate::record::RunRecord;
@@ -33,10 +35,13 @@ const SLOW_TEST: Duration = Duration::from_secs(1);
 const SLOW_SUITE: Duration = Duration::from_secs(10);
 
 /// The shortest run too long for every pull request.
-const LONG_RUN: Duration = Duration::from_secs(10 * 60);
+pub const LONG_RUN: Duration = Duration::from_secs(10 * 60);
 
 /// The shortest run too long for every night.
 const WEEKLY_RUN: Duration = Duration::from_secs(60 * 60);
+
+/// The most functions named to start with on code no test reaches.
+const FIRST_TO_TEST: usize = 3;
 
 /// What doctor looks for, in the order it's said. An id is named in `mutastic.yaml`, scripts and
 /// the docs, so it never changes.
@@ -320,6 +325,8 @@ pub struct Looking<'a> {
     pub build_args: String,
     /// The edition's docs, ending in `/`.
     pub docs: &'a str,
+    /// What a pull request's changes are since: the remote's default branch, as git names it.
+    pub base: &'a str,
 }
 
 impl Looking<'_> {
@@ -344,8 +351,9 @@ impl Looking<'_> {
             .as_ref()
             .and_then(|record| RunTimes::read(&self.work.join(run_times::FILE), record));
         if let Some(times) = &times {
-            found.extend(self.slow_tests(&times.tests));
-            found.extend(self.long_run(times.took));
+            let slow = self.slow_tests(times);
+            found.extend(self.long_run(times, slow.is_some()));
+            found.extend(slow);
         }
         let ran_at = match &run {
             Some(record) => {
@@ -516,7 +524,7 @@ impl Looking<'_> {
                 found.push(self.weak_tests(&counts, files));
             }
             if counts.matters(counts.not_covered) {
-                found.push(self.untested_code(&counts, files));
+                found.push(self.untested_code(&counts, report));
             }
         }
         found.extend(self.baseline_caught(record));
@@ -538,13 +546,15 @@ impl Looking<'_> {
         finding
     }
 
-    fn untested_code(&self, counts: &Counts, files: &[SourceFile]) -> Found {
+    fn untested_code(&self, counts: &Counts, report: Option<&Reported>) -> Found {
+        let files = report.map_or(&[][..], |report| &report.files);
         let says = format!(
             "No test reaches {} of the {} changes made",
             counts.not_covered,
             counts.all()
         );
         let mut finding = Found::of(Check::UntestedCode, says);
+        finding.fix = report.and_then(|report| first_to_test(counts, report));
         finding.files = worst(files, |file| file.not_covered);
         let html = self.work.join("mutation.html");
         finding.open = (!files.is_empty() && html.is_file()).then(|| from_here(&html));
@@ -553,16 +563,19 @@ impl Looking<'_> {
 
     /// The few tests that take most of the tests' time: each takes a second and ten times what
     /// half the tests do, and between them they take half the time. Under ten seconds in all,
-    /// making them faster saves too little to say.
-    fn slow_tests(&self, tests: &[(String, Duration)]) -> Option<Found> {
-        let mut slowest = tests.to_vec();
+    /// making them faster saves too little to say, unless the run was long: every mutant they
+    /// reach runs them again.
+    fn slow_tests(&self, times: &RunTimes) -> Option<Found> {
+        let tests = &times.tests;
+        let mut slowest = tests.clone();
         slowest.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         // Of an even number, the faster of the two in the middle.
         let half = slowest.get(slowest.len() / 2)?.1;
         let all: Duration = tests.iter().map(|test| test.1).sum();
         slowest.retain(|test| test.1 >= SLOW_TEST.max(half * 10));
         let slow: Duration = slowest.iter().map(|test| test.1).sum();
-        if all < SLOW_SUITE || slow * 2 < all {
+        let small = all < SLOW_SUITE && times.took < LONG_RUN;
+        if slowest.is_empty() || small || slow * 2 < all {
             return None;
         }
         let says = format!(
@@ -587,7 +600,10 @@ impl Looking<'_> {
     }
 
     /// A full run nobody waits for on each change, and where it goes instead.
-    fn long_run(&self, took: Duration) -> Option<Found> {
+    /// What made it long is its `slow` tests, said of their own, or else no test more than another,
+    /// which is said here, so nobody looks for one.
+    fn long_run(&self, times: &RunTimes, slow: bool) -> Option<Found> {
+        let took = times.took;
         if took < LONG_RUN {
             return None;
         }
@@ -600,11 +616,24 @@ impl Looking<'_> {
         } else {
             "once a week or before a release"
         };
-        Some(Found::of(Check::LongRun, says).fixed_by(Fix {
-            command: self.building("run --since=origin/main"),
+        let mut finding = Found::of(Check::LongRun, says).fixed_by(Fix {
+            command: self.building(&format!("run --since={}", untrusted::shell_word(self.base))),
             why: format!("on pull requests; the full run {full}"),
             person: false,
-        }))
+        });
+        let longest = times.tests.iter().map(|test| test.1).max();
+        finding
+            .detail
+            .extend(longest.filter(|_| !slow).map(|longest| {
+                let (tests, longest) = (times.tests.len(), duration(longest));
+                let all = duration(times.tests.iter().map(|test| test.1).sum());
+                if tests == 1 {
+                    format!("no test is slow: its only one takes {longest}")
+                } else {
+                    format!("no few tests are slow: all {tests} take {all}, the longest {longest}")
+                }
+            }));
+        Some(finding)
     }
 
     /// The baseline's misses that the last run caught: each is a hole a later change can fall into
@@ -657,15 +686,6 @@ fn typed(real: &Path) -> PathBuf {
     match whole {
         Some(path) if !path.starts_with(r"UNC\") => PathBuf::from(path),
         _ => real.to_path_buf(),
-    }
-}
-
-/// `42m`, `3h10m`: a long time, to the minute.
-fn hours(took: Duration) -> String {
-    let minutes = took.as_secs() / 60;
-    match (minutes / 60, minutes % 60) {
-        (0, minutes) => format!("{minutes}m"),
-        (hours, minutes) => format!("{hours}h{minutes:02}m"),
     }
 }
 
@@ -803,6 +823,89 @@ fn worst(files: &[SourceFile], count: impl Fn(&SourceFile) -> usize) -> Vec<Sour
     with_any
 }
 
+/// Where to start on code no test reaches: the functions with the most of it, until catching theirs
+/// would reach the run's threshold, and three at most. A run lists every line, and not which of
+/// them matter. None when the report doesn't say which function a mutant is in.
+fn first_to_test(counts: &Counts, report: &Reported) -> Option<Fix> {
+    let needed = report.threshold * counts.all() as f64;
+    let (mut caught, mut untested) = (counts.caught, 0);
+    let mut first = Vec::new();
+    for function in report.untested.iter().take(FIRST_TO_TEST) {
+        caught += function.mutants;
+        untested += function.mutants;
+        first.push(format!("{} at {}", function.name, function.place));
+        if 100.0 * caught as f64 >= needed {
+            break;
+        }
+    }
+    let (start, then) = first.split_first()?;
+    let then = match then {
+        [] => String::new(),
+        [one] => format!(", then {one}"),
+        [one, other, ..] => format!(", then {one} and {other}"),
+    };
+    let so = if 100.0 * caught as f64 >= needed {
+        format!(
+            "catching {} reaches the threshold of {}",
+            if first.len() == 1 {
+                "its changes"
+            } else {
+                "their changes"
+            },
+            report.threshold
+        )
+    } else {
+        format!("{untested} of the {} are there", counts.not_covered)
+    };
+    Some(Fix {
+        why: format!("start with {start}{then}: {so}"),
+        ..Fix::default()
+    })
+}
+
+/// A function with code no test reaches.
+struct Untested {
+    /// As a card names it, `import.item()`, safe to show.
+    name: String,
+    /// Its first line no test reaches, `src/import.rs:14`, safe to show.
+    place: String,
+    /// How many of its mutants no test reaches.
+    mutants: usize,
+}
+
+impl Untested {
+    /// Each function of `files` with any, the most first, then by file and line.
+    fn of(files: &BTreeMap<&String, &Value>) -> Vec<Untested> {
+        let mut functions: BTreeMap<(&str, &str), (u64, usize)> = BTreeMap::new();
+        for (path, file) in files {
+            for mutant in file["mutants"].as_array().into_iter().flatten() {
+                let status = mutant["status"]
+                    .as_str()
+                    .and_then(crate::record::status_named);
+                let named = mutant["mutastic"]["method"].as_str();
+                let line = mutant["location"]["start"]["line"].as_u64();
+                let (Some(Status::NoCoverage), Some(name), Some(line)) = (status, named, line)
+                else {
+                    continue;
+                };
+                let (first, mutants) = functions.entry((path, name)).or_insert((line, 0));
+                *first = line.min(*first);
+                *mutants += 1;
+            }
+        }
+        let mut functions: Vec<_> = functions.into_iter().collect();
+        functions.sort_by_key(|((path, _), (line, mutants))| (Reverse(*mutants), *path, *line));
+        functions
+            .into_iter()
+            .map(|((path, name), (line, mutants))| Untested {
+                name: untrusted::value(name),
+                place: untrusted::value(&format!("{path}:{line}")),
+                mutants,
+            })
+            .collect()
+    }
+}
+
 /// What `mutation.json` says of the run that wrote it, read back: which file a mutant is in, which
 /// a run record doesn't say.
 struct Reported {
@@ -811,6 +914,7 @@ struct Reported {
     /// Every mutant in it, skipped ones too.
     mutants: usize,
     files: Vec<SourceFile>,
+    untested: Vec<Untested>,
 }
 
 impl Reported {
@@ -825,6 +929,7 @@ impl Reported {
                 .map(|mutant| crate::record::status_named(mutant["status"].as_str()?))
                 .collect()
         };
+        let untested = Untested::of(&by_path);
         let mut mutants = 0;
         let mut files = Vec::new();
         for (path, file) in by_path {
@@ -849,6 +954,7 @@ impl Reported {
             threshold: run["threshold"].as_f64().unwrap_or(0.0),
             mutants,
             files,
+            untested,
         })
     }
 }

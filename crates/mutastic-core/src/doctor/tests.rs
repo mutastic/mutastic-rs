@@ -85,6 +85,7 @@ impl Project {
             version: "1.7.0",
             build_args: " -- --offline".to_string(),
             docs: "https://example.com/docs/",
+            base: "origin/trunk",
         }
         .checkup()
     }
@@ -585,7 +586,7 @@ fn a_full_run_too_long_for_each_change_has_a_place_to_go() {
     assert_eq!(says, ten);
     assert_eq!(
         command,
-        project.on("run --since=origin/main") + " -- --offline"
+        project.on("run --since=origin/trunk") + " -- --offline"
     );
     assert_eq!(why, "on pull requests; the full run every night");
     assert!(long(3_599).unwrap().2.ends_with("every night"));
@@ -594,6 +595,93 @@ fn a_full_run_too_long_for_each_change_has_a_place_to_go() {
     assert!(why.ends_with("the full run once a week or before a release"));
     assert!(long(3_600).unwrap().2.ends_with("before a release"));
     assert!(long(3_660).unwrap().0.contains(" 1h01m,"));
+}
+
+/// Where no test is slow beside the others, a long run says so: nobody looks for one.
+#[test]
+fn a_long_run_with_no_slow_test_says_there_is_none() {
+    let project = Project::new("even");
+    project.ran(80, &[("fees.rs", 10, 0, 0)]);
+    let detail = |tests: &[u64]| {
+        project.timed(LONG_RUN, tests);
+        only(&project.checkup(), Check::LongRun).detail
+    };
+    assert_eq!(
+        detail(&[4_000, 3_000, 3_500]),
+        ["no few tests are slow: all 3 take 10.5s, the longest 4.0s"]
+    );
+    assert_eq!(
+        detail(&[700]),
+        ["no test is slow: its only one takes 700ms"]
+    );
+    // Three seconds of tests, and every mutant they reach runs them again.
+    assert!(detail(&[3_000, 10, 10]).is_empty(), "slow-tests names it");
+    assert_eq!(ids(&project.checkup()), ["slow-tests", "long-run"]);
+    project.timed(LONG_RUN - Duration::from_millis(1), &[3_000, 10, 10]);
+    assert!(project.checkup().found.is_empty(), "too little to say");
+    assert!(detail(&[]).is_empty());
+}
+
+/// Code no test reaches, in `report`'s functions: each its name, its file, its first line and how
+/// many of its mutants no test reaches, and 10 more that are caught.
+fn untested(threshold: u32, functions: &[(&str, &str, u64, usize)]) -> String {
+    let project = Project::new("first");
+    let all: usize = functions.iter().map(|function| function.3).sum();
+    project.ran(threshold, &[("lib.rs", 10, 0, all)]);
+    let mut files = json!({"lib.rs": {"mutants": vec![json!({"status": "Killed"}); 10]}});
+    for (name, file, line, mutants) in functions {
+        let mutant = |line| {
+            json!({
+                "status": "NoCoverage",
+                "location": {"start": {"line": line}},
+                "mutastic": {"method": name},
+            })
+        };
+        // The first line last, as a file's mutants are in no order that matters.
+        let mut of_it = vec![mutant(line + 1); mutants - 1];
+        of_it.push(mutant(*line));
+        let listed = &mut files[file]["mutants"];
+        let mut before = listed.as_array().cloned().unwrap_or_default();
+        before.extend(of_it);
+        *listed = json!(before);
+    }
+    let run = json!({"threshold": threshold, "startedAt": "2026-12-30T16:04:11Z"});
+    let report = json!({"files": files, "mutastic": run}).to_string();
+    project.write("work/mutation.json", &report);
+    let found = only(&project.checkup(), Check::UntestedCode);
+    let fix = found.fix.unwrap();
+    assert_eq!(fix.command, "");
+    fix.why
+}
+
+/// A run lists every line no test reaches; doctor says which to test first.
+#[test]
+fn code_no_test_reaches_says_where_to_start() {
+    let boxes = ("boxes()", "src/stock.rs", 10, 10);
+    let item = ("item()", "src/import.rs", 14, 8);
+    let worth = ("worth()", "src/import.rs", 27, 4);
+    let reorder = ("reorder()", "src/stock.rs", 5, 8);
+    let all = [worth, reorder, boxes, item];
+    assert_eq!(
+        untested(50, &all),
+        "start with boxes() at src/stock.rs:10: catching its changes reaches the threshold of 50"
+    );
+    // As many: by file.
+    assert_eq!(
+        untested(70, &all),
+        "start with boxes() at src/stock.rs:10, then item() at src/import.rs:14: catching their \
+         changes reaches the threshold of 70"
+    );
+    assert_eq!(
+        untested(80, &all),
+        "start with boxes() at src/stock.rs:10, then item() at src/import.rs:14 and reorder() at \
+         src/stock.rs:5: catching their changes reaches the threshold of 80"
+    );
+    assert_eq!(
+        untested(95, &all),
+        "start with boxes() at src/stock.rs:10, then item() at src/import.rs:14 and reorder() at \
+         src/stock.rs:5: 26 of the 30 are there"
+    );
 }
 
 /// A mutastic before 1.7.0 kept no times: what goes by them waits, and the rest is said.
